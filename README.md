@@ -29,6 +29,22 @@ GPS box ------+--> Signal K on a Raspberry Pi --> displays, boat page, Grafana
 boat data ----+
 ```
 
+## Protected against salt and moisture
+
+Off-the-shelf boards are not made for life on a boat, so all the hardware here has been protected:
+
+- **Displays:** taken apart, and the circuit boards coated with silicone conformal coating.
+- **Engine box and GPS box:** the electronics coated the same way, and the boxes sealed with potting compound.
+
+If you do the same:
+
+- Install the firmware, join the Wi-Fi and test everything first. A potted box can't be opened again.
+- Keep coating and potting compound off USB ports, plugs, buttons and the front of the screen.
+- Leave sensors that need air or a free view open, such as the humidity and motion sensors.
+- Use electronics-grade products. Some household silicones give off acid that corrodes circuit boards.
+
+This helps against damp and salt air. It does not make anything waterproof.
+
 ## Safety
 
 - FairSeas only reads from the boat. It sends nothing to the NMEA 2000 network.

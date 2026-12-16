@@ -27,6 +27,11 @@ Libraries: GFX Library for Arduino 1.6.9, ArduinoJson 7.4.3, U8g2 2.36.19.
 
 A new display starts without Wi-Fi. Choose the network, place and roles on its Settings screen.
 
+## Protection
+
+Our displays have been taken apart and their circuit boards coated with silicone conformal coating against salt and
+moisture. [How to do it](../README.md#protected-against-salt-and-moisture).
+
 ## Tools (Windows PowerShell)
 
 | Script | Does |

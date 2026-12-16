@@ -55,6 +55,15 @@ To try the sensors first, use `sensor-bench-test/`. It prints temperature, humid
 
 > **Gasoline engines:** this box is not ignition protected. Do not use it in a space with gasoline fumes.
 
+## Protect the box
+
+Our box has its electronics coated with silicone conformal coating and is sealed with potting compound.
+[How to do it](../README.md#protected-against-salt-and-moisture). For this box:
+
+- Join the Wi-Fi and test every sensor before you seal it.
+- Keep the DHT22 and the motion sensor clear of both, or they stop working properly.
+- Keep the USB port and the **BOOT** button within reach. You need the button to change the network.
+
 ## Connect it to Signal K
 
 The box sends its readings to the whole boat network every 10 seconds (UDP port 1459). FairSeas displays show the Engine

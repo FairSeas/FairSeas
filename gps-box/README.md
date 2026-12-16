@@ -178,6 +178,16 @@ You can record fewer, but a single one is applied on all headings.
 - Keep it at least a meter from the steering compass, speakers, motors, steel and cables with heavy current.
 - Mount it level, with the arrow to the bow.
 
+## Protect the box
+
+Our box has its electronics coated with silicone conformal coating and is sealed with potting compound.
+[How to do it](../README.md#protected-against-salt-and-moisture). For this box:
+
+- Check that the GPS, compass and gyro all answer, and set the [update password](#update-over-wi-fi), before you seal it.
+- Make sure both sensor boards lie flat and point the right way. They can't be moved afterwards.
+- Keep the USB port and the **FLASH** button within reach. You need the button to change the network.
+- Calibrate the compass after sealing, when the box is in its place.
+
 ## Update over Wi-Fi
 
 This is off until you set a password. Open the Serial Monitor at 115200 baud, reset the box and send `otapw:<password>`
