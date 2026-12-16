@@ -11,9 +11,6 @@ Signal K plugins and web pages that tie them together. Built with the help of Cl
 > and the weather are doing, and more fun sailing. If FairSeas and the primary instruments disagree, trust the primary
 > instruments, your own eyes and good seamanship.
 
-Runs in the browser, nothing to install: **[Weather app](https://fairseas.github.io/FairSeas/weather-app/)** and
-**[Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)**
-
 <img src="displays/screens/combo-normal.png" width="230" alt="Wind, speed and depth on a display"> <img src="displays/screens/anchor-day.png" width="230" alt="Anchor screen in day colors"> <img src="displays/screens/engines-normal.png" width="230" alt="Engines screen">
 
 Simulated data. See every screen in the **[display guide](displays/GUIDE.md)**, or design your own with the
@@ -21,14 +18,14 @@ Simulated data. See every screen in the **[display guide](displays/GUIDE.md)**, 
 
 | Part | What it is | Folder |
 |---|---|---|
-| Weather app | Forecast, sea state and tides for phone and tablet | [weather-app](weather-app) |
-| Track Viewer | Shows GPX tracks on a map, keeps a logbook and counts sea service days | [track-viewer](track-viewer) |
 | Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [display guide](displays/GUIDE.md) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
 | GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages | [gps-box](gps-box) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Raspberry Pi extras | Boat emulator, Grafana dashboards, Signal K health check | [pi](pi) |
+| Weather app | Forecast, sea state and tides for phone and tablet. Runs in the browser, nothing to install: **[open the Weather app](https://fairseas.github.io/FairSeas/weather-app/)** | [weather-app](weather-app) |
+| Track Viewer | Shows GPX tracks on a map, keeps a logbook and counts sea service days. Runs in the browser, nothing to install: **[open the Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)** | [track-viewer](track-viewer) |
 
 ## How it fits together
 
