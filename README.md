@@ -34,3 +34,8 @@ boat data ----+
 
 - Wi-Fi details are entered on each device and are not in the code.
 - Network addresses such as `192.168.1.x` and the default place are examples. Change them to your own.
+
+## License
+
+[MIT](LICENSE). Use it, change it and share it; keep the copyright notice. Libraries you install separately have their own
+licenses.
