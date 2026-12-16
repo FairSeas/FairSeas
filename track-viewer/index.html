@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>window.__tvErrs=[];addEventListener("error",function(e){try{if(window.__tvErrs.length<5)window.__tvErrs.push(((e.message)||("load failed: "+((e.target&&(e.target.src||e.target.href))||"resource")))+((e.filename)?" @"+String(e.filename).split("/").pop().split("?")[0]+":"+e.lineno:""));}catch(_){}},true);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track Viewer</title>
+<style>
+:root{
+  color-scheme: light;
+  --surface-0:#f3f2ee; --surface-1:#fcfcfb; --border:#e2e0d8;
+  --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#7a7972;
+  --accent:#2a78d6; --accent-ink:#ffffff;
+  --sea:#dfe9f1; --land:#f8f7f3; --coast:#b4b1a7; --grid:#e8e6df;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
+  --box:#0b0b0b;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme: dark;
+    --surface-0:#121211; --surface-1:#1a1a19; --border:#2e2e2b;
+    --text-primary:#f0efec; --text-secondary:#c3c2b7; --text-muted:#8f8e86;
+    --accent:#3987e5; --accent-ink:#ffffff;
+    --sea:#0f1419; --land:#24272b; --coast:#454950; --grid:#2a2a28;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
+    --box:#f0efec;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--surface-0);color:var(--text-primary);
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--text-secondary);font-size:13px}
+.spacer{flex:1}
+button,select,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface-1);
+  color:var(--text-primary);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:32px}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+button:disabled{opacity:.45;cursor:default}
+select{padding-right:6px;max-width:100%}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;background:var(--surface-1);
+  border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:10px}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.f.grow{flex:1 1 140px}
+.frow{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.frow .grow{flex:1 1 120px;min-width:0}
+.lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;min-width:52px}
+.chips.months{flex:1;display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.chips.months .chip{padding:3px 0;font-size:12.5px;min-height:28px;min-width:0}
+.twocol{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;align-items:stretch}
+.twocol>.card{margin-bottom:10px;min-width:0;display:flex;flex-direction:column;height:min(640px,80vh)}
+.twocol>.card>.tblwrap{flex:1 1 0;min-height:120px;max-height:none}
+@media (max-width:1000px){ .twocol{grid-template-columns:minmax(0,1fr);gap:0} .twocol>.card{height:auto} .twocol>.card>.tblwrap{flex:none;max-height:420px} }
+.dtag{display:inline-block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
+.ckrow{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text-primary);margin-bottom:12px}
+.ckrow input{width:18px;height:18px;margin:0}
+.dhead{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.etools{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.editing .etools{display:flex}
+.split{display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--surface-0)}
+.split.show{display:block}
+.split input{width:100%;margin:8px 0}
+.srow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.srow .spacer{flex:1}
+.tbl td.ck,.tbl th.ck{width:34px;text-align:center;padding:4px}
+.tbl td.ck input{width:18px;height:18px;margin:0;cursor:pointer}
+.tbl tr.off td:not(.ck){color:var(--text-muted);text-decoration:line-through;text-decoration-color:var(--border)}
+.tbl tr.sel td{background:color-mix(in srgb,var(--accent) 16%,var(--surface-1))}
+.editing .tbl tr.click:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface-1))}
+.tbl tr.sel:hover td{background:color-mix(in srgb,var(--accent) 22%,var(--surface-1))}
+.tbl td.bt,.tbl th.bt{text-align:left;white-space:nowrap}
+.tbl.boats th,.tbl.boats td{text-align:left}
+.tbl.boats td.ck input{width:18px;height:18px}
+button.sm{min-height:28px;padding:3px 10px}
+button.link{border:none;background:none;padding:0;min-height:0;color:var(--accent);text-decoration:underline;font-size:inherit}
+button.link:disabled{color:var(--text-muted);text-decoration:none}
+.dhead button{margin-left:6px;white-space:nowrap}
+.dhead select{min-width:0}
+.vinfo{display:none;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;background:var(--surface-0);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:4px 0 10px}
+.vinfo.show{display:grid}
+.vinfo div{min-width:0}
+.vinfo .k{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.vinfo .v{font-weight:600;overflow-wrap:anywhere}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-start;justify-content:center;z-index:30;overflow:auto;padding:24px 12px}
+.dlg.show{display:flex}
+.dbox{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:16px;width:min(520px,100%);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.dbox h3{margin:0 0 10px;font-size:16px}
+.dbox label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-secondary);flex:1;min-width:0}
+.dbox input,.dbox select,.dbox textarea{font:inherit;font-size:14px;color:var(--text-primary);background:var(--surface-0);border:1px solid var(--border);border-radius:8px;padding:7px 9px;min-height:36px;width:100%}
+.fg,.fg2,.fg3{display:flex;gap:10px;margin-bottom:10px;align-items:flex-end}
+.posrow{display:flex;gap:6px;align-items:center}
+.posrow input{flex:1}
+.dbox.pick{width:min(960px,100%)}
+#dlgPick{z-index:40}
+.pkmap{position:relative;height:min(62vh,560px);border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--sea);touch-action:none}
+.pkmap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.tbl td.ed{text-align:center;padding:2px}
+.tbl td.ed button{min-height:28px;width:30px;padding:0;font-size:14px;border-color:transparent;background:transparent;color:var(--text-secondary)}
+.tbl td.ed button:hover{border-color:var(--border);background:var(--surface-1)}
+.tbl td.ov{color:var(--accent);font-weight:600}
+.fg.trk-hide{}
+.mfinfo{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--text-secondary);background:var(--surface-0);border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-variant-numeric:tabular-nums}
+.mfinfo b{color:var(--text-primary);font-weight:600}
+.rtrow{display:flex;flex-direction:column;gap:3px;width:100%}
+.rtl{font-size:12px;color:var(--text-secondary)}
+.rtinfo{flex:1;font-size:13px;min-height:36px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--surface-0);border:1px solid var(--border);border-radius:8px;padding:6px 9px}
+.btn.sm{min-height:28px;padding:3px 10px;display:inline-flex;align-items:center;white-space:nowrap}
+#dlgTrack .pkmap canvas{cursor:grab}
+.tbl td.ed{width:66px;white-space:nowrap}
+.fg3b{display:flex;gap:10px;margin-bottom:10px}
+.dbox label.ckrow{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--text-primary)}
+.dbox label.ckrow input{width:18px;height:18px;min-height:0;padding:0;flex:none}
+.sect{font-size:12.5px;font-weight:600;color:var(--text-primary);border-top:1px solid var(--border);padding-top:10px;margin:12px 0 8px}
+.sect i{font-weight:400}
+@media (max-width:480px){ .fg3b{flex-wrap:wrap} }
+.fg3>span{width:110px;font-size:12px;color:var(--text-secondary);padding-bottom:9px}
+@media (max-width:480px){ .fg2{flex-direction:column;align-items:stretch} }
+.qtag{display:none;flex-wrap:wrap;gap:6px 8px;align-items:center;background:color-mix(in srgb,var(--accent) 8%,var(--surface-1));
+  border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border));border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.qtag.show{display:flex}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--text-primary);color:var(--surface-1);
+  padding:8px 14px;border-radius:8px;font-size:13px;z-index:20;display:none;max-width:90vw}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:999px;padding:4px 12px;min-height:30px;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.chip .sw{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.chip:disabled{opacity:.35}
+.echip{display:inline-flex;align-items:center;gap:6px;background:var(--text-primary);color:var(--surface-1);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px}
+.echip button{border:none;background:transparent;color:inherit;min-height:0;padding:0 6px;font-size:15px;line-height:1}
+.mtag{display:inline-block;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--border);border-radius:4px;padding:0 4px;margin-left:6px;color:var(--text-secondary);vertical-align:1px}
+.f select{width:100%}
+.mapbox{position:relative;background:var(--sea);border:1px solid var(--border);border-radius:12px;overflow:hidden;
+  height:min(62vh,640px);min-height:320px;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#map.drawing{cursor:crosshair}
+.mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.mapctl button{width:36px;height:36px;padding:0;font-size:18px;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.legend{position:absolute;left:10px;top:10px;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;
+  padding:6px 8px;font-size:12px;color:var(--text-secondary);display:none;max-width:60%;
+  flex-wrap:wrap;gap:4px 10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--surface-1);
+  border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text-secondary);display:none;white-space:nowrap}
+.tip{position:absolute;pointer-events:auto;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;
+  padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;min-width:170px;z-index:5}
+.tip b{font-weight:600}
+.tip .row{display:flex;justify-content:space-between;gap:12px;color:var(--text-secondary)}
+.tip .row span:last-child{color:var(--text-primary);font-variant-numeric:tabular-nums}
+.tip button{margin-top:6px;width:100%;min-height:28px;padding:3px 8px}
+.loader{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;
+  background:color-mix(in srgb,var(--surface-1) 88%,transparent);z-index:6;text-align:center;padding:20px}
+.loader.hidden{display:none}
+.loader h2{margin:0;font-size:17px}
+.loader p{margin:0;color:var(--text-secondary);max-width:420px}
+.bar{width:min(360px,80%);height:6px;border-radius:3px;background:var(--grid);overflow:hidden}
+.bar div{height:100%;width:0;background:var(--accent);transition:width .15s}
+.drop{outline:2px dashed var(--accent);outline-offset:-8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:8px 12px}
+.tile .k{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.tile .v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px}
+.tile .vr{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.tile .vr .v{margin-top:0}
+.tile .s2{font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.tile .v small{font-size:13px;font-weight:500;color:var(--text-secondary);margin-left:3px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+.card h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.card .cap{color:var(--text-muted);font-size:12px;margin-bottom:8px}
+.axis text{fill:var(--text-muted);font-size:11px}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;text-align:right;
+  font-weight:500;padding:6px 8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface-1);cursor:pointer;white-space:nowrap}
+#tbl th:first-child,#tbl td:first-child{text-align:left}
+.tbl.sea th,.tbl.sea td{text-align:right}
+.tbl.sea th:first-child,.tbl.sea td:first-child{text-align:left}
+.tbl.sea tr.yr td{font-weight:600;background:var(--surface-0)}
+.tbl.sea tr.all td{font-weight:650;border-top:2px solid var(--border)}
+.tbl.sea td.mo{padding-left:20px}
+.tbl td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right}
+.editing .tbl tr.click{cursor:pointer}
+.tbl th[data-k]{user-select:none;padding-top:9px;padding-bottom:9px}
+.tbl th .ar{font-style:normal;display:inline-block;width:14px;margin-left:3px;text-align:center;opacity:.45}
+.tbl th .ar::after{content:"↕"}
+.tbl th.asc,.tbl th.desc{color:var(--text-primary)}
+.tbl th.asc .ar,.tbl th.desc .ar{opacity:1}
+.tbl th.asc .ar::after{content:"▲"}
+.tbl th.desc .ar::after{content:"▼"}
+.tbl tfoot td{position:sticky;background:var(--surface-1);font-weight:600;border-bottom:none}
+.tbl tfoot td{bottom:0;font-weight:500;color:var(--text-secondary);border-top:1px solid var(--border)}
+.tbl tr.click:hover td{background:var(--surface-0)}
+.tblwrap{max-height:420px;overflow:auto}
+.muted{color:var(--text-muted)}
+.foot{color:var(--text-muted);font-size:12px;margin:6px 2px 20px}
+input[type=file]{display:none}
+@media (max-width:560px){ .tile .v{font-size:19px} h1{font-size:16px} .frow>.lbl{display:none} .chips.months{gap:2px} .chips.months .chip{font-size:11px;padding:3px 0} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Track Viewer</h1>
+    <div class="sub" id="fileinfo">No track file loaded</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnCache" style="display:none">Open last file</button>
+  <button id="btnLogSave" title="Save tracks, days, boats and applicant to one file you can open in another browser">Save logbook</button>
+  <button id="btnSave" title="Save the tracks shown as a GPX file (zipped)">Save GPX</button>
+  <label class="btn" for="lbFile" title="Open a logbook saved from Track Viewer">Open logbook…</label>
+  <label class="btn primary" for="file">Load GPX…</label>
+  <input type="file" id="lbFile" accept=".zip,application/zip">
+  <input type="file" id="file" multiple>
+</header>
+
+<div class="filters" id="filters">
+  <div class="frow"><span class="lbl">Years</span><div class="chips" id="cYear"></div></div>
+  <div class="frow"><span class="lbl">Months</span><div class="chips months" id="cMonth"></div></div>
+  <div class="frow" id="rowBoat" style="display:none"><span class="lbl">Boats</span><div class="chips" id="cBoat"></div></div>
+  <div class="frow"><span class="lbl">Area</span>
+      <button id="btnDraw" title="Drag a box on the map">Draw box</button>
+      <button id="btnView" title="Use the visible map area">Use view</button>
+      <button id="btnClearArea" disabled>Clear</button>
+      <span class="echip" id="eChip" style="display:none"></span>
+      <div class="spacer"></div>
+      <button id="btnReset" title="Clear all filters">Reset filters</button>
+  </div>
+</div>
+
+<div class="mapbox" id="mapbox">
+  <canvas id="map" aria-label="Map of tracks"></canvas>
+  <div class="legend" id="legend"></div>
+  <div class="mapctl">
+    <button id="zin" aria-label="Zoom in">+</button>
+    <button id="zout" aria-label="Zoom out">−</button>
+    <button id="zfit" aria-label="Fit tracks" style="font-size:13px">⤢</button>
+  </div>
+  <div class="hint" id="hint">Drag a box to filter by area</div>
+  <div class="tip" id="tip"></div>
+  <div class="loader" id="loader">
+    <h2 id="ldTitle">Load your GPX track file</h2>
+    <p id="ldText">Tap <b>Load GPX…</b> and pick <i>tracks.gpx</i> (from Files → Google Drive on a phone), or drop it here. The file is read on this device and never uploaded; big files (500&nbsp;MB+) take a minute.</p>
+    <div class="bar" id="ldBar" style="display:none"><div></div></div>
+    <label class="btn primary" for="file" id="ldBtn">Load GPX…</label>
+  </div>
+</div>
+
+<div class="tiles">
+  <div class="tile"><div class="k">Days</div><div class="vr"><div class="v" id="tDays">–</div><div class="s2" id="tDaysOff"></div></div></div>
+  <div class="tile"><div class="k">Distance (NM)</div><div class="vr"><div class="v" id="tDist">–</div><div class="s2" id="tDistAvg"></div></div></div>
+  <div class="tile"><div class="k">Time (hrs)</div><div class="vr"><div class="v" id="tTime">–</div><div class="s2" id="tTimeAvg"></div></div></div>
+  <div class="tile"><div class="k">Avg. speed (kts)</div><div class="vr"><div class="v" id="tSpd">–</div></div></div>
+</div>
+
+<div class="twocol">
+<div class="card" id="daysCard">
+  <div class="dhead"><h3>Days</h3><div class="spacer"></div><button id="btnAddDay" disabled>+ Add day</button><button id="btnEdit">Edit</button></div>
+  <div class="cap" id="dCap">Matching the current filters. The track icon shows a day on a map, ✎ edits it. Days set to "No boat" are left out of the totals.</div>
+  <div class="qtag" id="qtag">
+    <span>Tag all <b id="qtN">0</b> days shown as</span>
+    <select id="qtBoat" aria-label="Boat for all days shown"></select>
+    <button class="primary" id="qtGo">Apply</button>
+  </div>
+  <div class="etools" id="etools">
+    <button id="btnMerge" disabled>Merge</button>
+    <button id="btnSplit" disabled>Split…</button>
+    <button id="btnUndo" disabled>Undo</button>
+    <select id="selBoat" aria-label="Set boat for selected days"></select>
+    <button id="btnSelAll">Select all</button>
+    <button id="btnResetEdits">Reset edits</button>
+    <span class="muted" id="selInfo"></span>
+  </div>
+  <div class="split" id="split">
+    <div class="srow"><b id="spTitle">Split</b><span class="muted" id="spInfo"></span></div>
+    <input type="range" id="spRange" min="0" max="1" value="0" aria-label="Split point">
+    <div class="srow"><span id="spA"></span><span id="spB"></span></div>
+    <div class="srow"><button id="spPrev" title="Previous fix">‹</button><button id="spNext" title="Next fix">›</button><button id="spGap">Biggest stop</button><div class="spacer"></div><button id="spCancel">Cancel</button><button class="primary" id="spDo">Split here</button></div>
+  </div>
+  <div class="tblwrap"><table class="tbl" id="tbl"><thead><tr>
+    <th data-k="t0">Date<i class="ar"></i></th><th data-k="dist">NM<i class="ar"></i></th><th data-k="dur">Underway<i class="ar"></i></th><th data-k="spd">Avg kn<i class="ar"></i></th><th class="bt">Boat</th><th class="ed" aria-label="Edit"></th>
+  </tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div>
+<div class="card" id="seaCard">
+  <div class="dhead"><h3>Sea service</h3><div class="spacer"></div>
+    <select id="minH" aria-label="What counts as a day"><option value="0">Day = any time underway</option><option value="4">Day = 4 h+ underway</option><option value="8">Day = 8 h+ underway</option></select>
+    <select id="seaBoat" aria-label="Vessel"></select>
+    <button id="btnCsv">Save CSV</button></div>
+  <div class="cap" id="seaCap">For USCG form CG-719S. Calendar days (ship local) meeting the hours rule, using the current filters; "No boat" days are excluded.</div>
+  <div class="tblwrap"><table class="tbl sea" id="sea"><thead><tr><th>Month</th><th>Days</th><th>Avg NM</th><th>Avg underway</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+</div>
+
+<div class="card" id="boatCard">
+  <div class="dhead"><h3>Boats</h3><div class="spacer"></div><button id="btnApp">Applicant…</button><button class="primary" id="btnAddBoat">Add boat</button></div>
+  <div class="cap">Vessel details for the top of CG-719S. Days you haven't tagged count as the <b>Default</b> boat (set in Edit). Applicant: <b id="appName">—</b> · ref <span id="appRef">—</span>. Saved in this browser.</div>
+  <div class="tblwrap" style="max-height:none"><table class="tbl boats" id="boatTbl"><thead><tr><th>Vessel</th><th>Official no.</th><th>GT</th><th>Length</th><th>Propulsion</th><th>Served as</th><th>Days</th><th></th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="foot">Distance counts movement of 25 m or more between fixes, so GPS jitter at anchor isn't added. Underway = time moving at 1 kn or more. Map: Natural Earth 1:10m land, islands and lakes.</div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="dlg" id="dlgBoat"><form class="dbox" id="boatForm" autocomplete="off">
+  <h3 id="bfTitle">Add boat</h3>
+  <div class="fg"><label>Vessel name<input name="name" required></label></div>
+  <div class="fg2"><label>Official number (registration, certificate or document)<input name="offno"></label><label>Gross tons<input name="gt" inputmode="decimal"></label></div>
+  <div class="fg3"><span>Length</span><label><input name="lf" inputmode="numeric" placeholder="ft"></label><label><input name="li" inputmode="numeric" placeholder="in"></label></div>
+  <div class="fg3"><span>Width <i class="muted">(if known)</i></span><label><input name="wf" inputmode="numeric" placeholder="ft"></label><label><input name="wi" inputmode="numeric" placeholder="in"></label></div>
+  <div class="fg3"><span>Depth <i class="muted">(if known)</i></span><label><input name="df" inputmode="numeric" placeholder="ft"></label><label><input name="di" inputmode="numeric" placeholder="in"></label></div>
+  <div class="fg2"><label>Propulsion<select name="prop"><option>Motor</option><option>Steam</option><option>Gas Turbine</option><option>Sail</option><option>Aux Sail</option></select></label><label>Served as<select name="role"><option>Master</option><option>Mate</option><option>Operator</option><option>Deckhand</option><option>Engineer</option><option>Other</option></select></label></div>
+  <div class="fg" id="roleOtherWrap" style="display:none"><label>Served as (other)<input name="roleOther"></label></div>
+  <label class="ckrow"><input type="checkbox" name="isdef"> Default boat — used for days you haven't tagged</label>
+  <div class="fg"><label>Name of body or bodies of water<textarea name="water" rows="2" placeholder="e.g. Atlantic ICW; Great Lakes; Mediterranean Sea"></textarea></label></div>
+  <div class="sect">CG-719S totals <i class="muted">(Section II · leave days/hours blank to use the calculated values)</i></div>
+  <div class="fg2"><label>Total days served on this vessel<input name="totDays" inputmode="numeric"></label><label>Average hours underway (per day)<input name="avgHours" inputmode="decimal"></label></div>
+  <div class="fg2"><label>Average distance offshore<input name="offshore" placeholder="e.g. 3.5 NM"></label><label>Days on Great Lakes<input name="glDays" inputmode="numeric"></label></div>
+  <div class="fg2"><label>Days shoreward of boundary line<input name="shoreDays" inputmode="numeric"></label><label>Days seaward of boundary line<input name="seaDays" inputmode="numeric"></label></div>
+  <div class="srow" style="margin:-2px 0 10px"><span class="muted" id="bfEst" style="font-size:12px;flex:1"></span><button type="button" class="sm" id="bfEstimate">Estimate from tracks</button></div>
+  <div class="srow"><button type="button" id="bfDel" style="display:none">Delete</button><div class="spacer"></div><button type="button" id="bfCancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></div>
+<div class="dlg" id="dlgMan"><form class="dbox" id="manForm" autocomplete="off">
+  <h3 id="mfTitle">Add a day</h3>
+  <div class="fg2"><label>Date<input name="date" type="date" required></label><label>Boat<select name="boat"></select></label></div>
+  <div class="fg2"><label>Distance (NM)<input name="nm" inputmode="decimal" placeholder="blank = from/to distance"></label><label>Hours underway<input name="h" inputmode="decimal" placeholder="e.g. 6.5"></label></div>
+  <div class="fg posf"><label>From position <i class="muted">(optional)</i><span class="posrow"><input name="from" placeholder="48°32.0'N 123°01.0'W  or  48.53, -123.02"><button type="button" class="sm" data-c="from" title="Pick on a map">Pick on map</button></span></label></div>
+  <div class="fg posf"><label>To position <i class="muted">(optional)</i><span class="posrow"><input name="to" placeholder="48°07.0'N 122°45.0'W"><button type="button" class="sm" data-c="to" title="Pick on a map">Pick on map</button></span></label></div>
+  <div class="fg"><label>Note <i class="muted">(optional)</i><input name="note" placeholder="e.g. Delivery trip; tracker off"></label></div>
+  <div class="fg"><div class="rtrow"><span class="rtl">Route <i class="muted">(optional · GPX route or track; its dates are ignored)</i></span>
+    <span class="posrow"><span id="mfRoute" class="rtinfo"></span><button type="button" class="sm" id="rtClear">Remove</button><label class="btn sm" for="rtFile">Import GPX…</label></span></div></div>
+  <div id="mfInfo" class="mfinfo" style="display:none"></div>
+  <div class="muted" id="mfHint" style="font-size:12px;min-height:16px;margin:-4px 0 6px"></div>
+  <div id="mfErr" style="color:var(--s8);font-size:12px;min-height:16px;margin-bottom:6px"></div>
+  <div class="srow"><button type="button" id="mfDel" style="display:none">Delete</button><div class="spacer"></div><button type="button" id="mfCancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></div>
+<div class="dlg" id="dlgPick"><div class="dbox pick">
+  <div class="srow" style="margin-bottom:8px"><b id="pkTitle">Pick position</b><span id="pkPos" class="muted" style="font-variant-numeric:tabular-nums">Tap the map</span></div>
+  <div class="pkmap" id="pkWrap"><canvas id="pkc"></canvas><div class="mapctl"><button type="button" id="pkIn" aria-label="Zoom in">+</button><button type="button" id="pkOut" aria-label="Zoom out">−</button></div></div>
+  <div class="srow" style="margin-top:10px"><span class="muted" style="font-size:12px">Drag to move, pinch or scroll to zoom, tap to place the pin.</span><div class="spacer"></div><button type="button" id="pkCancel">Cancel</button><button type="button" class="primary" id="pkOk" disabled>Use position</button></div>
+</div></div>
+<input type="file" id="rtFile" accept=".gpx,application/gpx+xml,application/xml,text/xml">
+<div class="dlg" id="dlgTrack"><div class="dbox pick">
+  <div class="srow" style="margin-bottom:6px"><b id="tvTitle"></b><div class="spacer"></div><button type="button" id="tvClose">Close</button></div>
+  <div class="mfinfo" id="tvInfo"></div>
+  <div class="pkmap" id="tvWrap"><canvas id="tvc"></canvas><div class="mapctl"><button type="button" id="tvIn" aria-label="Zoom in">+</button><button type="button" id="tvOut" aria-label="Zoom out">−</button></div></div>
+</div></div>
+<div class="dlg" id="dlg719"><form class="dbox" id="cgForm" autocomplete="off" style="width:min(640px,100%)">
+  <h3 id="cgTitle">CG-719S</h3>
+  <div class="sect" style="border:0;padding-top:0;margin-top:4px">Section I · Applicant</div>
+  <div class="fg3b"><label>First name<input name="first"></label><label>Middle name<input name="middle"></label><label>Last name<input name="last"></label></div>
+  <div class="fg2"><label>Reference number <i class="muted">(if applicable)</i><input name="ref"></label><label>Social Security Number <i class="muted">(not saved)</i><input name="ssn" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="fg2"><label>Date signed by applicant <i class="muted">(optional)</i><input name="dsigned" type="date"></label><span style="flex:1"></span></div>
+  <div class="sect">Section II · totals from the boat card</div>
+  <div class="mfinfo" id="cgSum"></div>
+  <label class="ckrow"><input type="checkbox" name="usef"> Use the current filters (years, months, area) — otherwise every day on this boat counts</label>
+  <p class="muted" style="margin:2px 0 8px;font-size:12px">Change totals with <b>Edit</b> on the boat, and the owner/master under <b>Applicant…</b>. Signatures stay blank. The SSN goes into this PDF only — it isn't stored in the browser or the logbook.</p>
+  <div id="cgErr" style="color:var(--s8);font-size:12px;min-height:16px;margin-bottom:6px"></div>
+  <div class="srow"><div class="spacer"></div><button type="button" id="cgCancel">Cancel</button><button class="primary" type="submit" id="cgGo">Create PDF</button></div>
+</form></div>
+<div class="dlg" id="dlgApp"><form class="dbox" id="appForm" autocomplete="off" style="width:min(600px,100%)">
+  <h3>Applicant (Section I) &amp; attesting owner/master (Section III)</h3>
+  <div class="sect" style="border:0;padding-top:0;margin-top:4px">Applicant <i class="muted">(Section I)</i></div>
+  <div class="fg3b"><label>First<input name="first"></label><label>Middle<input name="middle"></label><label>Last<input name="last"></label></div>
+  <div class="fg"><label>Reference number <i class="muted">(MMC / NMC ref no., if applicable)</i><input name="ref"></label></div>
+  <p class="muted" style="margin:4px 0 6px;font-size:12px">The SSN is entered when you create the CG-719S; it isn't stored here.</p>
+  <div class="srow sect" style="margin-top:4px"><span>Owner, operator or master <i class="muted">(Section III · who attests)</i></span><button type="button" class="sm" id="apSame">Same as applicant</button></div>
+  <div class="fg3b"><label>First<input name="oFirst"></label><label>Middle<input name="oMiddle"></label><label>Last<input name="oLast"></label></div>
+  <div class="fg"><label>Street address<input name="oStreet"></label></div>
+  <div class="fg3b"><label>City<input name="oCity"></label><label style="flex:0 0 70px">State<input name="oState" maxlength="2"></label><label style="flex:0 0 110px">Zip<input name="oZip" inputmode="numeric"></label></div>
+  <div class="fg2"><label>Email <i class="muted">(optional)</i><input name="oEmail" type="email"></label><label>Phone<input name="oPhone" type="tel"></label></div>
+  <div class="srow"><div class="spacer"></div><button type="button" id="apCancel">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form></div>
+
+<script src="lib/topojson-client.min.js"></script>
+<script src="lib/fflate.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script>
+(function(){
+"use strict";
+// ---------------- Worker: streaming GPX parser ----------------
+const WORKER_SRC = `
+self.onmessage = async (e) => {
+  const files = e.data.files;
+  let cap = 1<<20, n = 0;
+  let lat = new Float32Array(cap), lon = new Float32Array(cap), t = new Float64Array(cap), brk = new Uint8Array(cap);
+  function grow(){ cap*=2;
+    const a=new Float32Array(cap);a.set(lat);lat=a; const b=new Float32Array(cap);b.set(lon);lon=b;
+    const c=new Float64Array(cap);c.set(t);t=c; const d=new Uint8Array(cap);d.set(brk);brk=d; }
+  function ptime(s){
+    if (s.length>=19 && s.charCodeAt(4)===45 && s.charCodeAt(10)===84){
+      let ms = Date.UTC(+s.substr(0,4), +s.substr(5,2)-1, +s.substr(8,2), +s.substr(11,2), +s.substr(14,2), +s.substr(17,2));
+      let k=19;
+      if (s[k]==='.'){ let j=k+1; while(j<s.length){const c=s.charCodeAt(j); if(c<48||c>57)break; j++;} ms += Math.round(parseFloat('0'+s.slice(k,j))*1000); k=j; }
+      const z=s[k];
+      if (z==='+'||z==='-'){ const off=(+s.substr(k+1,2)*60 + +s.substr(k+4,2))*60000; ms += (z==='+'?-off:off); }
+      return ms;
+    }
+    const v = Date.parse(s); return isNaN(v)?NaN:v;
+  }
+  const reLat=/\\blat\\s*=\\s*["']([^"']+)/, reLon=/\\blon\\s*=\\s*["']([^"']+)/;
+  let total=0; for(const f of files) total+=f.size;
+  let done=0, lastPost=0;
+  for (const f of files){
+    let pendingBreak = true;
+    const reader = f.stream().getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for(;;){
+      const {value, done:eof} = await reader.read();
+      if (value){ buf += dec.decode(value,{stream:true}); done += value.byteLength; }
+      else if (eof) buf += dec.decode();
+      let pos = 0, nextSeg = buf.indexOf('</trkseg', 0);
+      for(;;){
+        const i = buf.indexOf('<trkpt', pos);
+        const lim = i<0 ? buf.length : i;
+        if (nextSeg>=0 && nextSeg < lim){ pendingBreak = true; nextSeg = buf.indexOf('</trkseg', lim); }
+        if (i<0){ pos = Math.max(pos, buf.length-12); break; }
+        const te = buf.indexOf('>', i);
+        if (te<0){ pos=i; break; }
+        let body, end;
+        if (buf.charCodeAt(te-1)===47){ body = buf.slice(i, te); end = te+1; }
+        else { const c = buf.indexOf('</trkpt>', te); if (c<0){ pos=i; break; } body = buf.slice(i, c); end = c+8; }
+        const head = buf.slice(i, te);
+        const a = reLat.exec(head), b = reLon.exec(head);
+        pos = end;
+        if (nextSeg>=0 && nextSeg < pos) nextSeg = buf.indexOf('</trkseg', pos);
+        if (!a||!b) continue;
+        const la=parseFloat(a[1]), lo=parseFloat(b[1]);
+        if (!(la>=-90&&la<=90&&lo>=-180&&lo<=180)) continue;
+        let tm = NaN; const ti = body.indexOf('<time>');
+        if (ti>=0){ const tj = body.indexOf('</time>', ti); if (tj>0) tm = ptime(body.slice(ti+6,tj).trim()); }
+        if (n===cap) grow();
+        lat[n]=la; lon[n]=lo; t[n]=tm; brk[n]=pendingBreak?1:0; pendingBreak=false; n++;
+      }
+      buf = buf.slice(pos);
+      if (done-lastPost > total/200 || eof){ lastPost=done; self.postMessage({type:'progress', p:done/total, n}); }
+      if (eof) break;
+    }
+  }
+  // derived arrays
+  const mx=new Float32Array(n), my=new Float32Array(n), dist=new Float32Array(n), und=new Float32Array(n);
+  const R=6371008.8, D=Math.PI/180;
+  for (let i=0;i<n;i++){
+    mx[i]=(lon[i]+180)/360;
+    const p=Math.max(-85,Math.min(85,lat[i]))*D;
+    my[i]=(1-Math.log(Math.tan(p)+1/Math.cos(p))/Math.PI)/2;
+  }
+  function hav(i,j){ const p1=lat[i]*D,p2=lat[j]*D,dp=p2-p1,dl=(lon[j]-lon[i])*D;
+    const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2; return 2*R*Math.asin(Math.min(1,Math.sqrt(h))); }
+  let kept=-1;
+  for (let i=0;i<n;i++){
+    if (i>0 && !brk[i]){
+      const dt=(t[i]-t[i-1])/1000, d=hav(i-1,i);
+      if ((dt>0 && d/dt>30 && d>500) || (dt>7200 && d>3704) || dt<-60) brk[i]=1; // spike, unlogged passage, or time reversal
+    }
+    if (brk[i]||kept<0){ kept=i; continue; }
+    const d=hav(kept,i);
+    if (d>=25){
+      dist[i]=d;
+      const dt=(t[i]-t[kept])/1000;
+      if (dt>0 && dt<7200 && d/dt>=0.5144) und[i]=dt;
+      kept=i;
+    }
+  }
+  self.postMessage({type:'done', n, lat:lat.slice(0,n), lon:lon.slice(0,n), t:t.slice(0,n), brk:brk.slice(0,n), mx, my, dist, und});
+};`;
+
+// ---------------- State ----------------
+const S = { n:0, data:null, dayIdx:null, days:[], pass:null, filt:{y:new Set(),m:new Set(),b:new Set(),w:'',d:'',e:''}, box:null,
+  tz:'ship', color:'year', ent:[], eIdx:null, entMap:new Map(), sel:new Set(), editing:false, yearSlot:{}, stats:null, sortK:'t0', sortDir:-1, fileName:'' };
+const $ = (id)=>document.getElementById(id);
+const NM = 1852;
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const css = (v)=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---------------- Map ----------------
+const cv=$('map'), ctx=cv.getContext('2d'), box=$('mapbox');
+let W=0,H=0,DPR=1;
+const V={scale:2048, ox:0, oy:0};
+function lonToX(lon){return (lon+180)/360}
+function latToY(lat){const p=lat*Math.PI/180;return (1-Math.log(Math.tan(p)+1/Math.cos(p))/Math.PI)/2}
+function xToLon(x){return x*360-180}
+function yToLat(y){return Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI}
+function fitBounds(x0,y0,x1,y1,pad=30){
+  const w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7);
+  let s=Math.min((W-2*pad)/w,(H-2*pad)/h); s=Math.min(s, 2**22); s=Math.max(s,256);
+  V.scale=s; V.ox=(x0+x1)/2*s-W/2; V.oy=(y0+y1)/2*s-H/2; draw();
+}
+function resize(){ DPR=window.devicePixelRatio||1; const r=box.getBoundingClientRect(); W=r.width; H=r.height;
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); draw(); }
+
+// land
+let LAND=[], LAKES=[];
+function prepLayer(T, obj){
+  const fc = topojson.feature(T, obj);
+  const polys=[]; const add=(rings)=>{ rings.forEach((r,ri)=>{ const a=new Float32Array(r.length*2);
+      let x0=9,y0=9,x1=-9,y1=-9;
+      for(let i=0;i<r.length;i++){ const x=lonToX(r[i][0]), y=latToY(Math.max(-85,Math.min(85,r[i][1]))); a[2*i]=x;a[2*i+1]=y;
+        if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; }
+      let A=0; for(let i=0;i<r.length-1;i++) A+=a[2*i]*a[2*i+3]-a[2*i+2]*a[2*i+1];
+      polys.push({a,x0,y0,x1,y1,hole:ri>0,sgn:Math.sign(A)||1}); }); };
+  for(const f of (fc.features||[fc])){ const g=f.geometry; if(!g)continue;
+    if(g.type==='Polygon') add(g.coordinates); else if(g.type==='MultiPolygon') for(const p of g.coordinates) add(p); }
+  return polys;
+}
+// coastline loads from its own file so the page itself stays small
+// Data files are loaded as scripts: that works both on claude.ai and when index.html is opened from a folder (file://),
+// where Chrome blocks fetch() of local files.
+const SCRIPTS={};
+function loadScript(src){ if(SCRIPTS[src]) return SCRIPTS[src];
+  return SCRIPTS[src]=new Promise((res,rej)=>{ const el=document.createElement('script'); el.src=src; el.onload=()=>res(); el.onerror=()=>{ delete SCRIPTS[src]; rej(new Error('could not load '+src)); }; document.head.appendChild(el); }); }
+let LANDP=(async()=>{ try{ await loadScript('data/land.topo.js'); const T=window.TV_LAND;
+    LAND=prepLayer(T,T.objects.land); LAKES=prepLayer(T,T.objects.lakes); markGreatLakes(); draw(); return true; }
+  catch(e){ console.warn('coastline did not load',e); return false; } })();
+// mark the Great Lakes (and Lake St Clair) for the CG-719S estimate
+function markGreatLakes(){ for(const p of LAKES){ if(p.hole) continue; const lx0=xToLon(p.x0), lx1=xToLon(p.x1), la0=yToLat(p.y1), la1=yToLat(p.y0);
+  const inReg = lx0>-93 && lx1<-75 && la0>41 && la1<49.6; if(inReg && (lx1-lx0>1.2 || (lx0>-83 && lx1<-82.3 && la0>42.2 && la1<42.8))) p.gl=true; } }
+
+let raf=0; function draw(){ if(!raf) raf=requestAnimationFrame(()=>{raf=0;render();}); }
+function render(){ renderTo(ctx,V,W,H,DPR,true); }
+function renderTo(ctx,V,W,H,DPR,main,opt){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle=css('--sea'); ctx.fillRect(0,0,W,H);
+  const s=V.scale, ox=V.ox, oy=V.oy;
+  const vx0=ox/s, vy0=oy/s, vx1=(ox+W)/s, vy1=(oy+H)/s;
+  const path=(L)=>{ ctx.beginPath();
+  for(const p of L){ if(p.x1<vx0||p.x0>vx1||p.y1<vy0||p.y0>vy1) continue;
+    if((p.x1-p.x0)*s<0.7 && (p.y1-p.y0)*s<0.7) continue;
+    const a=p.a; let lx=a[0]*s-ox, ly=a[1]*s-oy; ctx.moveTo(lx,ly);
+    for(let i=2;i<a.length;i+=2){ const x=a[i]*s-ox, y=a[i+1]*s-oy; if(Math.abs(x-lx)+Math.abs(y-ly)<0.6) continue; ctx.lineTo(x,y); lx=x; ly=y; }
+    ctx.closePath(); } };
+  path(LAND); ctx.fillStyle=css('--land'); ctx.fill('evenodd');
+  ctx.strokeStyle=css('--coast'); ctx.lineWidth=0.8; ctx.stroke();
+  path(LAKES); ctx.fillStyle=css('--sea'); ctx.fill('evenodd'); ctx.stroke();
+  // tracks
+  if(S.n){ const d=S.data, mx=d.mx, my=d.my, brk=d.brk, pass=S.pass, n=S.n;
+    ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
+    const byYear=true;
+    const one=css('--s1'); const slotCol={}; for(const y in S.yearSlot) slotCol[y]=css('--s'+(S.yearSlot[y]%8+1));
+    let curCol=null, pen=false, lx=0, ly=0, lcode=0;
+    const yr=S.pointYear, eI=S.eIdx, offA=S.offArr, muted=css('--text-muted'), rtE=S.rtE, onlyE = opt&&opt.ent!=null ? opt.ent : (opt&&opt.man ? -1e9 : -2);
+    ctx.beginPath();
+    for(let i=0;i<n;i++){
+      if(onlyE!==-2 ? eI[i]!==onlyE : !pass[i]){ pen=false; continue; }
+      if(rtE && eI[i]>=0 && rtE[eI[i]]){ pen=false; continue; }
+      if(brk[i]) pen=false;
+      const ee=eI[i]; const col = (ee>=0&&offA[ee]) ? muted : byYear ? (slotCol[yr[i]]||one) : one;
+      if(col!==curCol){ if(curCol){ ctx.strokeStyle=curCol; ctx.stroke(); ctx.beginPath(); if(pen) ctx.moveTo(lx,ly);} curCol=col; }
+      const x=mx[i]*s-ox, y=my[i]*s-oy;
+      const code=(x<-40?1:0)|(x>W+40?2:0)|(y<-40?4:0)|(y>H+40?8:0);
+      if(!pen){ ctx.moveTo(x,y); pen=true; lx=x; ly=y; lcode=code; continue; }
+      if(code & lcode){ ctx.moveTo(x,y); lx=x; ly=y; lcode=code; continue; }
+      if(Math.abs(x-lx)<0.7 && Math.abs(y-ly)<0.7) continue;
+      ctx.lineTo(x,y); lx=x; ly=y; lcode=code;
+    }
+    if(curCol){ ctx.strokeStyle=curCol; ctx.stroke(); }
+    // imported routes replacing a tracked day
+    if(rtE){ const OV=E.ov||{}; ctx.save(); ctx.lineWidth=2;
+      for(let e=0;e<S.ent.length;e++){ if(!rtE[e]) continue; if(onlyE!==-2 ? e!==onlyE : !S.ent[e].n) continue;
+        const r=OV[S.ent[e].id].route; const y=S.days[S.ent[e].k0].y;
+        const col=offA[e]?muted:(slotCol[y]||one); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.beginPath();
+        r.forEach((p,j)=>{ const x=lonToX(p[1])*s-ox, yy=latToY(p[0])*s-oy; if(j) ctx.lineTo(x,yy); else ctx.moveTo(x,yy); }); ctx.stroke();
+        for(const p of [r[0],r[r.length-1]]){ ctx.beginPath(); ctx.arc(lonToX(p[1])*s-ox, latToY(p[0])*s-oy, 3.5, 0, 7); ctx.fill(); } }
+      ctx.restore(); }
+  }
+  // manual days: dashed straight line from→to
+  if(E.man && E.man.length){ ctx.save(); ctx.setLineDash([6,5]); ctx.lineWidth=2;
+    for(const m of E.man){ if(opt ? opt.man!==m.id : !m.pass) continue; const off=manOff(m); const y=manKeyDate(m.key).y;
+      const col= off? css('--text-muted') : css('--s'+((S.yearSlot[y]||0)%8+1)); ctx.strokeStyle=col; ctx.fillStyle=col;
+      const P=[m.from,m.to].filter(Boolean).map(p=>[lonToX(p[1])*s-ox, latToY(p[0])*s-oy]);
+      if(m.route&&m.route.length>1){ ctx.save(); ctx.setLineDash([]); ctx.beginPath(); m.route.forEach((p,j)=>{ const x=lonToX(p[1])*s-ox, yy=latToY(p[0])*s-oy; if(j) ctx.lineTo(x,yy); else ctx.moveTo(x,yy); }); ctx.stroke(); ctx.restore(); }
+      else if(P.length===2){ ctx.beginPath(); ctx.moveTo(P[0][0],P[0][1]); ctx.lineTo(P[1][0],P[1][1]); ctx.stroke(); }
+      for(const q of P){ ctx.beginPath(); ctx.arc(q[0],q[1],3.5,0,7); ctx.fill(); } }
+    ctx.restore(); }
+  if(!main) return;
+  // area box
+  const b = S.box || dragBox;
+  if(b){ ctx.save(); ctx.strokeStyle=css('--box'); ctx.setLineDash([5,4]); ctx.lineWidth=1.5;
+    ctx.strokeRect(b.x0*s-ox, b.y0*s-oy, (b.x1-b.x0)*s, (b.y1-b.y0)*s); ctx.restore(); }
+  // hover marker
+  if(hover>=0 && S.n){ const x=S.data.mx[hover]*s-ox, y=S.data.my[hover]*s-oy;
+    ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fillStyle=css('--surface-1'); ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=css('--text-primary'); ctx.stroke(); }
+  drawScale();
+}
+function drawScale(){
+  const cy=(V.oy+H/2)/V.scale, lat=yToLat(cy);
+  const mPerPx = 40075016.686*Math.cos(lat*Math.PI/180)/V.scale;
+  const target=mPerPx*110/NM; const steps=[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,200,500,1000,2000];
+  let v=steps[0]; for(const st of steps) if(st<=target) v=st;
+  const px=v*NM/mPerPx; const x=12,y=H-14;
+  ctx.strokeStyle=css('--text-secondary'); ctx.lineWidth=1.5; ctx.beginPath();
+  ctx.moveTo(x,y-5);ctx.lineTo(x,y);ctx.lineTo(x+px,y);ctx.lineTo(x+px,y-5);ctx.stroke();
+  ctx.fillStyle=css('--text-secondary'); ctx.font='11px -apple-system,Segoe UI,sans-serif';
+  ctx.fillText((v<1?v:v.toLocaleString())+' NM', x+4, y-5);
+}
+
+// interactions
+const ptrs=new Map(); let dragStart=null, dragBox=null, drawMode=false, pinch=null, moved=false, hover=-1;
+cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY}); moved=false;
+  if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y), s:V.scale, cx:(a.x+b.x)/2, cy:(a.y+b.y)/2}; dragStart=null; dragBox=null; return; }
+  dragStart={x:e.offsetX,y:e.offsetY,ox:V.ox,oy:V.oy}; if(!drawMode) cv.style.cursor='grabbing'; });
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)){ if(e.pointerType==='mouse') hoverAt(e.offsetX,e.offsetY,false); return; }
+  ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+  if(pinch && ptrs.size===2){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); zoomAt(pinch.cx,pinch.cy, pinch.s*d/pinch.d/V.scale); moved=true; return; }
+  if(!dragStart) return;
+  const dx=e.offsetX-dragStart.x, dy=e.offsetY-dragStart.y; if(Math.abs(dx)+Math.abs(dy)>4) moved=true;
+  if(drawMode){ const s=V.scale; const ax=(dragStart.x+V.ox)/s, ay=(dragStart.y+V.oy)/s, bx=(e.offsetX+V.ox)/s, by=(e.offsetY+V.oy)/s;
+    dragBox={x0:Math.min(ax,bx),y0:Math.min(ay,by),x1:Math.max(ax,bx),y1:Math.max(ay,by)}; draw(); }
+  else { V.ox=dragStart.ox-dx; V.oy=dragStart.oy-dy; hideTip(); draw(); }
+});
+function endPtr(e){ ptrs.delete(e.pointerId); cv.style.cursor='';
+  if(pinch){ if(ptrs.size<2) pinch=null; dragStart=null; return; }
+  if(drawMode && dragBox && moved){ S.box=dragBox; dragBox=null; setDraw(false); applyFilters(); }
+  else if(!moved && dragStart) hoverAt(e.offsetX,e.offsetY,true);
+  dragStart=null; }
+cv.addEventListener('pointerup',endPtr); cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse' && !ptrs.size && !tipPinned){ hover=-1; hideTip(); draw(); } });
+cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.offsetX,e.offsetY, Math.exp(-e.deltaY*0.0018)); },{passive:false});
+cv.addEventListener('dblclick',e=>zoomAt(e.offsetX,e.offsetY,2));
+function zoomAt(px,py,f){ const ns=Math.max(256,Math.min(2**23,V.scale*f)); f=ns/V.scale;
+  V.ox=(V.ox+px)*f-px; V.oy=(V.oy+py)*f-py; V.scale=ns; hideTip(); draw(); }
+$('zin').onclick=()=>zoomAt(W/2,H/2,2); $('zout').onclick=()=>zoomAt(W/2,H/2,0.5); $('zfit').onclick=()=>fitFiltered();
+function setDraw(on){ drawMode=on; $('btnDraw').classList.toggle('on',on); cv.classList.toggle('drawing',on); $('hint').style.display=on?'block':'none'; }
+$('btnDraw').onclick=()=>setDraw(!drawMode);
+$('btnView').onclick=()=>{ const s=V.scale; S.box={x0:V.ox/s,y0:V.oy/s,x1:(V.ox+W)/s,y1:(V.oy+H)/s}; applyFilters(false); };
+$('btnClearArea').onclick=()=>{ S.box=null; applyFilters(); };
+
+// hover / tap
+let tipPinned=false, hoverPending=null;
+function hoverAt(px,py,pin){
+  if(!S.n) return;
+  if(!pin && tipPinned) return;
+  if(hoverPending){ hoverPending={px,py,pin}; return; }
+  hoverPending={px,py,pin};
+  requestAnimationFrame(()=>{ const {px,py,pin}=hoverPending; hoverPending=null;
+    const d=S.data, s=V.scale, ox=V.ox, oy=V.oy, pass=S.pass, mx=d.mx, my=d.my;
+    const r = pin?18:10; let best=-1, bd=r*r;
+    const x0=(ox+px-r)/s, x1=(ox+px+r)/s, y0=(oy+py-r)/s, y1=(oy+py+r)/s;
+    for(let i=0;i<S.n;i++){ const x=mx[i]; if(x<x0||x>x1) continue; const y=my[i]; if(y<y0||y>y1||!pass[i]) continue;
+      const dx=x*s-ox-px, dy=y*s-oy-py, q=dx*dx+dy*dy; if(q<bd){bd=q;best=i;} }
+    hover=best; tipPinned = pin && best>=0;
+    if(best<0) hideTip(); else showTip(best,px,py,pin); draw(); });
+}
+function showTip(i,px,py,pin){
+  const d=S.data, t=d.t[i], k=S.dayIdx[i], day=k>=0?S.days[k]:null;
+  const off=offsetFor(i); const dt=new Date(t+off);
+  const tz=S.tz==='ship'?('UTC'+(off>=0?'+':'−')+Math.abs(off/3600000)):'UTC';
+  const tstr=isNaN(t)?'no time':`${DOW[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}, ${String(dt.getUTCHours()).padStart(2,'0')}:${String(dt.getUTCMinutes()).padStart(2,'0')} <span class="muted">${tz}</span>`;
+  // local speed over ~ +-5 min window
+  let spd='–'; if(!isNaN(t)){ let a=i,b=i; while(a>0&&!d.brk[a]&&t-d.t[a-1]<=300000)a--; while(b<S.n-1&&!d.brk[b+1]&&d.t[b+1]-t<=300000)b++;
+    let m=0; for(let j=a+1;j<=b;j++) m+=d.dist[j]; const sec=(d.t[b]-d.t[a])/1000; if(sec>30) spd=(m/sec*3600/NM).toFixed(1)+' kn'; }
+  const tip=$('tip');
+  tip.innerHTML=`<div><b>${tstr}</b></div>
+   <div class="row"><span>Position</span><span>${fmtPos(d.lat[i],d.lon[i])}</span></div>
+   <div class="row"><span>Speed (±5 min)</span><span>${spd}</span></div>
+   ${day?`<div class="row"><span>That day</span><span>${(day.dist/NM).toFixed(1)} NM</span></div>`:''}
+   ${pin&&day?`<button id="tipDay">Show this day</button>`:''}`;
+  tip.style.display='block';
+  const tw=tip.offsetWidth, th=tip.offsetHeight;
+  tip.style.left=Math.min(W-tw-8, Math.max(8, px+12))+'px'; tip.style.top=(py+12+th>H? py-th-12 : py+12)+'px';
+  const bt=$('tipDay'); if(bt) bt.onclick=()=>{ const e=S.eIdx[i]; if(e>=0) selectEntry(S.ent[e]); else selectDay(day); };
+}
+function hideTip(){ $('tip').style.display='none'; tipPinned=false; if(hover>=0){hover=-1;} }
+function fmtPos(la,lo){ const f=(v,p,n)=>{const a=Math.round(Math.abs(v)*6000)/6000; let dg=Math.floor(a), mn=Math.round((a-dg)*6000)/100; if(mn>=60){dg++;mn=0;} return `${dg}°${mn.toFixed(2).padStart(5,'0')}′${v>=0?p:n}`}; return f(la,'N','S')+' '+f(lo,'E','W'); }
+
+// ---------------- Days / time basis ----------------
+function offsetFor(i){ return S.tz==='ship' ? Math.round(S.data.lon[i]/15)*3600000 : 0; }
+function isoWeek(dms){ const d=new Date(dms); const day=(d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day+3);
+  const fy=d.getUTCFullYear(); const j4=Date.UTC(fy,0,4); const w=1+Math.round(((d-j4)/86400000-3+((new Date(j4).getUTCDay()+6)%7))/7); return {y:fy,w}; }
+function buildDays(){
+  const d=S.data, n=S.n, t=d.t, lon=d.lon; const idx=new Int32Array(n); const map=new Map(); const days=[];
+  const py=new Int16Array(n);
+  for(let i=0;i<n;i++){ const ti=t[i]; if(isNaN(ti)){ idx[i]=-1; py[i]=0; continue; }
+    const off = S.tz==='ship' ? Math.round(lon[i]/15)*3600000 : 0; const key=Math.floor((ti+off)/86400000);
+    let k=map.get(key); if(k===undefined){ k=days.length; map.set(key,k); days.push({key}); } idx[i]=k; }
+  // sort days chronologically and remap
+  const order=days.map((x,i)=>i).sort((a,b)=>days[a].key-days[b].key); const remap=new Int32Array(days.length); order.forEach((o,ni)=>remap[o]=ni);
+  const sorted=order.map(o=>days[o]);
+  for(let i=0;i<n;i++){ if(idx[i]>=0){ idx[i]=remap[idx[i]]; } }
+  for(const dy of sorted){ const ms=dy.key*86400000, dt=new Date(ms); dy.ms=ms; dy.y=dt.getUTCFullYear(); dy.m=dy.y+'-'+String(dt.getUTCMonth()+1).padStart(2,'0'); dy.mo=dt.getUTCMonth()+1;
+    const iw=isoWeek(ms); dy.w=iw.y+'-W'+String(iw.w).padStart(2,'0'); dy.wd=dt.getUTCDay(); }
+  for(let i=0;i<n;i++) py[i]= idx[i]>=0 ? sorted[idx[i]].y : 0;
+  S.dayIdx=idx; S.days=sorted; S.pointYear=py;
+  const years=[...new Set(sorted.map(x=>x.y))].sort(); S.yearSlot={}; years.forEach((y,i)=>S.yearSlot[y]=i);
+}
+
+// ---------------- Filters ----------------
+function emptyFilt(){ return {y:new Set(),m:new Set(),b:new Set(),w:'',d:'',e:''}; }
+function dayLabel(dy){ const dt=new Date(dy.ms); return `${DOW[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`; }
+function monthLabel(m){ const [y,mm]=m.split('-'); return MONTHS[+mm-1]+' '+y; }
+function weekLabel(w){ // Monday..Sunday range
+  const [y,ww]=w.split('-W').map(Number); const j4=Date.UTC(y,0,4); const mon=j4-((new Date(j4).getUTCDay()+6)%7)*86400000+(ww-1)*7*86400000;
+  const a=new Date(mon), b=new Date(mon+6*86400000);
+  return `W${ww} ${y} · ${a.getUTCDate()} ${MONTHS[a.getUTCMonth()]}–${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}`; }
+function fillSelect(sel, items, val, allLabel){
+  sel.innerHTML=''; const o=document.createElement('option'); o.value=''; o.textContent=allLabel; sel.appendChild(o);
+  for(const [v,l] of items){ const op=document.createElement('option'); op.value=v; op.textContent=l; sel.appendChild(op); }
+  sel.value = items.some(x=>x[0]===val)? val : '';
+  return sel.value;
+}
+function chipRow(host, items, set, allLabel, onChange){
+  host.innerHTML='';
+  const all=document.createElement('button'); all.className='chip'+(set.size?'':' on'); all.textContent=allLabel;
+  all.onclick=()=>{ set.clear(); onChange(); }; host.appendChild(all);
+  for(const it of items){ const b=document.createElement('button'); b.className='chip'+(set.has(it.v)?' on':''); b.disabled=!!it.off;
+    b.innerHTML=(it.sw?`<i class="sw" style="background:${it.sw}"></i>`:'')+it.l; if(it.title) b.title=it.title;
+    b.onclick=()=>{ if(set.has(it.v)) set.delete(it.v); else set.add(it.v); onChange(); }; host.appendChild(b); }
+}
+function refreshSelects(){
+  const f=S.filt, days=S.days;
+  const chg=()=>{ f.w=''; f.d=''; f.e=''; applyFilters(); };
+  const man=(E.man||[]).map(m=>manKeyDate(m.key));
+  const yc=new Map(); for(const x of days) yc.set(x.y,(yc.get(x.y)||0)+1); for(const x of man) yc.set(x.y,(yc.get(x.y)||0)+1);
+  const yrs=[...yc.keys()].sort();
+  for(const y of [...f.y]) if(!yc.has(y)) f.y.delete(y);
+  chipRow($('cYear'), yrs.map(y=>({v:y,l:String(y),title:`${yc.get(y)} days`,sw:S.yearSlot[y]!==undefined?`var(--s${S.yearSlot[y]%8+1})`:null})), f.y, 'All', chg);
+  const have=new Set([...days.filter(x=>!f.y.size||f.y.has(x.y)).map(x=>x.mo), ...man.filter(x=>!f.y.size||f.y.has(x.y)).map(x=>x.mo)]);
+  for(const m of [...f.m]) if(!have.has(m)) f.m.delete(m);
+  chipRow($('cMonth'), MONTHS.map((l,i)=>({v:i+1,l,off:!have.has(i+1)})), f.m, 'All', chg);
+  const bl=(typeof BOATS!=='undefined')?BOATS.list:[];
+  $('rowBoat').style.display = bl.length? '' : 'none';
+  for(const b of [...f.b]) if(b!=='-' && !bl.some(x=>x.id===b)) f.b.delete(b);
+  chipRow($('cBoat'), [...bl.map(b=>({v:b.id,l:esc(b.name)})), {v:'-',l:'No boat'}], f.b, 'All', chg);
+  const ec=$('eChip'); let lab='';
+  if(f.e){ if(f.e.startsWith('m:')){ const m=manById(f.e.slice(2)); if(m) lab=manLabel(m); else f.e=''; } else if(S.entMap.has(f.e)) lab=entLabel(S.ent[S.entMap.get(f.e)]); else f.e=''; }
+  if(f.e){ ec.innerHTML=`Showing ${lab} <button aria-label="Show all days">✕</button>`; ec.style.display=''; ec.querySelector('button').onclick=()=>{ S.filt.e=''; applyFilters(); }; } else ec.style.display='none';
+}
+function dayMatches(x){ const f=S.filt; return (!f.y.size||f.y.has(x.y))&&(!f.m.size||f.m.has(x.mo))&&(!f.b.size||f.b.has(boatKey(boatOfDay(x)))); }
+function applyFilters(fit=true){
+  if(!S.n){ return; }
+  refreshSelects();
+  rebuildYearSlots();
+  const f=S.filt, dateOn=!!(f.y.size||f.m.size||f.b.size);
+  const days=S.days, mask=new Uint8Array(days.length); for(let k=0;k<days.length;k++) mask[k]=dayMatches(days[k])?1:0;
+  const ent=S.ent, off=S.offArr; for(const en of ent){ en.n=0; en.dist=0; en.dur=0; en.ovr=null; } for(const dy of days){ dy.sd=0; dy.su=0; }
+  const OV=E.ov||{}, ovF=new Uint8Array(ent.length); ent.forEach((x,i)=>{ if(OV[x.id]) ovF[i]=1; }); const contrib=new Map();
+  S.rtE=new Uint8Array(ent.length); ent.forEach((x,i)=>{ if(OV[x.id]&&OV[x.id].route) S.rtE[i]=1; });
+  const fe = f.e && S.entMap.has(f.e) ? S.entMap.get(f.e) : -1, manOnly = !!(f.e && f.e.startsWith('m:'));
+  const d=S.data, n=S.n, idx=S.dayIdx, eIdx=S.eIdx, pass=S.pass, mx=d.mx, my=d.my, dist=d.dist, und=d.und; const b=S.box;
+  let N=0, D=0, U=0, x0=9,y0=9,x1=-9,y1=-9;
+  for(let i=0;i<n;i++){ const k=idx[i], e=eIdx[i];
+    let ok = manOnly ? false : fe>=0 ? e===fe : (dateOn ? (k>=0 && mask[k]===1) : true);
+    if(ok && b){ const x=mx[i], y=my[i]; ok = x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1; }
+    pass[i]=ok?1:0;
+    if(ok){ const x=mx[i],y=my[i]; if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      const inc = e<0 || !off[e];
+      if(inc) N++;
+      if(i>0 && pass[i-1] && !d.brk[i] && eIdx[i-1]===e){ if(inc){ D+=dist[i]; U+=und[i]; if(k>=0){ days[k].sd+=dist[i]; days[k].su+=und[i]; if(e>=0&&ovF[e]){ let c=contrib.get(e); if(!c){ c=new Map(); contrib.set(e,c); } let q=c.get(k); if(!q){ q={d:0,u:0}; c.set(k,q); } q.d+=dist[i]; q.u+=und[i]; } } } if(e>=0){ ent[e].dist+=dist[i]; ent[e].dur+=und[i]; } }
+      if(e>=0) ent[e].n++; }
+  }
+  // overrides on tracked days: replace the entry's NM / hours, spread over its calendar days
+  for(let e=0;e<ent.length;e++){ if(!ovF[e]) continue; const en=ent[e]; if(!en.n) continue; const o=OV[en.id];
+    const nd = o.nm!=null ? o.nm*NM : o.route ? routeNM(o.route)*NM : en.dist, nu = o.h!=null ? o.h*3600 : en.dur; en.ovr={nm:o.nm!=null||!!o.route, h:o.h!=null};
+    if(!off[e]){ D+=nd-en.dist; U+=nu-en.dur;
+      const c=contrib.get(e); const td=c?[...c.values()].reduce((a,q)=>a+q.d,0):0, tu=c?[...c.values()].reduce((a,q)=>a+q.u,0):0;
+      const k0=(c&&c.size)?[...c.keys()][0]:en.k0;
+      if(td>0 && c) for(const [k,q] of c) days[k].sd+=q.d*(nd/td-1); else days[k0].sd+=nd-td;
+      if(tu>0 && c) for(const [k,q] of c) days[k].su+=q.u*(nu/tu-1); else days[k0].su+=nu-tu; }
+    en.dist=nd; en.dur=nu; }
+  // manual days
+  let MD=0, MN=0;
+  for(const m of (E.man||[])){ m.pass=manPass(m); if(!m.pass) continue;
+    for(const p of [m.from,m.to]) if(p){ const x=lonToX(p[1]), y=latToY(p[0]); if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; }
+    if(!manOff(m)){ D+=m.nm*NM; U+=m.h*3600; MD++; } else MN++; }
+  S.stats={N,D,U,MD,MN,bounds:[x0,y0,x1,y1]};
+  $('btnClearArea').disabled=!S.box;
+  renderStats(); renderSea(); renderTable(); renderLegend();
+  if(fit && x1>=x0) fitFiltered(); else draw();
+  hideTip();
+}
+function fitFiltered(){ if(!S.stats||S.stats.bounds[2]<S.stats.bounds[0]){ draw(); return; } const [x0,y0,x1,y1]=S.stats.bounds; fitBounds(x0,y0,x1,y1); }
+$('btnReset').onclick=()=>{ S.filt=emptyFilt(); S.box=null; setDraw(false); applyFilters(); };
+function selectDay(dy){ const k=S.days.indexOf(dy); const en=S.ent.find(x=>x.k0<=k&&x.k1>=k); if(en) selectEntry(en); }
+function selectEntry(en){ S.filt={y:new Set(),m:new Set(),b:new Set(),w:'',d:'',e:en.id}; hideTip(); applyFilters(); }
+function rebuildYearSlots(){ const ys=new Set(S.days.map(x=>x.y)); for(const m of (E.man||[])) ys.add(manKeyDate(m.key).y); S.yearSlot={}; [...ys].sort().forEach((y,i)=>S.yearSlot[y]=i); }
+function computeDayTotals(){ const d=S.data, idx=S.dayIdx; for(const dy of S.days) dy.distAll=0;
+  for(let i=1;i<S.n;i++){ const k=idx[i]; if(k>=0 && !d.brk[i]) S.days[k].distAll+=d.dist[i]; } }
+
+// ---------------- Stats / chart / table ----------------
+function fmtDur(sec){ const h=sec/3600; return h>=100? Math.round(h).toLocaleString()+'<small>h</small>' : h.toFixed(1)+'<small>h</small>'; }
+function renderStats(){ const st=S.stats;
+  const days=S.ent.filter((x,i)=>x.n>0&&!S.offArr[i]).length + st.MD;
+  const lo=S.ent.filter((x,i)=>x.n>0&&S.offArr[i]).length + st.MN;
+  $('tDays').textContent=days.toLocaleString(); $('tDaysOff').textContent= lo?`+${lo} no boat`:'';
+  $('tDist').textContent=Math.round(st.D/NM).toLocaleString();
+  $('tDistAvg').textContent = days? `avg ${(st.D/NM/days).toFixed(1)} /day` : '';
+  $('tTime').textContent=(st.U/3600>=100? Math.round(st.U/3600).toLocaleString() : (st.U/3600).toFixed(1));
+  $('tTimeAvg').textContent = days? `avg ${(st.U/3600/days).toFixed(1)} /day` : '';
+  $('tSpd').textContent= st.U>0 ? (st.D/st.U*3600/NM).toFixed(1) : '–'; }
+let MINH=4; try{ const v=localStorage.getItem('track-viewer-minH'); if(v!==null) MINH=+v; }catch(e){}
+$('minH').value=String(MINH);
+$('minH').onchange=e=>{ MINH=+e.target.value; try{localStorage.setItem('track-viewer-minH',MINH)}catch(_){} renderSea(); };
+function seaData(bid=SEABOAT){
+  const recs=new Map();
+  for(const dy of S.days){ if(!(dy.su>0||dy.sd>0) || E.boat[dy.key]==='-') continue; recs.set(dy.key,{key:dy.key,y:dy.y,mo:dy.mo,d:dy.sd,u:dy.su,b:boatOfDay(dy)}); }
+  for(const m of (E.man||[])){ if(!m.pass || manOff(m)) continue; const r=recs.get(m.key);
+    if(r){ r.d+=m.nm*NM; r.u+=m.h*3600; } else { const {y,mo}=manKeyDate(m.key); recs.set(m.key,{key:m.key,y,mo,d:m.nm*NM,u:m.h*3600,b:manBoat(m)}); } }
+  const by=new Map(); let tot={n:0,d:0,u:0,keys:[]};
+  for(const r of recs.values()){ if(!(r.u>0) || r.u < MINH*3600-1) continue; /* 1 s tolerance for floating-point rounding */ if(bid && r.b!==bid) continue;
+    let y=by.get(r.y); if(!y){ y={n:0,d:0,u:0,m:new Map()}; by.set(r.y,y); }
+    let m=y.m.get(r.mo); if(!m){ m={n:0,d:0,u:0}; y.m.set(r.mo,m); }
+    for(const o of [m,y,tot]){ o.n++; o.d+=r.d; o.u+=r.u; } tot.keys.push(r.key); }
+  return {by,tot};
+}
+function renderSea(){
+  const vb=SEABOAT?boatById(SEABOAT):null;
+  if(!S.days){ return; }
+  const {by,tot}=seaData(); const tb=$('sea').tBodies[0];
+  const row=(cls,lab,o)=>`<tr class="${cls}"><td class="${cls==='m'?'mo':''}">${lab}</td><td>${o.n}</td><td>${(o.d/NM/o.n).toFixed(1)}</td><td>${(o.u/3600/o.n).toFixed(1)} h</td></tr>`;
+  let h=''; for(const y of [...by.keys()].sort()){ const Y=by.get(y); h+=row('yr',y,Y);
+    for(const mo of [...Y.m.keys()].sort((a,b)=>a-b)) h+=row('m',MONTHS[mo-1],Y.m.get(mo)); }
+  if(tot.n) h+=row('all',(vb?esc(vb.name)+' · ':'')+'total days &amp; average hours',tot);
+  tb.innerHTML = h || `<tr><td colspan="4" class="muted">No days with ${MINH} h or more underway match the filters.</td></tr>`;
+}
+$('btnCsv').onclick=async()=>{ if(!(await needDL())) return; const {by,tot}=seaData();
+  const L=[]; const q=v=>'"'+String(v||'').replace(/"/g,'""')+'"';
+  const vb=SEABOAT?boatById(SEABOAT):null;
+  if(vb){ for(const [k,v] of vesselBlock(vb)) L.push(q(k)+','+q(v)); L.push(q('Total days served on this vessel')+','+tot.n, q('Average hours underway (per day)')+','+(tot.n?(tot.u/3600/tot.n).toFixed(1):''), ''); }
+  L.push('Year,Month,Days,Avg NM per day,Avg hours underway per day,Total NM');
+  for(const y of [...by.keys()].sort()){ const Y=by.get(y);
+    for(const mo of [...Y.m.keys()].sort((a,b)=>a-b)){ const m=Y.m.get(mo); L.push([y,MONTHS[mo-1],m.n,(m.d/NM/m.n).toFixed(1),(m.u/3600/m.n).toFixed(1),(m.d/NM).toFixed(1)].join(',')); }
+    L.push([y,'Year total',Y.n,(Y.d/NM/Y.n).toFixed(1),(Y.u/3600/Y.n).toFixed(1),(Y.d/NM).toFixed(1)].join(',')); }
+  if(tot.n) L.push(['All','Total',tot.n,(tot.d/NM/tot.n).toFixed(1),(tot.u/3600/tot.n).toFixed(1),(tot.d/NM).toFixed(1)].join(','));
+  L.push('',`"Day = calendar day (ship local time) with at least ${MINH} h underway (1 kn or more)"`);
+  try{ const how=await saveFile(`sea-service-${vb?vb.name.replace(/[^\w-]+/g,'_'):'all-boats'}-${MINH}h.csv`, L.join('\n')); toast(savedMsg(how,'CSV')); }catch(err){ if(err&&err.code==='nosave'){ toast(err.message); return; } toast(err&&err.code==='declined'?'Save cancelled':'Save failed'); } };
+function renderLegend(){ const lg=$('legend'); if(!S.n){ lg.style.display='none'; return; }
+  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); if(ys.length<2){ lg.style.display='none'; return; }
+  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join(''); lg.style.display='flex'; }
+function isoWeekStr(k){ const iw=isoWeek(k*86400000); return iw.y+'-W'+String(iw.w).padStart(2,'0'); }
+function niceMax(v){ const p=10**Math.floor(Math.log10(v)); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
+function renderTable(){
+  const rows=[]; S.ent.forEach((x,ei)=>{ if(x.n>0) rows.push({x,ei,t0:x.t0,dist:x.dist,dur:x.dur,spd:x.dur>0?x.dist/x.dur:0,n:x.n,off:!!S.offArr[ei]}); });
+  for(const m of (E.man||[])) if(m.pass){ const id='m:'+m.id; rows.push({x:{id,man:m,k0:-1,k1:-2},t0:m.key*86400000+43200000,dist:m.nm*NM,dur:m.h*3600,spd:m.h>0?m.nm*NM/(m.h*3600):0,n:-1,off:manOff(m)}); }
+  const k=S.sortK, dir=S.sortDir; rows.sort((a,b)=>(a[k]-b[k])*dir);
+  S.rows=rows;
+  for(const th of $('tbl').tHead.querySelectorAll('th[data-k]')){ const on=th.dataset.k===k; th.classList.toggle('asc',on&&dir>0); th.classList.toggle('desc',on&&dir<0);
+    th.title = on ? (dir<0?'High to low — tap for low to high':'Low to high — tap for high to low') : 'Tap to sort'; th.setAttribute('aria-sort', on?(dir<0?'descending':'ascending'):'none'); }
+  const tb=$('tbl').tBodies[0]; const lim=600;
+  const f1=v=>v.toFixed(1);
+  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>`).join('')
+    + (rows.length>lim?`<tr><td colspan="6" class="muted">…${rows.length-lim} more — narrow the filters to see them</td></tr>`:'');
+  const inc=rows.filter(r=>!r.off); const nd=inc.length; let tD=0,tU=0,tN=0; for(const r of inc){ tD+=r.dist; tU+=r.dur; tN+=r.n; }
+  const fx=v=>v.toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1});
+
+  tb.onclick=e=>{ const tr=e.target.closest('tr[data-i]'); if(!tr)return; const r=rows[+tr.dataset.i];
+    if(e.target.closest('button.tv')){ openTrackView(r.x); return; }
+    if(e.target.closest('td.ed')){ if(r.x.man) openMan(r.x.man.id); else openTrackDay(r.x); return; }
+    if(S.editing){ if(S.sel.has(r.x.id)) S.sel.delete(r.x.id); else S.sel.add(r.x.id); tr.classList.toggle('sel'); updateEditUI(); return; }
+  };
+  updateEditUI();
+}
+$('tbl').tHead.onclick=e=>{ const th=e.target.closest('th'); if(!th)return; const k=th.dataset.k; if(!k) return; if(S.sortK===k) S.sortDir*=-1; else { S.sortK=k; S.sortDir=-1; } renderTable(); };
+
+// ---------------- Day entries: merge / split / leave out ----------------
+let E={root:{}, cuts:{}, off:new Set(), boat:{}, man:[], ov:{}}; const UNDO=[];
+function eRoot(k){ let g=0; while(E.root[k]!==undefined && E.root[k]!==k && g++<10000) k=E.root[k]; return k; }
+function hhmm(ms){ const d=new Date(ms); return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); }
+function buildEntries(){
+  const d=S.data, n=S.n, idx=S.dayIdx, days=S.days, t=d.t, lon=d.lon;
+  const rk=days.map(x=>eRoot(x.key));
+  const ent=[], map=new Map(), eIdx=new Int32Array(n);
+  let lk=-2, lp=-1, le=-1;
+  for(let i=0;i<n;i++){ const k=idx[i]; if(k<0){ eIdx[i]=-1; continue; }
+    const r=rk[k], c=E.cuts[r]; let p=0; if(c){ const ti=t[i]; for(let j=0;j<c.length;j++){ if(ti>=c[j]) p++; else break; } }
+    if(k===lk && p===lp){ eIdx[i]=le; } else {
+      const id=r+':'+p; let e=map.get(id);
+      if(e===undefined){ e=ent.length; map.set(id,e); ent.push({id,r,p,t0:Infinity,t1:-Infinity,k0:k,k1:k,i0:i,off:Math.round(lon[i]/15)*3600000}); }
+      eIdx[i]=e; lk=k; lp=p; le=e; }
+    const en=ent[eIdx[i]], ti=t[i]; if(ti<en.t0){en.t0=ti; en.off=Math.round(lon[i]/15)*3600000;} if(ti>en.t1)en.t1=ti; if(k<en.k0)en.k0=k; if(k>en.k1)en.k1=k;
+  }
+  const order=ent.map((x,i)=>i).sort((a,b)=>ent[a].t0-ent[b].t0), remap=new Int32Array(ent.length); order.forEach((o,ni)=>remap[o]=ni);
+  for(let i=0;i<n;i++) if(eIdx[i]>=0) eIdx[i]=remap[eIdx[i]];
+  S.ent=order.map(o=>ent[o]); S.eIdx=eIdx; S.entMap=new Map(S.ent.map((x,i)=>[x.id,i]));
+  S.ent.forEach(x=>{ x.tD=0; x.tU=0; }); computeOff();
+  { const dd=S.data, br=dd.brk, ds=dd.dist, un=dd.und; for(let i=1;i<n;i++){ const e=eIdx[i]; if(e>=0 && eIdx[i-1]===e && !br[i]){ S.ent[e].tD+=ds[i]; S.ent[e].tU+=un[i]; } } }
+  if(!E.ov) E.ov={}; for(const id of Object.keys(E.ov)) if(!S.entMap.has(id)) delete E.ov[id];
+  for(const id of [...E.off]) if(!S.entMap.has(id) && !(id.startsWith('m:')&&manById(id.slice(2)))) E.off.delete(id);
+  for(const id of [...S.sel]) if(!S.entMap.has(id) && !id.startsWith('m:')) S.sel.delete(id);
+}
+function manLabel(m){ return dayLabel({ms:m.key*86400000})+'<span class="mtag">manual</span>'+(m.note?` <span class="muted">${esc(m.note)}</span>`:''); }
+function ovNote(en){ const o=E.ov&&E.ov[en.id]; return o&&o.note? ` <span class="muted">${esc(o.note)}</span>`:''; }
+function entLabel(en){
+  const a=S.days[en.k0], b=S.days[en.k1]; let s;
+  if(en.k0===en.k1) s=dayLabel(a);
+  else { const da=new Date(a.ms), db=new Date(b.ms);
+    s=`${DOW[da.getUTCDay()]} ${da.getUTCDate()}${da.getUTCMonth()!==db.getUTCMonth()?' '+MONTHS[da.getUTCMonth()]:''}${da.getUTCFullYear()!==db.getUTCFullYear()?' '+da.getUTCFullYear():''} – ${dayLabel(b)}`; }
+  if(E.cuts[en.r] && E.cuts[en.r].length && isFinite(en.t0)) s+=` <span class="muted">${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</span>`;
+  return s;
+}
+function snapshot(){ return JSON.stringify({root:E.root,cuts:E.cuts,off:[...E.off],boat:E.boat,man:E.man||[],ov:E.ov||{}}); }
+function restore(js){ const o=JSON.parse(js); E={root:o.root||{}, cuts:o.cuts||{}, off:new Set(o.off||[]), boat:o.boat||{}, man:o.man||[], ov:o.ov||{}}; }
+function editOp(fn, structural=true){
+  UNDO.push(snapshot()); if(UNDO.length>100) UNDO.shift();
+  fn();
+  if(structural){ S.sel.clear(); buildEntries(); } else computeOff();
+  saveEdits(); applyFilters(false);
+}
+function updateQuickTag(){
+  const f=S.filt, on=!!(S.n && BOATS.list.length && (f.y.size||f.m.size||f.b.size||f.e||S.box));
+  const rows=(S.rows||[]); let nd=0; const seen=new Set(); for(const r of rows){ if(r.x.man){ nd++; continue; } for(let k=r.x.k0;k<=r.x.k1;k++) if(!seen.has(k)){ seen.add(k); nd++; } }
+  $('qtN').textContent=nd.toLocaleString(); $('qtag').classList.toggle('show', on && nd>0);
+}
+$('qtBoat').onchange=e=>{ e.target.dataset.touched='1'; };
+$('qtGo').onclick=()=>{ const v=$('qtBoat').value; if(!v) return; const ks=new Set(), ms=[]; for(const r of (S.rows||[])){ if(r.x.man){ ms.push(r.x.man); continue; } for(let k=r.x.k0;k<=r.x.k1;k++) ks.add(k); }
+  if(!ks.size && !ms.length) return;
+  editOp(()=>{ for(const k of ks){ const key=S.days[k].key; if(v==='~') delete E.boat[key]; else E.boat[key]=v; } for(const m of ms) m.boat = v==='~'?'':v; }, false);
+  renderBoats(); const n=ks.size+ms.length;
+  toast(v==='~'?`${n} days set to the default boat`: v==='-'?`${n} days marked as no boat`:`${n} days tagged ${boatName(v)} (Undo is under Edit)`); };
+function updateEditUI(){
+  updateQuickTag();
+  const card=$('btnEdit').closest('.card'); card.classList.toggle('editing',S.editing);
+  $('btnEdit').textContent=S.editing?'Done':'Edit'; $('btnEdit').classList.toggle('on',S.editing);
+  $('dCap').textContent = S.editing ? 'Tap days to select them. Merge joins the selected days (and any in between) into one; Split cuts one day in two; Set boat tags them with the vessel.'
+    : 'Matching the current filters. The track icon shows a day on a map, ✎ edits it. Days set to "No boat" are left out of the totals.';
+  const k=S.sel.size, hasM=[...S.sel].some(id=>id.startsWith('m:')); $('btnMerge').disabled=k<2||hasM; $('btnSplit').disabled=k!==1||hasM; $('btnUndo').disabled=!UNDO.length;
+  $('btnMerge').textContent = k>=2?`Merge ${k}`:'Merge'; $('selBoat').disabled=!k||!BOATS.list.length;
+  $('btnSelAll').textContent = (S.rows&&S.rows.length&&S.rows.every(r=>S.sel.has(r.x.id)))?'Select none':'Select all';
+  $('selInfo').textContent = k? `${k} selected` : '';
+  $('btnResetEdits').disabled = !Object.keys(E.root).length && !Object.keys(E.cuts).length && !E.off.size && !Object.keys(E.boat).length && !(E.man||[]).length && !Object.keys(E.ov||{}).length;
+}
+$('btnEdit').onclick=()=>{ S.editing=!S.editing; if(!S.editing){ S.sel.clear(); closeSplit(); } renderTable(); };
+$('btnUndo').onclick=()=>{ if(!UNDO.length) return; restore(UNDO.pop()); S.sel.clear(); closeSplit(); buildEntries(); saveEdits(); applyFilters(false); };
+$('btnResetEdits').onclick=()=>{ editOp(()=>{ E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{}}; }); closeSplit(); toast('All day edits cleared (Undo brings them back)'); };
+$('btnMerge').onclick=()=>{
+  const sel=[...S.sel].map(id=>S.ent[S.entMap.get(id)]).filter(Boolean); if(sel.length<2) return;
+  const lo=Math.min(...sel.map(x=>x.t0)), hi=Math.max(...sel.map(x=>x.t1));
+  const span=S.ent.filter(x=>x.t0<=hi && x.t1>=lo);
+  const first=span.reduce((a,b)=>a.t0<=b.t0?a:b); const R=first.r;
+  editOp(()=>{
+    const roots=new Set(span.map(x=>x.r)); let cuts=[];
+    for(const r of roots){ if(E.cuts[r]) cuts=cuts.concat(E.cuts[r]); if(r!==R){ E.root[r]=R; delete E.cuts[r]; } }
+    cuts=[...new Set(cuts)].filter(c=>!(c>lo && c<=hi)).sort((a,b)=>a-b);
+    if(cuts.length) E.cuts[R]=cuts; else delete E.cuts[R];
+    for(const id of [...E.off]){ const r=+id.split(':')[0]; if(roots.has(r)) E.off.delete(id); }
+    for(const id of Object.keys(E.ov)){ if(roots.has(+id.split(':')[0])) delete E.ov[id]; }
+  });
+  toast(`Merged into one entry`);
+};
+// split
+let SP=null;
+function closeSplit(){ $('split').classList.remove('show'); SP=null; hover=-1; draw(); }
+$('btnSplit').onclick=()=>{
+  const en=S.ent[S.entMap.get([...S.sel][0])]; if(!en) return;
+  const e=S.entMap.get(en.id), pts=[]; const eIdx=S.eIdx, t=S.data.t;
+  for(let i=0;i<S.n;i++) if(eIdx[i]===e && !isNaN(t[i])) pts.push(i);
+  if(pts.length<3){ toast('Not enough points in that day to split'); return; }
+  pts.sort((a,b)=>t[a]-t[b]);
+  // default: after the longest pause
+  let best=1, bg=-1; for(let j=1;j<pts.length;j++){ const g=t[pts[j]]-t[pts[j-1]]; if(g>bg){bg=g;best=j;} }
+  SP={en,pts,best};
+  const r=$('spRange'); r.min=1; r.max=pts.length-1; r.value=best;
+  $('spTitle').innerHTML='Split '+entLabel(en);
+  $('split').classList.add('show');
+  S.filt.e=en.id; applyFilters(true); updateSplit();
+};
+function updateSplit(){
+  if(!SP) return; const j=+$('spRange').value, pts=SP.pts, d=S.data;
+  let a=0,b=0; for(let q=1;q<pts.length;q++){ const i=pts[q]; if(d.brk[i]||pts[q-1]!==i-1) continue; if(q<j) a+=d.dist[i]; else if(q>j) b+=d.dist[i]; }
+  const ti=d.t[pts[j]], off=SP.en.off, prev=d.t[pts[j-1]];
+  const gap=(ti-prev)/60000;
+  $('spInfo').textContent=`at ${hhmm(ti+off)} local`+(gap>=15?` · after a ${gap>=90?(gap/60).toFixed(1)+' h':Math.round(gap)+' min'} pause`:'');
+  $('spA').textContent=`Before: ${hhmm(d.t[pts[0]]+off)}–${hhmm(prev+off)} · ${(a/NM).toFixed(1)} NM`;
+  $('spB').textContent=`After: ${hhmm(ti+off)}–${hhmm(d.t[pts[pts.length-1]]+off)} · ${(b/NM).toFixed(1)} NM`;
+  hover=pts[j]; draw();
+}
+$('spRange').oninput=updateSplit;
+$('spPrev').onclick=()=>{ const r=$('spRange'); r.value=Math.max(+r.min,+r.value-1); updateSplit(); };
+$('spNext').onclick=()=>{ const r=$('spRange'); r.value=Math.min(+r.max,+r.value+1); updateSplit(); };
+$('spGap').onclick=()=>{ if(SP){ $('spRange').value=SP.best; updateSplit(); } };
+$('spCancel').onclick=()=>{ closeSplit(); };
+$('spDo').onclick=()=>{ if(!SP) return; const cutT=S.data.t[SP.pts[+$('spRange').value]], R=SP.en.r;
+  editOp(()=>{ const c=new Set(E.cuts[R]||[]); c.add(cutT); E.cuts[R]=[...c].sort((a,b)=>a-b);
+    for(const id of [...E.off]) if(+id.split(':')[0]===R) E.off.delete(id);
+    for(const id of Object.keys(E.ov)) if(+id.split(':')[0]===R) delete E.ov[id]; });
+  closeSplit(); S.filt.e=''; applyFilters(false); toast('Day split in two'); };
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none',2600); }
+// persistence of edits (this browser)
+function fileSig(){ return 'edits:'+(S.meta?S.meta.name:''); }
+function legacySig(){ return 'edits:'+(S.meta?S.meta.name:'')+'|'+S.n; }
+async function saveEdits(){ try{ const db=await idb(); db.transaction('c','readwrite').objectStore('c').put(snapshot(), fileSig()); }catch(e){} }
+async function loadEdits(){ try{ const db=await idb(); const get=k=>new Promise(res=>{ const r=db.transaction('c','readonly').objectStore('c').get(k); r.onsuccess=()=>res(r.result||null); r.onerror=()=>res(null); });
+  return (await get(fileSig())) || (await get(legacySig())); }catch(e){ return null; } }
+
+// ---------------- Save GPX (zipped) ----------------
+let DL=null, DLP=null;
+// The viewer may attach window.claude after this script runs, so wait for it rather than checking once.
+const STANDALONE = (()=>{ try{ return window.top===window; }catch(e){ return false; } })(); // opened directly, e.g. from a folder
+function getDL(){ if(STANDALONE) return Promise.resolve(null); if(DL) return Promise.resolve(DL); if(DLP) return DLP;
+  DLP=(async()=>{ for(let i=0;i<60 && !(window.claude&&window.claude.use);i++) await new Promise(r=>setTimeout(r,250));
+    try{ if(window.claude&&window.claude.use) DL=await window.claude.use('downloads'); }catch(e){ DL=null; }
+    DLP=null; return DL; })();
+  return DLP; }
+async function needDL(){ return true; } // saving now always goes through saveFile(), which picks a route
+// Save a file: the viewer's download first; if this view can't download, put it in the viewer's Google Drive instead.
+let MCP=null, MCPP=null, SAVEDIAG='';
+function getMCP(){ if(MCP) return Promise.resolve(MCP); if(MCPP) return MCPP;
+  MCPP=(async()=>{ try{ if(window.claude&&window.claude.use) MCP=await window.claude.use('mcp'); }catch(e){ MCP=null; } MCPP=null; return MCP; })(); return MCPP; }
+const MIME={zip:'application/zip',pdf:'application/pdf',csv:'text/csv',gpx:'application/gpx+xml'};
+function u8b64(u){ let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+function directDownload(filename, data){
+  const blob = data instanceof Blob ? data : new Blob([data]); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000); }
+async function saveFile(filename, data){
+  if(STANDALONE){ directDownload(filename, data); return 'saved'; }
+  const dl=await getDL();
+  if(dl){ try{ await dl.save({filename, data}); return 'saved'; }
+    catch(err){ const c=err&&err.code; if(c==='declined') throw err; if(!['unavailable','not_granted','capability_disabled','capability_removed','extension_not_enabled','rejected_extension'].includes(c)) throw err; SAVEDIAG='download: '+c; } }
+  else SAVEDIAG = 'download: '+(window.claude&&window.claude.use ? 'not offered by this view' : 'viewer bridge missing'+((window.__tvErrs||[]).length?' — startup errors: '+window.__tvErrs.slice(0,3).join(' | '):' — no startup errors'));
+  const mcp=await getMCP();
+  if(!mcp){ const e=new Error(`Saving isn’t available in this view (${SAVEDIAG}; Google Drive: not offered). Try opening the Track Viewer from the Claude app or another browser.`); e.code='nosave'; throw e; }
+  const ext=(filename.split('.').pop()||'').toLowerCase(), type=MIME[ext]||'application/octet-stream';
+  const blob = data instanceof Blob ? data : new Blob([data]);
+  let content;
+  try{ const lt=await mcp.listTools(); if(lt&&lt.fileArgs) content={$file:{data:blob, name:filename, type}}; }catch(e){}
+  if(!content){ if(blob.size>700*1024){ const e=new Error(`This view can’t download files, and the file is too big (${(blob.size/1048576).toFixed(1)} MB) to send to Google Drive from here.`); e.code='nosave'; throw e; }
+    content=u8b64(new Uint8Array(await blob.arrayBuffer())); }
+  toast('Saving to your Google Drive…');
+  try{ const r=await mcp.callTool('Google Drive','create_file',{title:filename, base64Content:content, contentMimeType:type, disableConversionToGoogleType:true});
+    const p=r&&r.payload||{}; S.lastDrive=p.viewUrl||p.webViewLink||p.alternateLink||''; return 'drive'; }
+  catch(err){ const c=err&&err.code; const msg = c==='server_not_connected'?'Google Drive isn’t connected — add it in claude.ai Settings → Connectors.'
+      : c==='needs_reauth'?'Reconnect Google Drive in claude.ai Settings → Connectors.'
+      : c==='approval_required'||c==='not_in_manifest'||c==='consent_required'?'Saving to Google Drive needs your approval — allow it when claude.ai asks.'
+      : 'Google Drive save failed: '+((err&&err.message)||c||err);
+    const e=new Error(msg); e.code='nosave'; throw e; } }
+function savedMsg(how, what){ return how==='drive' ? `${what} saved to your Google Drive (this view can’t download files)` : `${what} saved`; }
+getDL();
+function isoT(ms){ return new Date(ms).toISOString().replace('.000Z','Z'); }
+function xmlEsc(s){ return s.replace(/<[^>]+>/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+$('btnSave').onclick=async()=>{
+  if(!S.n){ toast('Load your GPX first'); return; } if(!(await needDL())) return;
+  const btn=$('btnSave'); btn.disabled=true; const lbl=btn.textContent;
+  try{
+    const d=S.data, n=S.n, pass=S.pass, eIdx=S.eIdx, off=S.offArr, ent=S.ent;
+    const chunks=[]; const zip=new fflate.Zip((err,dat,final)=>{ if(err) throw err; chunks.push(dat); });
+    const file=new fflate.ZipDeflate('track-viewer-tracks.gpx',{level:6}); zip.add(file);
+    const enc=new TextEncoder(); let buf=[], blen=0, pts=0;
+    const push=(s,force)=>{ buf.push(s); blen+=s.length; if(blen>1<<20||force){ file.push(enc.encode(buf.join('')), !!force && force==='end'); buf=[]; blen=0; } };
+    push(`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Track Viewer" xmlns="http://www.topografix.com/GPX/1/1">\n`);
+    // order points by entry, then file order
+    let curE=-2, inSeg=false;
+    for(let i=0;i<n;i++){
+      if(!pass[i]){ if(inSeg){ push('</trkseg>\n'); inSeg=false; } continue; }
+      const e=eIdx[i]; if(e>=0 && (off[e] || (S.rtE&&S.rtE[e]))){ if(inSeg){ push('</trkseg>\n'); inSeg=false; } continue; }
+      if(e!==curE){ if(inSeg){ push('</trkseg>\n'); inSeg=false; } if(curE!==-2) push('</trk>\n');
+        push(`<trk><name>${xmlEsc(e>=0?entLabel(ent[e]):'No time')}</name>\n`); curE=e; }
+      if(d.brk[i]&&inSeg){ push('</trkseg>\n'); inSeg=false; }
+      if(!inSeg){ push('<trkseg>\n'); inSeg=true; }
+      const t=d.t[i];
+      push(`<trkpt lat="${d.lat[i].toFixed(6)}" lon="${d.lon[i].toFixed(6)}">${isNaN(t)?'':'<time>'+isoT(t)+'</time>'}</trkpt>\n`);
+      if(++pts%200000===0){ btn.textContent=`Saving… ${Math.round(i/n*100)}%`; await new Promise(r=>setTimeout(r,0)); }
+    }
+    if(inSeg) push('</trkseg>\n'); if(curE!==-2) push('</trk>\n');
+    if(S.rtE) for(let e=0;e<ent.length;e++){ if(!S.rtE[e]||off[e]||!ent[e].n) continue; const r=E.ov[ent[e].id].route;
+      push(`<trk><name>${xmlEsc(entLabel(ent[e]))} (imported route)</name><trkseg>\n`); for(const p of r){ push(`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"></trkpt>\n`); pts++; } push('</trkseg></trk>\n'); }
+    for(const m of (E.man||[])){ if(!m.pass||manOff(m)) continue; const P=m.route&&m.route.length>1?m.route:[m.from,m.to].filter(Boolean); if(!P.length) continue;
+      push(`<trk><name>${xmlEsc(dayLabel({ms:m.key*86400000})+' (manual)'+(m.note?' – '+m.note:''))}</name><desc>${m.nm} NM, ${m.h} h underway</desc><trkseg>\n`);
+      for(const p of P){ push(`<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"></trkpt>\n`); pts++; } push('</trkseg></trk>\n'); }
+    push('</gpx>\n','end'); zip.end();
+    if(!pts){ toast('Nothing to save — no points match the filters'); return; }
+    btn.textContent='Saving…';
+    const f=S.filt; const tag=f.e?'day':(f.d||f.w||[...f.y].join('-')||'all');
+    S.lastHow=await saveFile(`track-viewer-tracks-${tag}.zip`, new Blob(chunks));
+    toast((S.lastHow==='drive'?'Saved to your Google Drive: ':'Saved ')+`${pts.toLocaleString()} points`);
+  }catch(err){ if(err&&err.code==='declined') toast('Save cancelled'); else if(err&&err.code==='nosave') toast(err.message); else toast('Save failed: '+((err&&err.message)||err)); }
+  finally{ btn.disabled=false; btn.textContent=lbl; }
+};
+
+// ---------------- Boats (CG-719S vessel info) ----------------
+const PROP=['Motor','Steam','Gas Turbine','Sail','Aux Sail'], ROLE=['Master','Mate','Operator','Deckhand','Engineer','Other'];
+let BOATS={list:[], def:'', applicant:{name:'',ref:''}};
+let SEABOAT=''; try{ SEABOAT=localStorage.getItem('track-viewer-seaboat')||''; }catch(e){}
+async function loadBoats(){ try{ const db=await idb(); const r=db.transaction('c','readonly').objectStore('c').get('boats');
+  r.onsuccess=()=>{ if(r.result) BOATS=Object.assign({list:[],def:'',applicant:{name:'',ref:''}}, r.result); migrateApplicant(); renderBoats(); if(S.n) applyFilters(false); else renderSea(); }; }catch(e){ renderBoats(); } }
+async function saveBoats(){ try{ const db=await idb(); db.transaction('c','readwrite').objectStore('c').put(BOATS,'boats'); }catch(e){} }
+function boatById(id){ return BOATS.list.find(b=>b.id===id); }
+function boatOfDay(dy){ const t=E.boat&&E.boat[dy.key]; if(t==='-') return ''; return t || BOATS.def || ''; }
+function boatName(id){ const b=boatById(id); return b ? b.name : ''; }
+function entBoat(en){ const ids=new Set(); for(let k=en.k0;k<=en.k1;k++) ids.add(boatOfDay(S.days[k]));
+  if(ids.size>1) return '<span class="muted">Mixed</span>'; const id=[...ids][0];
+  if(!id && S.days[en.k0] && E.boat[S.days[en.k0].key]==='-') return '<span class="muted">No boat</span>'; return id? esc(boatName(id)||'?') : '<span class="muted">—</span>'; }
+function fmtDim(ft,inch){ if(!ft && !inch) return ''; return `${ft||0}′ ${inch||0}″`; }
+function renderBoats(){
+  const tb=$('boatTbl').tBodies[0];
+  const cnt={}; for(const dy of S.days||[]){ if(!dy.distAll) continue; const b=boatOfDay(dy); if(b) cnt[b]=(cnt[b]||0)+1; } for(const m of (E.man||[])){ const b=manBoat(m); if(b) cnt[b]=(cnt[b]||0)+1; }
+  tb.innerHTML = BOATS.list.length ? BOATS.list.map(b=>`<tr data-id="${b.id}">
+    <td><b>${esc(b.name)}</b>${BOATS.def===b.id?'<span class="dtag">Default</span>':''}${b.water?`<div class="muted" style="font-size:12px">${esc(b.water)}</div>`:''}</td>
+    <td>${esc(b.offno||'')}</td><td>${esc(b.gt||'')}</td><td>${fmtDim(b.lf,b.li)}</td><td>${esc(b.prop||'')}</td><td>${esc(b.role==='Other'?(b.roleOther||'Other'):(b.role||''))}</td>
+    <td>${(cnt[b.id]||0).toLocaleString()}</td><td style="white-space:nowrap"><button class="sm" data-a="edit">Edit</button> <button class="sm" data-a="cg" title="Fill in the USCG Small Vessel Sea Service Form for this boat">CG-719S</button></td></tr>`).join('')
+    : `<tr><td colspan="8" class="muted">No boats yet. Add your boat (and any delivery or crew boats) to fill the vessel part of CG-719S.</td></tr>`;
+  tb.onclick=e=>{ const tr=e.target.closest('tr[data-id]'); if(!tr) return; const id=tr.dataset.id;
+    if(e.target.dataset.a==='edit') openBoat(id);
+    if(e.target.dataset.a==='cg') open719(id); };
+  // selects
+  const sb=$('seaBoat'); sb.innerHTML='<option value="">All boats</option>'+BOATS.list.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  if(SEABOAT && !boatById(SEABOAT)) SEABOAT=''; sb.value=SEABOAT;
+  const qb=$('qtBoat'), qv=qb.value; qb.innerHTML=BOATS.list.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')+'<option value="-">No boat (not service)</option><option value="~">Default boat</option>'; if(qv && qb.dataset.touched) qb.value=qv;
+  const as=$('selBoat'); as.innerHTML='<option value="">Set boat…</option>'+BOATS.list.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')+'<option value="-">No boat (not service)</option><option value="~">Use default</option>';
+  updateQuickTag(); if(S.n) refreshSelects();
+  $('appName').textContent = appFull()||'—'; $('appRef').textContent = BOATS.applicant.ref||'—';
+}
+$('seaBoat').onchange=e=>{ SEABOAT=e.target.value; try{localStorage.setItem('track-viewer-seaboat',SEABOAT)}catch(_){} renderSea(); };
+$('selBoat').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v||!S.sel.size) return;
+  const ents=[...S.sel].map(id=>S.ent[S.entMap.get(id)]).filter(Boolean), ms=[...S.sel].filter(id=>id.startsWith('m:')).map(id=>manById(id.slice(2))).filter(Boolean); let nd=0;
+  editOp(()=>{ for(const en of ents) for(let k=en.k0;k<=en.k1;k++){ const key=S.days[k].key; nd++; if(v==='~') delete E.boat[key]; else E.boat[key]=v; } for(const m of ms){ nd++; m.boat = v==='~'?'':v; } }, false);
+  renderBoats(); toast(v==='~'?`${nd} day${nd>1?'s':''} set to the default boat`: v==='-'?`${nd} day${nd>1?'s':''} marked as no boat`:`${nd} day${nd>1?'s':''} tagged ${boatName(v)}`); };
+$('btnSelAll').onclick=()=>{ const rows=S.rows||[]; const all=rows.length && rows.every(r=>S.sel.has(r.x.id)); if(all) S.sel.clear(); else for(const r of rows) S.sel.add(r.x.id); renderTable(); };
+// boat dialog
+let EDITB=null;
+function openBoat(id){
+  const b = id ? boatById(id) : {id:'', name:'', offno:'', gt:'', lf:'', li:'', wf:'', wi:'', df:'', di:'', prop:'Aux Sail', role:'Master', roleOther:'', water:''};
+  EDITB=id||null; const f=$('boatForm');
+  for(const k of ['name','offno','gt','lf','li','wf','wi','df','di','prop','role','roleOther','water','totDays','avgHours','offshore','glDays','shoreDays','seaDays']) f.elements[k].value=b[k]||'';
+  f.elements.isdef.checked = id ? BOATS.def===id : !BOATS.def;
+  $('bfTitle').textContent = id ? 'Edit boat' : 'Add boat'; $('bfDel').style.display = id?'':'none'; $('bfDel').textContent='Delete'; $('bfDel').dataset.armed='';
+  $('roleOtherWrap').style.display = f.elements.role.value==='Other'?'':'none';
+  $('bfEst').textContent=''; $('bfEstimate').disabled=!id;
+  f.elements.totDays.placeholder=''; f.elements.avgHours.placeholder='';
+  if(id && S.n){ const {tot}=seaForBoat(id,false); f.elements.totDays.placeholder = `calculated: ${tot.n}`; f.elements.avgHours.placeholder = tot.n?`calculated: ${(tot.u/3600/tot.n).toFixed(1)}`:'calculated: –'; }
+  $('dlgBoat').classList.add('show'); setTimeout(()=>f.elements.name.focus(),50);
+}
+$('boatForm').elements.role.onchange=e=>{ $('roleOtherWrap').style.display = e.target.value==='Other'?'':'none'; };
+$('btnAddBoat').onclick=()=>openBoat(null);
+$('bfCancel').onclick=()=>$('dlgBoat').classList.remove('show');
+$('boatForm').onsubmit=e=>{ e.preventDefault(); const f=e.target; const o={};
+  for(const k of ['name','offno','gt','lf','li','wf','wi','df','di','prop','role','roleOther','water','totDays','avgHours','offshore','glDays','shoreDays','seaDays']) o[k]=f.elements[k].value.trim();
+  if(!o.name){ f.elements.name.focus(); return; }
+  let bid=EDITB; if(EDITB){ Object.assign(boatById(EDITB), o); } else { bid=o.id='b'+Date.now().toString(36); BOATS.list.push(o); }
+  if(f.elements.isdef.checked) BOATS.def=bid; else if(BOATS.def===bid) BOATS.def='';
+  saveBoats(); $('dlgBoat').classList.remove('show'); renderBoats(); if(S.n) applyFilters(false); else renderSea(); };
+$('bfDel').onclick=()=>{ const btn=$('bfDel'); if(!btn.dataset.armed){ btn.dataset.armed='1'; btn.textContent='Tap again to delete'; return; }
+  const id=EDITB; BOATS.list=BOATS.list.filter(b=>b.id!==id); if(BOATS.def===id) BOATS.def='';
+  for(const k of Object.keys(E.boat||{})) if(E.boat[k]===id) delete E.boat[k]; saveEdits(); saveBoats();
+  $('dlgBoat').classList.remove('show'); renderBoats(); if(S.n) applyFilters(false); };
+// applicant
+$('btnApp').onclick=()=>{ migrateApplicant(); const f=$('appForm'); const A=BOATS.applicant; for(const k of ['oLast','oFirst','oMiddle','oStreet','oCity','oState','oZip','oEmail','oPhone']) f.elements[k].value=A[k]||''; f.elements.last.value=A.last||''; f.elements.first.value=A.first||''; f.elements.middle.value=A.middle||''; f.elements.ref.value=BOATS.applicant.ref||''; $('dlgApp').classList.add('show'); };
+$('apSame').onclick=()=>{ const f=$('appForm'); f.elements.oLast.value=f.elements.last.value; f.elements.oFirst.value=f.elements.first.value; f.elements.oMiddle.value=f.elements.middle.value; };
+$('apCancel').onclick=()=>$('dlgApp').classList.remove('show');
+$('appForm').onsubmit=e=>{ e.preventDefault(); const el=e.target.elements; BOATS.applicant=Object.assign(BOATS.applicant||{}, {last:el.last.value.trim(), first:el.first.value.trim(), middle:el.middle.value.trim(), ref:el.ref.value.trim()}); for(const k of ['oLast','oFirst','oMiddle','oStreet','oCity','oState','oZip','oEmail','oPhone']) BOATS.applicant[k]=el[k].value.trim(); BOATS.applicant.name=appFull(); saveBoats(); $('dlgApp').classList.remove('show'); renderBoats(); renderSea(); };
+function vesselBlock(b){
+  const rows=[['Applicant name',appFull()],['Reference number',BOATS.applicant.ref],['Vessel name',b.name],['Official number',b.offno],['Gross tons',b.gt],
+    ['Length',fmtDim(b.lf,b.li)],['Width',fmtDim(b.wf,b.wi)],['Depth',fmtDim(b.df,b.di)],['Propulsion',b.prop],['Served as',b.role==='Other'?(b.roleOther||'Other'):b.role],['Body(ies) of water',b.water]];
+  return rows;
+}
+loadBoats();
+
+// ---------------- Manual days (logbook entries without a track) ----------------
+function manOff(m){ return m.boat==='-'; }
+function computeOff(){ S.offArr=new Uint8Array(S.ent.length); S.ent.forEach((x,i)=>{ let all=true; for(let k=x.k0;k<=x.k1;k++){ if(E.boat[S.days[k].key]!=='-'){ all=false; break; } } if(all) S.offArr[i]=1; }); }
+function migrateOff(){ if(!E.off||!E.off.size) return false;
+  for(const id of E.off){ if(id.startsWith('m:')){ const m=manById(id.slice(2)); if(m) m.boat='-'; continue; }
+    const e=S.entMap.get(id); if(e===undefined) continue; const en=S.ent[e]; for(let k=en.k0;k<=en.k1;k++) E.boat[S.days[k].key]='-'; }
+  E.off.clear(); computeOff(); return true; }
+function manById(id){ return (E.man||[]).find(m=>m.id===id); }
+function manKeyDate(key){ const d=new Date(key*86400000); return {y:d.getUTCFullYear(), mo:d.getUTCMonth()+1}; }
+function manBoat(m){ if(m.boat==='-') return ''; return m.boat || BOATS.def || ''; }
+function boatKey(id){ return id||'-'; }
+function boatOk(id){ const b=S.filt.b; return !b.size || b.has(boatKey(id)); }
+function manPass(m){ const f=S.filt; if(f.e) return f.e==='m:'+m.id;
+  const {y,mo}=manKeyDate(m.key); if(f.y.size&&!f.y.has(y)) return false; if(f.m.size&&!f.m.has(mo)) return false;
+  if(!boatOk(manBoat(m))) return false;
+  if(S.box){ const b=S.box, inb=p=>{ if(!p) return false; const x=lonToX(p[1]), yy=latToY(p[0]); return x>=b.x0&&x<=b.x1&&yy>=b.y0&&yy<=b.y1; }; if(!inb(m.from)&&!inb(m.to)&&!(m.route&&m.route.some(inb))) return false; }
+  return true; }
+function parsePos(s){ s=(s||'').trim(); if(!s) return null;
+  s=s.toUpperCase().replace(/[°'′″"º]/g,' ').replace(/\s+/g,' ').trim();
+  let parts; const m=s.match(/^(.*?[NS])\s*,?\s*(.*?[EW])$/);
+  if(m) parts=[m[1],m[2]];
+  else if(s.includes(',')) parts=s.split(',');
+  else { const nums=s.split(' '); if(nums.length%2) return undefined; const h=nums.length/2; parts=[nums.slice(0,h).join(' '), nums.slice(h).join(' ')]; }
+  if(parts.length!==2) return undefined;
+  const one=(p,neg)=>{ p=p.trim(); let sg=1; if(p.includes(neg)) sg=-1; p=p.replace(/[NSEW]/g,' ').trim(); if(p.startsWith('-')){ sg*=-1; p=p.slice(1); }
+    const n=p.split(/\s+/).filter(Boolean).map(Number); if(!n.length||n.some(isNaN)) return NaN; return sg*(n[0]+(n[1]||0)/60+(n[2]||0)/3600); };
+  const la=one(parts[0],'S'), lo=one(parts[1],'W'); if(!(Math.abs(la)<=90&&Math.abs(lo)<=180)) return undefined; return [la,lo]; }
+function gcNM(a,b){ const D=Math.PI/180, p1=a[0]*D,p2=b[0]*D,dl=(b[1]-a[1])*D; const h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2; return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(h)))/NM; }
+function fmtPosShort(p){ return p? fmtPos(p[0],p[1]) : ''; }
+let EDITM=null, EDITT=null;
+function setManMode(track){ const f=$('manForm'); if(!track) $('mfInfo').style.display='none'; f.elements.date.disabled=track; for(const el of f.querySelectorAll('.posf')) el.style.display=track?'none':''; f.elements.nm.placeholder='blank = from/to distance'; f.elements.h.placeholder='e.g. 6.5'; }
+function openMan(id){
+  const m = id ? manById(id) : null; EDITM=id||null; EDITT=null; setManMode(false); const f=$('manForm');
+  const today=new Date(); const iso=(k)=>new Date(k*86400000).toISOString().slice(0,10);
+  f.elements.date.value = m ? iso(m.key) : today.toISOString().slice(0,10);
+  f.elements.nm.value = m ? m.nm : ''; f.elements.h.value = m ? m.h : '';
+  f.elements.from.value = m&&m.from ? fmtPos(m.from[0],m.from[1]) : ''; f.elements.to.value = m&&m.to ? fmtPos(m.to[0],m.to[1]) : '';
+  f.elements.note.value = m ? (m.note||'') : '';
+  const bs=f.elements.boat; bs.innerHTML='<option value="">Default boat'+(BOATS.def?` (${esc(boatName(BOATS.def))})`:'')+'</option>'+BOATS.list.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')+'<option value="-">No boat (not service)</option>';
+  bs.value = m ? (m.boat||'') : '';
+  RT = m&&m.route ? {pts:m.route, name:m.rname||''} : null; showRT();
+  $('mfTitle').textContent = id ? 'Edit manual day' : 'Add a day'; $('mfDel').style.display=id?'':'none'; $('mfDel').textContent='Delete'; $('mfDel').dataset.armed='';
+  $('mfErr').textContent=''; updManHint();
+  $('dlgMan').classList.add('show'); setTimeout(()=>f.elements.date.focus(),50);
+}
+function updManHint(){ if(EDITT) return; const f=$('manForm'); const a=parsePos(f.elements.from.value), b=parsePos(f.elements.to.value);
+  let h=''; if(a===undefined) h='From position not understood. '; if(b===undefined) h+='To position not understood. ';
+  if(RT&&!h) h=`Route distance ${routeNM(RT.pts).toFixed(1)} NM`+(f.elements.nm.value?'':' (used for NM if you leave it blank)');
+  else if(a&&b&&!h) h=`Straight-line distance ${gcNM(a,b).toFixed(1)} NM`+(f.elements.nm.value?'':' (used for NM if you leave it blank)');
+  $('mfHint').textContent=h; }
+for(const n of ['from','to','nm']) $('manForm').elements[n].addEventListener('input',updManHint);
+for(const b of document.querySelectorAll('#manForm [data-c]')) b.onclick=()=>openPick(b.dataset.c);
+function openTrackDay(en){
+  EDITM=null; EDITT=en.id; setManMode(true); const f=$('manForm'); const o=(E.ov&&E.ov[en.id])||{};
+  f.elements.date.value=new Date(S.days[en.k0].ms).toISOString().slice(0,10);
+  f.elements.nm.value = o.nm!=null? o.nm : ''; f.elements.h.value = o.h!=null? o.h : '';
+  f.elements.nm.placeholder=`tracked ${(en.tD/NM).toFixed(1)} NM`; f.elements.h.placeholder=`tracked ${(en.tU/3600).toFixed(1)} h`;
+  f.elements.from.value=''; f.elements.to.value=''; f.elements.note.value=o.note||'';
+  const tags=new Set(); for(let k=en.k0;k<=en.k1;k++){ const t=E.boat[S.days[k].key]; tags.add(t||''); }
+  const bs=f.elements.boat; bs.innerHTML=(tags.size>1?'<option value="~keep">Mixed — keep as is</option>':'')+'<option value="">Default boat'+(BOATS.def?` (${esc(boatName(BOATS.def))})`:'')+'</option>'+BOATS.list.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')+'<option value="-">No boat (not service)</option>';
+  bs.value = tags.size>1 ? '~keep' : [...tags][0];
+  RT = o.route ? {pts:o.route, name:o.rname||''} : null; showRT();
+  $('mfTitle').innerHTML='Edit day · '+entLabel(en);
+  { let pts=0; const ei=S.entMap.get(en.id), eI=S.eIdx, dd=S.data; let fi=-1, li=-1; for(let i=0;i<S.n;i++) if(eI[i]===ei){ pts++; if(fi<0) fi=i; li=i; }
+    const hm=t=>isNaN(t)?'–':hhmm(t+en.off);
+    $('mfInfo').innerHTML=`<span>Track points <b>${pts.toLocaleString()}</b></span><span>Logged <b>${hm(en.t0)}–${hm(en.t1)}</b> local</span><span>Tracked <b>${(en.tD/NM).toFixed(1)} NM · ${(en.tU/3600).toFixed(1)} h</b></span>`
+      +(fi>=0?`<span>From <b>${fmtPos(dd.lat[fi],dd.lon[fi])}</b></span><span>To <b>${fmtPos(dd.lat[li],dd.lon[li])}</b></span>`:'');
+    $('mfInfo').style.display='flex'; }
+  const has=E.ov&&E.ov[en.id]; $('mfDel').style.display=has?'':'none'; $('mfDel').textContent='Use track values'; $('mfDel').dataset.armed='1';
+  $('mfErr').textContent=''; $('mfHint').textContent='Leave NM or hours blank to use the tracked values (or the imported route\'s distance). Edited values show in blue in the Days list.';
+  $('dlgMan').classList.add('show'); setTimeout(()=>f.elements.nm.focus(),50);
+}
+$('btnAddDay').onclick=()=>openMan(null);
+$('mfCancel').onclick=()=>$('dlgMan').classList.remove('show');
+$('manForm').onsubmit=e=>{ e.preventDefault(); const f=e.target;
+  if(EDITT){ const id=EDITT, en=S.ent[S.entMap.get(id)]; if(!en){ $('dlgMan').classList.remove('show'); return; }
+    const num=v=>{ const x=parseFloat(String(v).replace(',','.')); return isNaN(x)?null:x; };
+    const nm=num(f.elements.nm.value), h=num(f.elements.h.value), note=f.elements.note.value.trim(), bv=f.elements.boat.value;
+    if((nm!=null&&nm<0)||(h!=null&&(h<0||h>24*(en.k1-en.k0+1)))){ $('mfErr').textContent='Hours must be between 0 and 24 per day, and NM can\'t be negative.'; return; }
+    editOp(()=>{ if(nm==null&&h==null&&!note&&!RT) delete E.ov[id]; else E.ov[id]={nm,h,note,route:RT?RT.pts:null,rname:RT?RT.name:''};
+      if(bv!=='~keep') for(let k=en.k0;k<=en.k1;k++){ const key=S.days[k].key; if(bv==='') delete E.boat[key]; else E.boat[key]=bv; } }, false);
+    $('dlgMan').classList.remove('show'); renderBoats(); toast('Day updated'); return; }
+  const ds=f.elements.date.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(ds)){ $('mfErr').textContent='Pick a date.'; return; }
+  const key=Math.floor(Date.parse(ds+'T00:00:00Z')/86400000);
+  const from=parsePos(f.elements.from.value), to=parsePos(f.elements.to.value);
+  if(from===undefined||to===undefined){ $('mfErr').textContent='A position could not be read — try 37°43.2\'N 24°03.4\'E or 37.72, 24.06.'; return; }
+  let nm=parseFloat(String(f.elements.nm.value).replace(',','.')); if(isNaN(nm)) nm = RT ? +routeNM(RT.pts).toFixed(1) : (from&&to) ? +gcNM(from,to).toFixed(1) : 0;
+  let h=parseFloat(String(f.elements.h.value).replace(',','.')); if(isNaN(h)) h=0;
+  if(nm<0||h<0||h>24){ $('mfErr').textContent='Hours must be between 0 and 24, and NM can\'t be negative.'; return; }
+  const o={key, nm, h, boat:f.elements.boat.value, from, to, note:f.elements.note.value.trim(), route:RT?RT.pts:null, rname:RT?RT.name:''};
+  editOp(()=>{ if(!E.man) E.man=[]; if(EDITM){ Object.assign(manById(EDITM),o); } else { o.id=Date.now().toString(36); E.man.push(o); } }, false);
+  $('dlgMan').classList.remove('show'); renderBoats(); toast(EDITM?'Day updated':'Day added'); };
+$('mfDel').onclick=()=>{ const b=$('mfDel');
+  if(EDITT){ const id=EDITT; editOp(()=>{ delete E.ov[id]; }, false); $('dlgMan').classList.remove('show'); toast('Back to tracked values'); return; }
+  if(!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; }
+  const id=EDITM; editOp(()=>{ E.man=E.man.filter(m=>m.id!==id); E.off.delete('m:'+id); S.sel.delete('m:'+id); if(S.filt.e==='m:'+id) S.filt.e=''; }, false);
+  $('dlgMan').classList.remove('show'); renderBoats(); toast('Day deleted (Undo is under Edit)'); };
+
+// ---------------- Pop-up map picker ----------------
+const PK={V:{scale:4096,ox:0,oy:0}, W:0, H:0, dpr:1, pos:null, field:null};
+const pkc=$('pkc'), pctx=pkc.getContext('2d');
+function pkResize(){ const r=pkc.parentElement.getBoundingClientRect(); PK.W=r.width; PK.H=r.height; PK.dpr=window.devicePixelRatio||1;
+  pkc.width=Math.round(PK.W*PK.dpr); pkc.height=Math.round(PK.H*PK.dpr); pkDraw(); }
+let pkRaf=0;
+function pkDraw(){ if(pkRaf) return; pkRaf=requestAnimationFrame(()=>{ pkRaf=0; renderTo(pctx,PK.V,PK.W,PK.H,PK.dpr,false);
+  const s=PK.V.scale, ox=PK.V.ox, oy=PK.V.oy, f=$('manForm');
+  const other=parsePos(f.elements[PK.field==='from'?'to':'from'].value);
+  const pin=(p,col,lab)=>{ const x=lonToX(p[1])*s-ox, y=latToY(p[0])*s-oy;
+    pctx.save(); pctx.fillStyle=col; pctx.strokeStyle=css('--surface-1'); pctx.lineWidth=2.5;
+    pctx.beginPath(); pctx.moveTo(x,y); pctx.arc(x,y-18,8,Math.PI*0.75,Math.PI*0.25); pctx.closePath(); pctx.fill(); pctx.stroke();
+    pctx.beginPath(); pctx.arc(x,y-18,3,0,7); pctx.fillStyle=css('--surface-1'); pctx.fill();
+    pctx.font='600 12px -apple-system,Segoe UI,sans-serif'; pctx.fillStyle=css('--text-primary'); pctx.fillText(lab,x+12,y-20); pctx.restore(); };
+  if(other) pin(other, css('--text-muted'), PK.field==='from'?'To':'From');
+  if(PK.pos) pin(PK.pos, css('--s8'), PK.field==='from'?'From':'To');
+}); }
+function pkCenter(p,scale){ PK.V.scale=scale; PK.V.ox=lonToX(p[1])*scale-PK.W/2; PK.V.oy=latToY(p[0])*scale-PK.H/2; }
+function openPick(field){
+  PK.field=field; const f=$('manForm');
+  const cur=parsePos(f.elements[field].value)||null, other=parsePos(f.elements[field==='from'?'to':'from'].value)||null;
+  PK.pos=cur; $('pkTitle').textContent = field==='from'?'Pick From position':'Pick To position';
+  $('pkPos').textContent = cur? fmtPos(cur[0],cur[1]) : 'Tap the map to place it';
+  $('pkOk').disabled=!cur;
+  $('dlgPick').classList.add('show'); pkResize();
+  const c=cur||other;
+  if(c) pkCenter(c, Math.max(V.scale, 2**16));
+  else { const s=V.scale; pkCenter([yToLat((V.oy+H/2)/s), xToLon((V.ox+W/2)/s)], s); }
+  pkDraw();
+}
+function pkZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**23,PK.V.scale*fz)); fz=ns/PK.V.scale; PK.V.ox=(PK.V.ox+px)*fz-px; PK.V.oy=(PK.V.oy+py)*fz-py; PK.V.scale=ns; pkDraw(); }
+{ const ptr=new Map(); let st=null, pin=null, mv=false;
+  pkc.addEventListener('pointerdown',e=>{ pkc.setPointerCapture(e.pointerId); ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY}); mv=false;
+    if(ptr.size===2){ const [a,b]=[...ptr.values()]; pin={d:Math.hypot(a.x-b.x,a.y-b.y),s:PK.V.scale,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; st=null; return; }
+    st={x:e.offsetX,y:e.offsetY,ox:PK.V.ox,oy:PK.V.oy}; });
+  pkc.addEventListener('pointermove',e=>{ if(!ptr.has(e.pointerId)) return; ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    if(pin&&ptr.size===2){ const [a,b]=[...ptr.values()]; pkZoom(pin.cx,pin.cy,pin.s*Math.hypot(a.x-b.x,a.y-b.y)/pin.d/PK.V.scale); mv=true; return; }
+    if(!st) return; const dx=e.offsetX-st.x, dy=e.offsetY-st.y; if(Math.abs(dx)+Math.abs(dy)>5) mv=true;
+    if(mv){ PK.V.ox=st.ox-dx; PK.V.oy=st.oy-dy; pkDraw(); } });
+  const up=e=>{ ptr.delete(e.pointerId); if(pin){ if(ptr.size<2) pin=null; st=null; return; }
+    if(st && !mv){ const s=PK.V.scale; PK.pos=[yToLat((e.offsetY+PK.V.oy)/s), xToLon((e.offsetX+PK.V.ox)/s)];
+      $('pkPos').textContent=fmtPos(PK.pos[0],PK.pos[1]); $('pkOk').disabled=false; pkDraw(); }
+    st=null; };
+  pkc.addEventListener('pointerup',up); pkc.addEventListener('pointercancel',up);
+  pkc.addEventListener('wheel',e=>{ e.preventDefault(); pkZoom(e.offsetX,e.offsetY,Math.exp(-e.deltaY*0.0018)); },{passive:false});
+  pkc.addEventListener('dblclick',e=>{ e.preventDefault(); });
+}
+$('pkIn').onclick=()=>pkZoom(PK.W/2,PK.H/2,2); $('pkOut').onclick=()=>pkZoom(PK.W/2,PK.H/2,0.5);
+$('pkCancel').onclick=()=>$('dlgPick').classList.remove('show');
+$('pkOk').onclick=()=>{ if(!PK.pos) return; $('manForm').elements[PK.field].value=fmtPos(PK.pos[0],PK.pos[1]); updManHint(); $('dlgPick').classList.remove('show'); };
+new ResizeObserver(()=>{ if($('dlgPick').classList.contains('show')) pkResize(); }).observe($('pkWrap'));
+
+// ---------------- Routes imported into a day ----------------
+let RT=null; // route being edited in the day dialog: {pts:[[lat,lon],...], name}
+function routeNM(r){ let s=0; for(let i=1;i<r.length;i++) s+=gcNM(r[i-1],r[i]); return s; }
+function parseRouteGPX(text){
+  const trk=[], rte=[]; const re=/<(trkpt|rtept)\b([^>]*)>/g; let m;
+  while((m=re.exec(text))){ const la=/\blat\s*=\s*["']([^"']+)/.exec(m[2]), lo=/\blon\s*=\s*["']([^"']+)/.exec(m[2]);
+    if(!la||!lo) continue; const a=+la[1], b=+lo[1]; if(!(Math.abs(a)<=90&&Math.abs(b)<=180)) continue;
+    (m[1]==='trkpt'?trk:rte).push([+a.toFixed(6),+b.toFixed(6)]); }
+  let pts=trk.length?trk:rte;
+  if(pts.length>4000){ const k=Math.ceil(pts.length/4000), o=[]; for(let i=0;i<pts.length;i+=k) o.push(pts[i]); if(o[o.length-1]!==pts[pts.length-1]) o.push(pts[pts.length-1]); pts=o; }
+  return pts;
+}
+function showRT(){
+  const el=$('mfRoute');
+  if(!RT){ el.innerHTML='<span class="muted">None</span>'; $('rtClear').style.display='none'; return; }
+  el.innerHTML=`<b>${RT.pts.length.toLocaleString()}</b> points · <b>${routeNM(RT.pts).toFixed(1)} NM</b> <span class="muted">${esc(RT.name||'')}</span>`;
+  $('rtClear').style.display='';
+}
+$('rtFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const pts=parseRouteGPX(await f.text());
+    if(pts.length<2){ $('mfErr').textContent='No route or track points found in that file.'; return; }
+    RT={pts, name:f.name}; $('mfErr').textContent=''; showRT();
+    const F=$('manForm');
+    if(!EDITT){ if(!F.elements.from.value) F.elements.from.value=fmtPos(pts[0][0],pts[0][1]); if(!F.elements.to.value) F.elements.to.value=fmtPos(pts[pts.length-1][0],pts[pts.length-1][1]); updManHint(); }
+    toast(`Route loaded: ${pts.length} points, ${routeNM(pts).toFixed(1)} NM — Save to keep it`);
+  }catch(err){ $('mfErr').textContent='Could not read that file.'; } };
+$('rtClear').onclick=()=>{ RT=null; showRT(); };
+
+// ---------------- Day track pop-up ----------------
+const TV={V:{scale:4096,ox:0,oy:0}, W:0, H:0, dpr:1, opt:null};
+const tvc=$('tvc'), tctx=tvc.getContext('2d');
+let tvRaf=0;
+function tvDraw(){ if(tvRaf) return; tvRaf=requestAnimationFrame(()=>{ tvRaf=0; if(TV.opt) renderTo(tctx,TV.V,TV.W,TV.H,TV.dpr,false,TV.opt); }); }
+function tvResize(){ const r=tvc.parentElement.getBoundingClientRect(); TV.W=r.width; TV.H=r.height; TV.dpr=window.devicePixelRatio||1;
+  tvc.width=Math.round(TV.W*TV.dpr); tvc.height=Math.round(TV.H*TV.dpr); tvDraw(); }
+function tvFit(P){ if(!P.length) return; let x0=9,y0=9,x1=-9,y1=-9; for(const p of P){ const x=lonToX(p[1]), y=latToY(p[0]); if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; }
+  const pad=36, w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7); let s=Math.min((TV.W-2*pad)/w,(TV.H-2*pad)/h); s=Math.max(512,Math.min(s,2**21));
+  TV.V.scale=s; TV.V.ox=(x0+x1)/2*s-TV.W/2; TV.V.oy=(y0+y1)/2*s-TV.H/2; }
+function openTrackView(x){
+  let P=[], title, info;
+  if(x.man){ const m=x.man; TV.opt={man:m.id};
+    P = m.route ? m.route : [m.from,m.to].filter(Boolean);
+    title=dayLabel({ms:m.key*86400000})+' <span class="mtag">manual</span>';
+    info=`<span>Distance <b>${(+m.nm).toFixed(1)} NM</b></span><span>Underway <b>${(+m.h).toFixed(1)} h</b></span><span>Boat <b>${manBoat(m)?esc(boatName(manBoat(m))):(manOff(m)?'No boat':'—')}</b></span>`+(m.route?`<span>Route <b>${m.route.length} points</b></span>`:'')+(m.note?`<span>${esc(m.note)}</span>`:'');
+  } else { const ei=S.entMap.get(x.id); if(ei===undefined) return; const en=S.ent[ei]; const o=(E.ov||{})[en.id];
+    TV.opt={ent:ei};
+    if(o&&o.route) P=o.route; else { const d=S.data, eI=S.eIdx; let pts=0; for(let i=0;i<S.n;i++) if(eI[i]===ei){ pts++; if(pts%20===1) P.push([d.lat[i],d.lon[i]]); } }
+    let npts=0; for(let i=0;i<S.n;i++) if(S.eIdx[i]===ei) npts++;
+    title=entLabel(en)+ovNote(en);
+    info=`<span>Distance <b>${(en.dist/NM||en.tD/NM).toFixed(1)} NM</b></span><span>Underway <b>${((en.dur||en.tU)/3600).toFixed(1)} h</b></span><span>Boat <b>${entBoat(en)}</b></span>`
+      +(o&&o.route?`<span>Imported route <b>${o.route.length} points</b> (replaces ${npts.toLocaleString()} tracked)</span>`:`<span>Track points <b>${npts.toLocaleString()}</b></span>`)
+      +(isFinite(en.t0)?`<span>Logged <b>${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</b> local</span>`:'');
+  }
+  $('tvTitle').innerHTML=title; $('tvInfo').innerHTML=info;
+  $('dlgTrack').classList.add('show'); tvResize(); tvFit(P); tvDraw();
+}
+function tvZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**23,TV.V.scale*fz)); fz=ns/TV.V.scale; TV.V.ox=(TV.V.ox+px)*fz-px; TV.V.oy=(TV.V.oy+py)*fz-py; TV.V.scale=ns; tvDraw(); }
+{ const ptr=new Map(); let st=null, pin=null;
+  tvc.addEventListener('pointerdown',e=>{ tvc.setPointerCapture(e.pointerId); ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    if(ptr.size===2){ const [a,b]=[...ptr.values()]; pin={d:Math.hypot(a.x-b.x,a.y-b.y),s:TV.V.scale,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; st=null; return; }
+    st={x:e.offsetX,y:e.offsetY,ox:TV.V.ox,oy:TV.V.oy}; });
+  tvc.addEventListener('pointermove',e=>{ if(!ptr.has(e.pointerId)) return; ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    if(pin&&ptr.size===2){ const [a,b]=[...ptr.values()]; tvZoom(pin.cx,pin.cy,pin.s*Math.hypot(a.x-b.x,a.y-b.y)/pin.d/TV.V.scale); return; }
+    if(st){ TV.V.ox=st.ox-(e.offsetX-st.x); TV.V.oy=st.oy-(e.offsetY-st.y); tvDraw(); } });
+  const up=e=>{ ptr.delete(e.pointerId); if(ptr.size<2) pin=null; st=null; };
+  tvc.addEventListener('pointerup',up); tvc.addEventListener('pointercancel',up);
+  tvc.addEventListener('wheel',e=>{ e.preventDefault(); tvZoom(e.offsetX,e.offsetY,Math.exp(-e.deltaY*0.0018)); },{passive:false});
+  tvc.addEventListener('dblclick',e=>tvZoom(e.offsetX,e.offsetY,2));
+}
+$('tvIn').onclick=()=>tvZoom(TV.W/2,TV.H/2,2); $('tvOut').onclick=()=>tvZoom(TV.W/2,TV.H/2,0.5);
+$('tvClose').onclick=()=>{ $('dlgTrack').classList.remove('show'); TV.opt=null; };
+$('dlgTrack').addEventListener('click',e=>{ if(e.target.id==='dlgTrack') $('tvClose').onclick(); });
+new ResizeObserver(()=>{ if($('dlgTrack').classList.contains('show')) tvResize(); }).observe($('tvWrap'));
+
+// ---------------- Logbook save / load (move everything to another browser) ----------------
+const LB_ARR={lat:Float32Array,lon:Float32Array,t:Float64Array,brk:Uint8Array,mx:Float32Array,my:Float32Array,dist:Float32Array,und:Float32Array};
+$('btnLogSave').onclick=async()=>{
+  if(!S.n){ toast('Load your GPX first'); return; } if(!(await needDL())) return; const btn=$('btnLogSave'), lbl=btn.textContent; btn.disabled=true; btn.textContent='Preparing…';
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const json={app:'track-viewer-logbook', version:1, created:new Date().toISOString(), meta:S.meta, n:S.n, edits:JSON.parse(snapshot()), boats:BOATS, minH:MINH};
+    const files={'logbook.json':[new TextEncoder().encode(JSON.stringify(json)),{level:6}]};
+    for(const k in LB_ARR){ const a=S.data[k]; files[k+'.bin']=[new Uint8Array(a.buffer,a.byteOffset,a.byteLength),{level:k==='t'||k==='brk'?6:3}]; }
+    const zipped=fflate.zipSync(files);
+    btn.textContent='Saving…';
+    S.lastHow=await saveFile(`logbook-${new Date().toISOString().slice(0,10)}.zip`, new Blob([zipped]));
+    toast((S.lastHow==='drive'?'Logbook saved to your Google Drive':'Logbook saved')+` (${(zipped.length/1048576).toFixed(1)} MB) — open it with “Open logbook…” in any browser`);
+  }catch(err){ toast(err&&err.code==='declined'?'Save cancelled':err&&err.code==='nosave'?err.message:'Save failed: '+((err&&err.message)||err)); }
+  finally{ btn.disabled=false; btn.textContent=lbl; }
+};
+async function loadLogbook(file){
+  setLoader('busy', `${esc(file.name)} · opening logbook…`, 0.3);
+  try{
+    const u8=new Uint8Array(await file.arrayBuffer()); const z=fflate.unzipSync(u8);
+    if(!z['logbook.json']) throw new Error('This zip is not a Track Viewer logbook.');
+    const json=JSON.parse(new TextDecoder().decode(z['logbook.json']));
+    const m={n:json.n};
+    for(const k in LB_ARR){ const b=z[k+'.bin']; if(!b) throw new Error('Logbook is missing '+k+'.bin');
+      const copy=b.slice(); const arr=new LB_ARR[k](copy.buffer, 0, copy.byteLength/LB_ARR[k].BYTES_PER_ELEMENT);
+      if(arr.length!==json.n) throw new Error('Logbook data is incomplete ('+k+').'); m[k]=arr; }
+    BOATS=Object.assign({list:[],def:'',applicant:{name:'',ref:''}}, json.boats||{}); saveBoats();
+    if(json.minH!=null){ MINH=+json.minH; $('minH').value=String(MINH); try{localStorage.setItem('track-viewer-minH',MINH)}catch(_){} }
+    const meta=Object.assign({}, json.meta||{name:file.name}, {when:Date.now()});
+    ingest(m, meta, JSON.stringify(json.edits||{})); saveCache(m, meta);
+    toast(`Logbook opened: ${json.n.toLocaleString()} points, ${(json.boats&&json.boats.list||[]).length} boats, ${(json.edits&&json.edits.man||[]).length} added days`);
+  }catch(err){ setLoader('error', esc(err.message||String(err))); }
+}
+$('lbFile').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) loadLogbook(f); };
+
+// ---------------- CG-719S PDF ----------------
+function appFull(){ const a=BOATS.applicant||{}; return [a.first,a.middle,a.last].filter(Boolean).join(' ') || a.name || ''; }
+function migrateApplicant(){ const a=BOATS.applicant||(BOATS.applicant={});
+  if(!a.oLast && !a.oFirst){ const src=(BOATS.list||[]).find(b=>b.oLast||b.oFirst||b.oStreet); if(src) for(const k of ['oLast','oFirst','oMiddle','oStreet','oCity','oState','oZip','oEmail','oPhone']) if(src[k]) a[k]=src[k]; }
+  if(a.name && !a.last && !a.first){ const p=a.name.trim().split(/\s+/); a.first=p[0]||''; a.last=p.length>1?p[p.length-1]:''; a.middle=p.slice(1,-1).join(' '); } }
+const CGROWS=[['Row3[0]','Row4[0]','Row5[0]','Row6[0]','Row7[0]'],['Row10[0]','Row11[0]','Row12[0]','Row13[0]','Row14[0]'],['Row17[0]','Row18[0]','Row18[1]','Row19[0]','Row20[0]']];
+let CGB=null;
+function seaForBoat(bid, useFilters){
+  if(useFilters) return seaData(bid);
+  const keepF=S.filt, keepB=S.box; S.filt=emptyFilt(); S.box=null; applyFilters(false);
+  const r=seaData(bid); S.filt=keepF; S.box=keepB; applyFilters(false); return r;
+}
+function cgMonthList(by){ const L={}; for(let mo=1;mo<=12;mo++) L[mo]=[];
+  for(const y of [...by.keys()].sort()){ const Y=by.get(y); for(const [mo,m] of Y.m) if(m.n) L[mo].push([y,m.n]); } return L; }
+function cgTotals(b,tot){ const calcD=tot.n, calcH=tot.n?(tot.u/3600/tot.n).toFixed(1):'';
+  return {days: b.totDays!==''&&b.totDays!=null ? b.totDays : calcD, hours: b.avgHours!==''&&b.avgHours!=null ? b.avgHours : calcH, calcD, calcH}; }
+function cgPreview(){
+  if(!CGB) return; const b=boatById(CGB); const uf=$('cgForm').elements.usef.checked;
+  const {by,tot}=seaForBoat(CGB, uf); const L=cgMonthList(by); const maxS=Math.max(0,...Object.values(L).map(a=>a.length));
+  const T=cgTotals(b,tot), mark=(v,c)=> String(v)!==String(c)?` <i class="muted">(calc. ${c||'–'})</i>`:'';
+  const show=v=>v?esc(String(v)):'<span class="muted">blank</span>';
+  $('cgSum').innerHTML = (tot.n?'':`<span style="color:var(--s8)">No qualifying days for ${esc(b.name)} — tag days with this boat, or check the "Day =" hours rule.</span>`)
+    + `<span>Total days <b>${show(T.days)}</b>${mark(T.days,T.calcD)}</span><span>Avg hours underway <b>${show(T.hours)}</b>${mark(T.hours,T.calcH)}</span>`
+    + `<span>Avg distance offshore <b>${show(b.offshore)}</b></span><span>Great Lakes <b>${show(b.glDays)}</b></span><span>Shoreward <b>${show(b.shoreDays)}</b></span><span>Seaward <b>${show(b.seaDays)}</b></span>`
+    + `<span>Owner/master <b>${show([BOATS.applicant.oFirst,BOATS.applicant.oMiddle,BOATS.applicant.oLast].filter(Boolean).join(' '))}</b></span><span>Day = <b>${MINH} h+</b> underway</span>`
+    + (maxS>5?`<span style="color:var(--s8)">More than 5 years in one month → ${Math.ceil(maxS/5)} forms, saved together in a .zip</span>`:'');
+  $('cgGo').disabled=!tot.n && !(b.totDays);
+  return {by,tot,L,maxS,T};
+}
+function open719(id){ const b=boatById(id); if(!b) return; CGB=id; migrateApplicant(); const f=$('cgForm'), a=BOATS.applicant;
+  $('cgTitle').textContent='CG-719S · '+b.name;
+  f.elements.last.value=a.last||''; f.elements.first.value=a.first||''; f.elements.middle.value=a.middle||''; f.elements.ref.value=a.ref||'';
+  f.elements.ssn.value=''; f.elements.dsigned.value=''; f.elements.usef.checked=false; $('cgErr').textContent='';
+  $('dlg719').classList.add('show'); cgPreview(); }
+$('cgForm').elements.usef.onchange=cgPreview;
+$('cgCancel').onclick=()=>{ $('cgForm').elements.ssn.value=''; $('dlg719').classList.remove('show'); };
+function b64u8(s){ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+$('cgForm').onsubmit=async e=>{ e.preventDefault(); const f=e.target; const b=boatById(CGB); if(!b) return;
+  const el=f.elements; BOATS.applicant=Object.assign(BOATS.applicant||{}, {last:el.last.value.trim(), first:el.first.value.trim(), middle:el.middle.value.trim(), ref:el.ref.value.trim()}); BOATS.applicant.name=appFull(); saveBoats(); renderBoats();
+  const ssn=el.ssn.value.trim(), ds=el.dsigned.value; const dsTxt = ds ? `${ds.slice(5,7)}/${ds.slice(8,10)}/${ds.slice(0,4)}` : '';
+  const P=cgPreview(); if(!P) return;
+  if(!(await needDL())) return;
+  const btn=$('cgGo'); btn.disabled=true; btn.textContent='Filling…';
+  try{
+    const {PDFDocument,PDFName}=PDFLib; await loadScript('data/cg719s.js'); const blank=b64u8(window.TV_CG719S); const a=BOATS.applicant;
+    const forms=Math.max(1,Math.ceil(P.maxS/5)); const outs=[];
+    for(let c=0;c<forms;c++){
+      const doc=await PDFDocument.load(blank); const acro=doc.catalog.lookup(PDFName.of('AcroForm')); if(acro) acro.delete(PDFName.of('XFA'));
+      const form=doc.getForm(); const S0='form1[0].#subform[0].', S2='form1[0].#subform[2].';
+      const set=(n,v)=>{ if(v==null||v==='') return; try{ form.getTextField(n).setText(String(v)); }catch(err){ console.warn('field',n,err); } };
+      set(S0+'LastName[0]',a.last); set(S0+'FirstName[0]',a.first); set(S0+'MiddleName[0]',a.middle); set(S0+'RefNum[0]',a.ref); set(S0+'SSN[0]',ssn);
+      set(S0+'VesselName[0]',b.name); set(S0+'OfficialNumber[0]',b.offno); set(S0+'GrossTons[0]',b.gt);
+      set(S0+'LengthFeet[0]',b.lf); set(S0+'LengthInches[0]',b.li); set(S0+'WidthFeet[0]',b.wf); set(S0+'WidthInches[0]',b.wi); set(S0+'DepthFeet[0]',b.df); set(S0+'DepthInches[0]',b.di);
+      set(S0+'Propulsion[0]',b.prop); set(S0+'ServedAs[0]', b.role==='Other'?(b.roleOther||'Other'):b.role); set(S0+'ServedAs[1]',b.water);
+      for(let mo=1;mo<=12;mo++){ const g=Math.floor((mo-1)/4), mi=(mo-1)%4; const list=P.L[mo].slice(c*5,c*5+5);
+        list.forEach(([y,d],r)=>{ const row=S0+'Table2[0].'+CGROWS[g][r]+'.'; set(row+'Cell'+(2*mi+1)+'[0]',y); set(row+'Cell'+(2*mi+2)+'[0]',d); }); }
+      set(S0+'DaysOnVsl[0]',P.T.days); set(S0+'AvgHoursUnderway[0]',P.T.hours);
+      set(S0+'AvgDistanceOffShore[0]',b.offshore); set(S0+'DayOnGrtLks[0]',b.glDays); set(S0+'DaysOnWaterShoreward[0]',b.shoreDays); set(S0+'DaysSeaward[0]',b.seaDays);
+      set(S2+'DateSigned[0]',dsTxt);
+      set(S2+'OwnerLName[0]',a.oLast); set(S2+'OwnerFirstName[0]',a.oFirst); set(S2+'OwnerMiddleName[0]',a.oMiddle); set(S2+'OwnerStreetAddr[0]',a.oStreet);
+      set(S2+'OwnerCity[0]',a.oCity); set(S2+'OwnerState[0]',a.oState); set(S2+'OwnerZip[0]',a.oZip); set(S2+'EmailAddrOwner[0]',a.oEmail); set(S2+'PhoneNumberOwner[0]',a.oPhone);
+      outs.push(await doc.save());
+    }
+    const base=`CG-719S-${b.name.replace(/[^\w-]+/g,'_')}`; const fname=base+'.pdf';
+    if(outs.length>1){ const z={}; outs.forEach((u,i)=>z[`${base}-${i+1}-of-${outs.length}.pdf`]=u); S.lastHow=await saveFile(base+'.zip', new Blob([fflate.zipSync(z)])); }
+    else S.lastHow=await saveFile(fname, new Blob([outs[0]]));
+    el.ssn.value=''; $('dlg719').classList.remove('show'); toast((S.lastHow==='drive'?'CG-719S saved to your Google Drive':'CG-719S saved')+' — sign it, and have the owner/master sign Section III');
+  }catch(err){ $('cgErr').textContent = err&&err.code==='declined' ? 'Save cancelled.' : err&&err.code==='nosave' ? err.message : 'Could not create the PDF: '+((err&&err.message)||err); }
+  finally{ btn.disabled=false; btn.textContent='Create PDF'; }
+};
+
+// ---------------- Estimate CG-719S totals from positions + coastline ----------------
+// Each sampled underway position is classed as Great Lakes (on/within 3 NM of the Great Lakes), shoreward
+// (on an inland waterway not in the coastline data, or — in US waters — enclosed: coast within 15 NM in 8+ of 12 directions), or
+// seaward (open water). A day takes the class most of its positions have. Avg distance offshore = mean distance
+// from the nearest coastline over all sampled positions (inland waterways count as 0).
+const GLBOX={x0:lonToX(-93), x1:lonToX(-73.4), y0:latToY(49.5), y1:latToY(41)};
+const USBOX={x0:lonToX(-170), x1:lonToX(-64), y0:latToY(72), y1:latToY(17)}; // boundary lines (46 CFR Part 7) exist only for US waters
+function buildCoast(bx0,by0,bx1,by1){
+  const C=0.05/360, nx=Math.max(1,Math.ceil((bx1-bx0)/C)), ny=Math.max(1,Math.ceil((by1-by0)/C));
+  const sg=[], rg=[], rings=[];
+  const addL=(L,lake)=>{ for(const p of L){ if(p.x1<bx0||p.x0>bx1||p.y1<by0||p.y0>by1) continue;
+      const ri=rings.length; rings.push({land: lake ? (p.hole?p.sgn:-p.sgn) : (p.hole?-p.sgn:p.sgn), gl:!!p.gl});
+      const a=p.a, n=a.length/2;
+      for(let i=0;i<n-1;i++){ const ax=a[2*i],ay=a[2*i+1],bx=a[2*i+2],by=a[2*i+3]; if(ax===bx&&ay===by) continue;
+        if(Math.max(ax,bx)<bx0||Math.min(ax,bx)>bx1||Math.max(ay,by)<by0||Math.min(ay,by)>by1) continue; sg.push(ax,ay,bx,by); rg.push(ri); } } };
+  addL(LAND,false); addL(LAKES,true);
+  const ns=rg.length, cnt=new Uint32Array(nx*ny+1);
+  const cells=(s,f)=>{ const ax=sg[4*s],ay=sg[4*s+1],bx=sg[4*s+2],by=sg[4*s+3];
+    const cx0=Math.max(0,Math.floor((Math.min(ax,bx)-bx0)/C)), cx1=Math.min(nx-1,Math.floor((Math.max(ax,bx)-bx0)/C));
+    const cy0=Math.max(0,Math.floor((Math.min(ay,by)-by0)/C)), cy1=Math.min(ny-1,Math.floor((Math.max(ay,by)-by0)/C));
+    for(let y=cy0;y<=cy1;y++) for(let x=cx0;x<=cx1;x++) f(y*nx+x); };
+  for(let s=0;s<ns;s++) cells(s,c=>cnt[c+1]++);
+  for(let c=0;c<nx*ny;c++) cnt[c+1]+=cnt[c];
+  const fill=cnt.slice(0,nx*ny), ids=new Uint32Array(cnt[nx*ny]);
+  for(let s=0;s<ns;s++) cells(s,c=>{ ids[fill[c]++]=s; });
+  return {C,nx,ny,bx0,by0,sg,rg,rings,start:cnt,ids};
+}
+function segD2(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay; let t=((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy); t=t<0?0:t>1?1:t; const qx=ax+t*dx-px, qy=ay+t*dy-py; return qx*qx+qy*qy; }
+function coastNear(G,px,py,maxR,glR){
+  const cx=Math.floor((px-G.bx0)/G.C), cy=Math.floor((py-G.by0)/G.C); let best=Infinity, bs=-1, bgl=Infinity;
+  for(let r=0;r<=maxR;r++){
+    for(let y=cy-r;y<=cy+r;y++){ if(y<0||y>=G.ny) continue; const edge=(y===cy-r||y===cy+r);
+      for(let x=cx-r;x<=cx+r;x+= edge?1:2*r||1){ if(x<0||x>=G.nx) continue; const c=y*G.nx+x;
+        for(let k=G.start[c];k<G.start[c+1];k++){ const s=G.ids[k], o=4*s; const d=segD2(px,py,G.sg[o],G.sg[o+1],G.sg[o+2],G.sg[o+3]);
+          if(d<best){best=d;bs=s;} if(G.rings[G.rg[s]].gl && d<bgl) bgl=d; } } }
+    const reach=r*G.C; if(best<=reach*reach && (glR<=0 || reach>=glR)) break; }
+  return {d:Math.sqrt(best), s:bs, dgl:Math.sqrt(bgl)};
+}
+function rayHits(G,px,py,qx,qy){
+  const steps=Math.max(1,Math.ceil(Math.hypot(qx-px,qy-py)/(G.C/2))); const seen=new Set();
+  for(let i=0;i<=steps;i++){ const x=px+(qx-px)*i/steps, y=py+(qy-py)*i/steps; const cx=Math.floor((x-G.bx0)/G.C), cy=Math.floor((y-G.by0)/G.C);
+    if(cx<0||cy<0||cx>=G.nx||cy>=G.ny) continue; const c=cy*G.nx+cx; if(seen.has(c)) continue; seen.add(c);
+    for(let k=G.start[c];k<G.start[c+1];k++){ const o=4*G.ids[k], ax=G.sg[o],ay=G.sg[o+1],bx=G.sg[o+2],by=G.sg[o+3];
+      const d1=(qx-px)*(ay-py)-(qy-py)*(ax-px), d2=(qx-px)*(by-py)-(qy-py)*(bx-px), d3=(bx-ax)*(py-ay)-(by-ay)*(px-ax), d4=(bx-ax)*(qy-ay)-(by-ay)*(qx-ax);
+      if(((d1>0)!==(d2>0)) && ((d3>0)!==(d4>0))) return true; } }
+  return false;
+}
+function estimateBoat(bid){
+  if(!LAND.length) return {days:0, classified:0, nocoast:true};
+  const {tot}=seaForBoat(bid,false); const keys=new Set(tot.keys||[]); if(!keys.size) return null;
+  const perDay=new Map(); const add=(key,lat,lon)=>{ let a=perDay.get(key); if(!a){ a=[]; perDay.set(key,a); } a.push([lat,lon]); };
+  const d=S.data, idx=S.dayIdx, eI=S.eIdx, OV=E.ov||{}; const rtEnt=new Set(S.ent.filter(x=>OV[x.id]&&OV[x.id].route).map(x=>x.id));
+  for(let i=0;i<S.n;i++){ const k=idx[i]; if(k<0||!(d.und[i]>0)) continue; const key=S.days[k].key; if(!keys.has(key)) continue;
+    const e=eI[i]; if(e>=0 && rtEnt.has(S.ent[e].id)) continue; add(key,d.lat[i],d.lon[i]); }
+  for(const id of rtEnt){ const en=S.ent[S.entMap.get(id)]; const key=S.days[en.k0].key; if(keys.has(key)) for(const p of OV[id].route) add(key,p[0],p[1]); }
+  for(const m of (E.man||[])){ if(!keys.has(m.key)) continue; const P=m.route&&m.route.length?m.route:[m.from,m.to].filter(Boolean); for(const p of P) add(m.key,p[0],p[1]); }
+  const sample=[]; for(const [key,a] of perDay){ const k=Math.max(1,Math.ceil(a.length/24)); for(let i=0;i<a.length;i+=k) sample.push({key,lat:a[i][0],lon:a[i][1]}); }
+  if(!sample.length) return {days:keys.size, classified:0};
+  let x0=9,y0=9,x1=-9,y1=-9, maxLat=0; for(const p of sample){ p.x=lonToX(p.lon); p.y=latToY(p.lat); if(p.x<x0)x0=p.x; if(p.x>x1)x1=p.x; if(p.y<y0)y0=p.y; if(p.y>y1)y1=p.y; maxLat=Math.max(maxLat,Math.abs(p.lat)); }
+  const mg=1.5/360/Math.max(0.2,Math.cos(maxLat*Math.PI/180)); const G=buildCoast(x0-mg,y0-mg,x1+mg,y1+mg);
+  const cls=new Map(); let offSum=0;
+  for(const p of sample){ const mPerU=40075016.686*Math.cos(p.lat*Math.PI/180), nm=u=>u*mPerU/1852, u15=15*1852/mPerU, u3=3*1852/mPerU;
+    const inGL = p.x>=GLBOX.x0&&p.x<=GLBOX.x1&&p.y>=GLBOX.y0&&p.y<=GLBOX.y1;
+    const maxR=Math.ceil((60*1852/mPerU)/G.C); const r=coastNear(G,p.x,p.y,maxR,inGL?u3:0);
+    let inLand=false, onGL=false; if(r.s>=0){ const o=4*r.s, ax=G.sg[o],ay=G.sg[o+1],bx=G.sg[o+2],by=G.sg[o+3], rg=G.rings[G.rg[r.s]]; inLand=((bx-ax)*(p.y-ay)-(by-ay)*(p.x-ax))*rg.land>0; onGL=rg.gl&&!inLand; }
+    const inUS = p.x>=USBOX.x0&&p.x<=USBOX.x1&&p.y>=USBOX.y0&&p.y<=USBOX.y1;
+    const dist = inLand ? 0 : (r.s>=0 ? Math.min(60,nm(r.d)) : 60); offSum+=dist;
+    let c;
+    if(inGL && (onGL || r.dgl<=u3)) c='gl';
+    else if(inLand) c='shore';
+    else if(!inUS) c='sea';
+    else { let bl=0; for(let a=0;a<12;a++){ const t=a*Math.PI/6; if(rayHits(G,p.x,p.y,p.x+Math.cos(t)*u15,p.y+Math.sin(t)*u15)) bl++; } c= bl>=8 ? 'shore' : 'sea'; }
+    let v=cls.get(p.key); if(!v){ v={gl:0,shore:0,sea:0}; cls.set(p.key,v); } v[c]++; }
+  let gl=0, shore=0, sea=0; for(const v of cls.values()){ if(v.gl>=v.shore&&v.gl>=v.sea&&v.gl>0) gl++; else if(v.shore>=v.sea) shore++; else sea++; }
+  return {days:keys.size, classified:cls.size, gl, shore, sea, offshore:offSum/sample.length, positions:sample.length};
+}
+$('bfEstimate').onclick=()=>{ if(!EDITB) return; const btn=$('bfEstimate'); btn.disabled=true; btn.textContent='Estimating…'; $('bfEst').textContent='';
+  setTimeout(()=>{ try{ const r=estimateBoat(EDITB); const f=$('boatForm');
+      if(!r){ $('bfEst').textContent='No qualifying days on this boat yet.'; return; }
+      if(r.nocoast){ $('bfEst').textContent='The coastline map is still loading — try again in a moment.'; return; }
+      if(!r.classified){ $('bfEst').textContent='No positions on this boat’s days to estimate from.'; return; }
+      f.elements.offshore.value=r.offshore.toFixed(1)+' NM'; f.elements.glDays.value=r.gl; f.elements.shoreDays.value=r.shore; f.elements.seaDays.value=r.sea;
+      $('bfEst').textContent=`Estimated from ${r.positions.toLocaleString()} positions on ${r.classified} of ${r.days} days`+(r.days>r.classified?` (${r.days-r.classified} without positions aren’t classified)`:'')+'. Review before saving; this is an estimate, not the official boundary lines.';
+    }catch(err){ $('bfEst').textContent='Estimate failed: '+(err.message||err); } finally{ btn.disabled=false; btn.textContent='Estimate from tracks'; } },30); };
+
+// ---------------- Loading ----------------
+function setLoader(state, text, p){
+  const L=$('loader');
+  if(state==='hide'){ L.classList.add('hidden'); return; }
+  L.classList.remove('hidden');
+  $('ldTitle').textContent = state==='busy' ? 'Reading track file…' : state==='error' ? 'Couldn\u2019t read that file' : 'Load your GPX track file';
+  if(text!=null) $('ldText').innerHTML=text;
+  $('ldBar').style.display = state==='busy'?'block':'none'; $('ldBtn').style.display = state==='busy'?'none':'inline-flex';
+  if(p!=null) $('ldBar').firstElementChild.style.width=(p*100).toFixed(1)+'%';
+}
+function loadFiles(files){
+  if(!files||!files.length) return;
+  if(files.length===1 && /\.zip$/i.test(files[0].name)){ loadLogbook(files[0]); return; }
+  S.fileName=[...files].map(f=>f.name).join(', '); const size=[...files].reduce((a,f)=>a+f.size,0);
+  setLoader('busy', `${esc(S.fileName)} · ${(size/1048576).toFixed(0)} MB`, 0);
+  const w=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'})));
+  const t0=performance.now();
+  w.onmessage=e=>{ const m=e.data;
+    if(m.type==='progress'){ setLoader('busy', `${esc(S.fileName)} · ${(size/1048576).toFixed(0)} MB<br>${m.n.toLocaleString()} points so far`, m.p); }
+    else if(m.type==='done'){ w.terminate();
+      if(!m.n){ setLoader('error','No track points (&lt;trkpt&gt;) were found in that file. Is it a GPX track?'); return; }
+      ingest(m, {name:S.fileName, size, when:Date.now()}); saveCache(m, {name:S.fileName,size,when:Date.now()}); }
+  };
+  w.onerror=e=>{ setLoader('error', 'Parsing failed: '+esc(e.message||'unknown error')+'. If this is a phone, the file may be too large for its memory — try a computer.'); };
+  w.postMessage({files:[...files]});
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function ingest(m, meta, editsJs){
+  S.data={lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und}; S.n=m.n; S.pass=new Uint8Array(m.n);
+  S.filt=emptyFilt(); S.box=null;
+  S.meta=meta; E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{}}; UNDO.length=0; S.sel.clear();
+  buildDays(); computeDayTotals(); buildEntries();
+  if(editsJs){ restore(editsJs); buildEntries(); migrateOff(); saveEdits(); }
+  else loadEdits().then(js=>{ if(js){ restore(js); buildEntries(); if(migrateOff()) saveEdits(); applyFilters(false); renderBoats(); } });
+  const first=S.days[0], last=S.days[S.days.length-1];
+  $('fileinfo').textContent=`${meta.name} · ${m.n.toLocaleString()} points`+(first?` · ${dayLabel(first)} – ${dayLabel(last)}`:'');
+  setLoader('hide'); $('btnAddDay').disabled=false; applyFilters(true); renderBoats();
+}
+$('file').onchange=e=>{ loadFiles(e.target.files); e.target.value=''; };
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault(); box.classList.add('drop');}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault(); box.classList.remove('drop');}));
+document.addEventListener('drop',e=>{ if(e.dataTransfer&&e.dataTransfer.files.length) loadFiles(e.dataTransfer.files); });
+
+// cache in IndexedDB (this browser only)
+function idb(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open('track-viewer-tracks',1); r.onupgradeneeded=()=>r.result.createObjectStore('c'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);}catch(e){rej(e)} }); }
+async function saveCache(m,meta){ try{ const db=await idb(); const tx=db.transaction('c','readwrite'); tx.objectStore('c').put({meta, n:m.n, lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und},'last'); }catch(e){} }
+async function checkCache(){ try{ const db=await idb(); const tx=db.transaction('c','readonly'); const r=tx.objectStore('c').get('last');
+  r.onsuccess=()=>{ const v=r.result; if(!v||!v.n) return; const b=$('btnCache'); b.style.display='';
+    b.textContent=`Open last: ${v.meta.name}`; b.onclick=()=>{ b.style.display='none'; ingest(v, v.meta); }; }; }catch(e){} }
+
+new ResizeObserver(()=>{ resize(); }).observe(box);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw());
+resize();
+// initial view: Mediterranean
+setTimeout(()=>{ fitBounds(lonToX(-6),latToY(46),lonToX(36),latToY(30),10); },0);
+
+checkCache();
+// test hook: lets automated checks reach internal state (not used by the page itself)
+window.__tv={ get E(){return E;}, set E(v){E=v;}, get S(){return S;}, get BOATS(){return BOATS;}, set BOATS(v){BOATS=v;}, get LAKES(){return LAKES;}, GLBOX, USBOX,
+  applyFilters, seaData, seaForBoat, estimateBoat, migrateApplicant, migrateOff, buildCoast, coastNear, rayHits, lonToX, latToY, xToLon, yToLat, fitBounds, emptyFilt };
+})();
+</script>
+</body>
+</html>

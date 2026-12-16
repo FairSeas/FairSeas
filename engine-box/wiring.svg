@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="Engine box wiring: four sensors connected to an ESP32 DevKit">
+  <rect width="900" height="560" fill="#ffffff"/>
+  <g fill="#f4f6f8" stroke="#5d6878" stroke-width="2">
+    <rect x="350" y="40" width="200" height="480" rx="10"/>
+    <rect x="30" y="60" width="200" height="130" rx="10"/>
+    <rect x="30" y="310" width="200" height="130" rx="10"/>
+    <rect x="670" y="60" width="200" height="160" rx="10"/>
+    <rect x="670" y="310" width="200" height="130" rx="10"/>
+  </g>
+  <g fill="#14202e" font-size="17" font-weight="600" text-anchor="middle">
+    <text x="450" y="285">ESP32 DevKit</text>
+    <text x="130" y="50">DHT22</text>
+    <text x="130" y="300">PIR motion sensor</text>
+    <text x="770" y="50">MPU-6050</text>
+    <text x="770" y="300">DS18B20 probes (up to 8)</text>
+  </g>
+  <g fill="#566579" font-size="14" text-anchor="middle">
+    <text x="130" y="212">temperature, humidity</text>
+    <text x="130" y="462">motion</text>
+    <text x="770" y="242">vibration, bolted to the engine</text>
+    <text x="770" y="462">all joined on the same three wires</text>
+  </g>
+  <g fill="none" stroke-width="4" stroke-linecap="round">
+    <path d="M230 90H350" stroke="#d42a1e"/><path d="M230 125H350" stroke="#0b5ec4"/><path d="M230 160H350" stroke="#14202e"/>
+    <path d="M230 340H350" stroke="#d42a1e"/><path d="M230 375H350" stroke="#0b5ec4"/><path d="M230 410H350" stroke="#14202e"/>
+    <path d="M550 90H670" stroke="#d42a1e"/><path d="M550 125H670" stroke="#0b5ec4"/><path d="M550 160H670" stroke="#16903a"/><path d="M550 195H670" stroke="#14202e"/>
+    <path d="M550 340H670" stroke="#d42a1e"/><path d="M550 375H670" stroke="#b8740a"/><path d="M550 410H670" stroke="#14202e"/>
+    <path d="M610 340V346M610 369V375" stroke="#566579" stroke-width="3"/>
+  </g>
+  <rect x="602" y="346" width="16" height="23" fill="#ffffff" stroke="#566579" stroke-width="3"/>
+  <circle cx="610" cy="340" r="4.5" fill="#566579"/><circle cx="610" cy="375" r="4.5" fill="#566579"/>
+  <text x="610" y="328" font-size="14" fill="#566579" text-anchor="middle">4.7 k&#937;</text>
+  <g fill="#14202e" font-size="15">
+    <g text-anchor="end">
+      <text x="220" y="95">+</text><text x="220" y="130">out</text><text x="220" y="165">-</text>
+      <text x="220" y="345">VCC</text><text x="220" y="380">OUT</text><text x="220" y="415">GND</text>
+      <text x="540" y="95">VIN (5 V)</text><text x="540" y="130">D21</text><text x="540" y="165">D22</text><text x="540" y="200">GND</text>
+      <text x="540" y="345">3V3</text><text x="540" y="380">D32</text><text x="540" y="415">GND</text>
+    </g>
+    <text x="360" y="95">3V3</text><text x="360" y="130">D4</text><text x="360" y="165">GND</text>
+    <text x="360" y="345">VIN (5 V)</text><text x="360" y="380">D27</text><text x="360" y="415">GND</text>
+    <text x="680" y="95">VCC</text><text x="680" y="130">SDA</text><text x="680" y="165">SCL</text><text x="680" y="200">GND</text>
+    <text x="680" y="345">red</text><text x="680" y="380">yellow (data)</text><text x="680" y="415">black</text>
+  </g>
+  <text x="450" y="500" font-size="14" fill="#566579" text-anchor="middle">Power: 5 V by USB</text>
+</svg>
