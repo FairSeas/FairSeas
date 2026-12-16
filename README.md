@@ -1,19 +1,12 @@
 # FairSeas
 
-Homemade instruments for a cruising sailboat: touch displays, an engine-room sensor box, a GPS and compass box, and the
-Signal K plugins and web pages that tie them together. Built with the help of Claude.
+The code and guides for the [FairSeas](https://github.com/FairSeas) instruments: touch displays, sensor boxes, Signal K
+plugins and web pages for a cruising sailboat. New here? Start with the **[welcome page](https://github.com/FairSeas)**.
 
-> **A supplement, not a replacement.** None of this is intended to replace the boat's primary instruments, and it is
-> designed not to interfere with them: FairSeas listens to the boat's data and sends nothing back to its network. The
-> primary instruments keep working just the same if every FairSeas device is switched off.
->
-> What it adds is some redundancy, such as a second GPS and extra engine-room temperatures, a better view of what the boat
-> and the weather are doing, and more fun sailing. If FairSeas and the primary instruments disagree, trust the primary
-> instruments, your own eyes and good seamanship.
+> **A supplement, not a replacement.** FairSeas is not intended to replace the boat's primary instruments, and is designed
+> not to interfere with them. If they disagree, trust the primary instruments, your own eyes and good seamanship.
 
-<img src="displays/screens/combo-normal.png" width="230" alt="Wind, speed and depth on a display"> <img src="displays/screens/anchor-day.png" width="230" alt="Anchor screen in day colors"> <img src="displays/screens/engines-normal.png" width="230" alt="Engines screen">
-
-Simulated data. See every screen in the **[display guide](displays/GUIDE.md)**, or design your own with the
+See every screen in the **[display guide](displays/GUIDE.md)**, or design your own with the
 **[Marine Display Catalog](https://fairseas.github.io/marine-display-catalog/)**.
 
 | Part | What it is | Folder |
