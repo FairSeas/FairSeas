@@ -20,7 +20,8 @@ Simulated data. See every screen in the **[display guide](displays/GUIDE.md)**, 
 |---|---|---|
 | Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [display guide](displays/GUIDE.md) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
-| GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages | [gps-box](gps-box) |
+| GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
+| Weather station | Wind, rain and air pressure from an Ecowitt WS85. Keeps wind on the displays at anchor with the boat's instruments off | [signalk-plugins](signalk-plugins/README.md#weather-station) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Raspberry Pi extras | Boat emulator, Grafana dashboards, Signal K health check | [pi](pi) |

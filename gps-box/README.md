@@ -68,6 +68,27 @@ The blue light blinks briefly once a second with a position, slowly without one,
 
 The plugin also keeps the anchor watch for the FairSeas displays. See the [display guide](../displays/GUIDE.md).
 
+## Low power at anchor
+
+At anchor you may not want plotters and instruments running all night just for position and wind. The GPS box and the
+[weather station](../signalk-plugins/README.md#weather-station) are a low-power alternative. With the boat's instruments
+switched off, they keep feeding the displays and the anchor watch.
+
+| Keep on | It gives you |
+|---|---|
+| GPS box | Position for the anchor watch, and heading once it is calibrated |
+| Weather station | Wind, gusts, rain and air pressure |
+| The Signal K computer and the boat's Wi-Fi | Everything is connected through them, and the anchor watch runs here |
+| One display with the **Monitor** role, dimmed | The anchor alarm, without sound. For sound, keep the [boat page](../boat-page/README.md#alarms) open on a tablet |
+
+- **No depth:** it comes from the boat's own instruments, so the shallow alarm doesn't work while they are off.
+- **Check the circle after switching over.** The box sits in another place than the boat's GPS antenna, so the position can
+  move a few meters.
+- **Try it in daylight first.** Switch the instruments off and check that position and wind keep coming.
+- The power use hasn't been measured. To compare, read the battery monitor with the instruments on and off.
+
+It is a convenience, not a replacement for an anchor watch on the boat's primary instruments when conditions call for one.
+
 ## Satellites page
 
 Open `http://<signal-k-computer>:3011/`. It updates every 2 seconds and has nothing to set.
