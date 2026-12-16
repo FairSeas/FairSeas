@@ -3,6 +3,14 @@
 Homemade instruments for a cruising sailboat: touch displays, an engine-room sensor box, a GPS and compass box, and the
 Signal K plugins and web pages that tie them together. Built with the help of Claude.
 
+> **A supplement, not a replacement.** None of this is intended to replace the boat's primary instruments, and it is
+> designed not to interfere with them: FairSeas listens to the boat's data and sends nothing back to its network. The
+> primary instruments keep working just the same if every FairSeas device is switched off.
+>
+> What it adds is some redundancy, such as a second GPS and extra engine-room temperatures, a better view of what the boat
+> and the weather are doing, and more fun sailing. If FairSeas and the primary instruments disagree, trust the primary
+> instruments, your own eyes and good seamanship.
+
 Runs in the browser, nothing to install: **[Weather app](https://fairseas.github.io/FairSeas/weather-app/)** and
 **[Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)**
 
@@ -35,7 +43,7 @@ boat data ----+
 - FairSeas only reads from the boat. It sends nothing to the NMEA 2000 network.
 - The autopilot buttons on the displays talk to the included simulator only, in a message format of their own. They do
   not steer a real autopilot.
-- This is a hobby project with no warranty. Use the boat's own instruments for navigation and engine monitoring.
+- This is a hobby project with no warranty. Use the boat's primary instruments for navigation and engine monitoring.
 
 ## Before you use it
 
