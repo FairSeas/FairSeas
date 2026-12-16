@@ -2,6 +2,7 @@
 
 Captured from a FairSeas display. The boat data and position are simulated, which is what the orange SIM badge shows.
 Engine room shows real readings from the [engine box](../../engine-box).
+The [guide](../GUIDE.md) explains every screen, unit and alarm.
 Swipe up or down on an instrument screen to change between Normal, Day and Night colors.
 
 | Screen | Normal | Day | Night |
@@ -33,5 +34,5 @@ The drawing is an example. `tools/make-splash.ps1` turns your own picture into t
 |---|---|
 | <img src="startup.png" width="240" alt="Start-up screen with a sailboat drawing"> | <img src="screensaver.png" width="240" alt="Dim screensaver with the same drawing"> |
 
-The screensaver starts when a screen has had no data and no touch for 5 minutes. It never covers an alert, an anchor
-watch or a running engine.
+The screensaver starts when a screen has had no data and no touch for 5 minutes. An alert wakes it. The
+[guide](../GUIDE.md#messages-and-missing-data) tells which screens always stay on.

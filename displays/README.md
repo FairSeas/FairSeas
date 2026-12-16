@@ -2,6 +2,8 @@
 
 Firmware for the Guition ESP32-4848S040: ESP32-S3, 4" touch screen, 480x480.
 
+**[How to use a display](GUIDE.md):** units, wind views, logs, anchor watch, alarms and settings
+
 **Screens:** Auto, Combo, Wind, Speed, Depth, Position, Forecast, Weather, Sea state, Engine room, Anchor, Engines, Boat
 and Settings. Each display has one or more roles (Navigate, Weather, Monitor) that decide which screens it offers.
 
