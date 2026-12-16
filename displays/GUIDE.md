@@ -1,7 +1,8 @@
-# Using a FairSeas display
+# FairSeas display guide
 
-How to move around, change units, read the logs and set the alarms. To build and install a display, see the
-[displays page](README.md).
+Every screen, with how to move around, change units, read the logs and set the alarms. To build and install a display, see
+the [displays page](README.md). To design your own screen, start from the
+[Marine Display Catalog](https://fairseas.github.io/marine-display-catalog/).
 
 **On this page:** [Moving around](#moving-around) · [Units](#units) · [Wind views](#wind-views) ·
 [Logs](#logs) · [Screens](#the-screens) · [Anchor watch](#anchor-watch) · [Shallow alarm](#shallow-alarm) ·
@@ -73,46 +74,106 @@ display that was just switched on.
 
 ## The screens
 
+Pick a screen to see how it looks and works.
+
+| | | | |
+|---|---|---|---|
+| <a href="#wind"><img src="screens/wind-normal.png" width="170" alt=""></a><br>[Wind](#wind) | <a href="#combo"><img src="screens/combo-normal.png" width="170" alt=""></a><br>[Combo](#combo) | <a href="#speed"><img src="screens/speed-normal.png" width="170" alt=""></a><br>[Speed](#speed) | <a href="#depth"><img src="screens/depth-normal.png" width="170" alt=""></a><br>[Depth](#depth) |
+| <a href="#position"><img src="screens/position-normal.png" width="170" alt=""></a><br>[Position](#position) | <a href="#boat"><img src="screens/boat-normal.png" width="170" alt=""></a><br>[Boat](#boat) | <a href="#auto"><img src="screens/auto-normal.png" width="170" alt=""></a><br>[Auto](#auto) | <a href="#anchor-watch"><img src="screens/anchor-normal.png" width="170" alt=""></a><br>[Anchor](#anchor-watch) |
+| <a href="#engines"><img src="screens/engines-normal.png" width="170" alt=""></a><br>[Engines](#engines) | <a href="#engine-room"><img src="screens/engine-room-normal.png" width="170" alt=""></a><br>[Engine room](#engine-room) | <a href="#weather"><img src="screens/weather.png" width="170" alt=""></a><br>[Weather](#weather) | <a href="#forecast"><img src="screens/forecast.png" width="170" alt=""></a><br>[Forecast](#forecast) |
+| <a href="#sea-state"><img src="screens/sea-state.png" width="170" alt=""></a><br>[Sea state](#sea-state) | <a href="#start-up-and-screensaver"><img src="screens/startup.png" width="170" alt=""></a><br>[Start-up](#start-up-and-screensaver) | <a href="#settings"><img src="screens/setup.png" width="170" alt=""></a><br>[Settings](#settings) | |
+
 A display shows the screens of its [roles](#settings): Navigate, Monitor and Weather.
 
-### Wind and Combo
+### Wind
 
-<img src="screens/taps-wind.png" width="300" alt="Wind screen with numbered tap areas"> <img src="screens/taps-combo.png" width="300" alt="Combo screen with numbered tap areas">
-
-| Tap | Wind | Combo |
+| Normal | Day | Night |
 |---|---|---|
-| 1 | Wind unit | Wind unit |
-| 2 | Wind view | Wind view |
-| 3 | Sail plan and reef alarm | Sail plan and reef alarm |
-| 4 | Log on or off | Speed unit |
-| 5 | | Depth unit |
+| <img src="screens/wind-normal.png" width="240" alt="Wind screen, normal colors"> | <img src="screens/wind-day.png" width="240" alt="Wind screen, day colors"> | <img src="screens/wind-night.png" width="240" alt="Wind screen, night colors"> |
 
-### Depth and Position
+<img src="screens/taps-wind.png" width="300" alt="Wind screen with numbered tap areas">
 
-<img src="screens/taps-depth.png" width="300" alt="Depth screen with numbered tap areas"> <img src="screens/taps-position.png" width="300" alt="Position screen with numbered tap areas">
+| Tap | What it does |
+|---|---|
+| 1 | Changes the [wind unit](#units) |
+| 2 | Changes the [wind view](#wind-views) |
+| 3 | Opens the [sail plan and reef alarm](#reef-alarm) |
+| 4 | Turns the [log](#logs) on or off |
 
-| Tap | Depth | Position |
+### Combo
+
+Wind, speed and depth together.
+
+| Normal | Day | Night |
 |---|---|---|
-| 1 | Depth unit | Position format |
-| 2 | Shallow alarm | Apparent or true wind |
-| 3 | Log on or off | Speed unit |
-| 4 | | Depth unit |
+| <img src="screens/combo-normal.png" width="240" alt="Combo screen, normal colors"> | <img src="screens/combo-day.png" width="240" alt="Combo screen, day colors"> | <img src="screens/combo-night.png" width="240" alt="Combo screen, night colors"> |
+
+<img src="screens/taps-combo.png" width="300" alt="Combo screen with numbered tap areas">
+
+| Tap | What it does |
+|---|---|
+| 1 | Changes the [wind unit](#units) |
+| 2 | Changes the [wind view](#wind-views) |
+| 3 | Opens the [sail plan and reef alarm](#reef-alarm) |
+| 4 | Changes the speed unit |
+| 5 | Changes the depth unit |
 
 ### Speed
 
-Speed over ground from the GPS. Tap the title for the unit, or `Log` for the log. Under 1 knot the display checks whether
-the boat has really moved, so a GPS that wanders at the dock shows 0. The number in the satellite is how many satellites
-the GPS uses.
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/speed-normal.png" width="240" alt="Speed screen, normal colors"> | <img src="screens/speed-day.png" width="240" alt="Speed screen, day colors"> | <img src="screens/speed-night.png" width="240" alt="Speed screen, night colors"> |
+
+Speed over ground from the GPS. Tap the title for the unit, or `Log` for the [log](#logs). Under 1 knot the display checks
+whether the boat has really moved, so a GPS that wanders at the dock shows 0. The number in the satellite is how many
+satellites the GPS uses.
+
+### Depth
+
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/depth-normal.png" width="240" alt="Depth screen, normal colors"> | <img src="screens/depth-day.png" width="240" alt="Depth screen, day colors"> | <img src="screens/depth-night.png" width="240" alt="Depth screen, night colors"> |
+
+<img src="screens/taps-depth.png" width="300" alt="Depth screen with numbered tap areas">
+
+| Tap | What it does |
+|---|---|
+| 1 | Changes the [depth unit](#units) |
+| 2 | Opens the [shallow alarm](#shallow-alarm) |
+| 3 | Turns the [log](#logs) on or off |
+
+### Position
+
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/position-normal.png" width="240" alt="Position screen, normal colors"> | <img src="screens/position-day.png" width="240" alt="Position screen, day colors"> | <img src="screens/position-night.png" width="240" alt="Position screen, night colors"> |
+
+<img src="screens/taps-position.png" width="300" alt="Position screen with numbered tap areas">
+
+| Tap | What it does |
+|---|---|
+| 1 | Changes the [position format](#units) |
+| 2 | Switches between apparent and true wind |
+| 3 | Changes the speed unit |
+| 4 | Changes the depth unit |
 
 ### Boat
 
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/boat-normal.png" width="240" alt="Boat screen, normal colors"> | <img src="screens/boat-day.png" width="240" alt="Boat screen, day colors"> | <img src="screens/boat-night.png" width="240" alt="Boat screen, night colors"> |
+
 Heading at the top, rate of turn (yaw) in the middle, and heel and pitch at the bottom. The heading is magnetic; the true
-heading is shown small under the title. Nothing to tap.
+heading is shown small under the title. Nothing to tap. The [GPS box](../gps-box) supplies the readings.
 
 ### Auto
 
 > **Simulated autopilot only.** The buttons work with the [boat emulator](../pi). They don't steer a real autopilot; the
 > screen can only show its state.
+
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/auto-normal.png" width="240" alt="Auto screen, normal colors"> | <img src="screens/auto-day.png" width="240" alt="Auto screen, day colors"> | <img src="screens/auto-night.png" width="240" alt="Auto screen, night colors"> |
 
 <img src="screens/taps-auto.png" width="300" alt="Auto screen with numbered tap areas">
 
@@ -124,25 +185,68 @@ heading is shown small under the title. Nothing to tap.
 | 3 | Hold Tack 1 second | Tack. Only upwind, and only the way that goes through the wind |
 | 4 | Tap -10, -1, +1 or +10 | Change the course or wind angle. Only while engaged |
 
-### Engines and Engine room
+### Engines
 
-- **Engines:** tap an engine for its temperatures, bilge and vibration. Tap **Back** to return.
-- **Engine room:** tap the temperature or a probe for °C or °F. With more than one box, tap the title to switch.
-- The engine icon on Engine room is green while the box reports, grey when it doesn't.
-
-### Weather, Forecast and Sea state
-
-| Screen | Tap | What happens |
+| Normal | Day | Night |
 |---|---|---|
-| Weather | Place name | Search for another place |
-| Weather | Large card, Wind, Rain or Visibility | Change its unit |
-| Weather | Sun & Moon | Update now |
-| Forecast | Anywhere | Update now |
-| Sea state | Anywhere | Meters or feet |
+| <img src="screens/engines-normal.png" width="240" alt="Engines screen, normal colors"> | <img src="screens/engines-day.png" width="240" alt="Engines screen, day colors"> | <img src="screens/engines-night.png" width="240" alt="Engines screen, night colors"> |
 
-Forecasts update every 10 minutes and need internet.
+Tap an engine for its temperatures, bilge and vibration. Tap **Back** to return. Temperatures are always in °C. See
+[Alerts](#alerts) for the engine and bilge alerts.
+
+### Engine room
+
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/engine-room-normal.png" width="240" alt="Engine room screen, normal colors"> | <img src="screens/engine-room-day.png" width="240" alt="Engine room screen, day colors"> | <img src="screens/engine-room-night.png" width="240" alt="Engine room screen, night colors"> |
+
+These pictures show real readings from the [engine box](../engine-box).
+
+- Tap the temperature or a probe for °C or °F. With more than one box, tap the title to switch.
+- The graph shows the last 30 minutes.
+- The engine icon is green while the box reports, grey when it doesn't.
+
+### Weather
+
+The three weather screens have one set of colors. They update every 10 minutes and need internet.
+
+<img src="screens/weather.png" width="300" alt="Weather screen">
+
+| Tap | What happens |
+|---|---|
+| Place name | Search for another place |
+| Large card, Wind, Rain or Visibility | Change its [unit](#units) |
+| Sun & Moon | Update now |
+
+### Forecast
+
+<img src="screens/forecast.png" width="300" alt="Forecast screen">
+
+The next 15 hours and the next 5 days. Tap anywhere to update now.
+
+### Sea state
+
+<img src="screens/sea-state.png" width="300" alt="Sea state screen">
+
+Tap anywhere for meters or feet.
+
+### Start-up and screensaver
+
+| Start-up | Screensaver |
+|---|---|
+| <img src="screens/startup.png" width="240" alt="Start-up screen with a sailboat drawing"> | <img src="screens/screensaver.png" width="240" alt="Dim screensaver with the same drawing"> |
+
+The drawing is an example. `tools/make-splash.ps1` turns your own picture into the start-up image.
+
+The screensaver starts after 5 minutes without data or touch. The first tap only wakes the display, and an alert wakes it
+too. The Anchor screen stays on while the anchor is down, Engines and Engine room stay on while an engine runs, and the
+weather screens always stay on.
 
 ## Anchor watch
+
+| Normal | Day | Night |
+|---|---|---|
+| <img src="screens/anchor-normal.png" width="240" alt="Anchor screen, normal colors"> | <img src="screens/anchor-day.png" width="240" alt="Anchor screen, day colors"> | <img src="screens/anchor-night.png" width="240" alt="Anchor screen, night colors"> |
 
 <img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with radius, zoom and rode">
 
@@ -280,10 +384,7 @@ They must be on the same Wi-Fi network.
 | No depth data, No speed data | Only that value is missing |
 | No data from the Pi | The connection to Signal K is lost. Engine alerts may be out of date |
 | SIM | The numbers come from the emulator, not the boat |
-| Dim boat drawing | Screensaver, after 5 minutes without data or touch. The first tap only wakes the display |
-
-An alert wakes the display. The Anchor screen stays on while the anchor is down, Engines and Engine room stay on while an
-engine runs, and the weather screens always stay on.
+| Dim boat drawing | [Screensaver](#start-up-and-screensaver). Tap to wake the display |
 
 **Activity log:** for troubleshooting, open `http://` followed by the display's address in a browser on the same network.
 The address is on the Settings screen. The log shows connections, updates and errors. Anyone on the network can read it,
