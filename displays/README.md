@@ -5,6 +5,10 @@ Firmware for the Guition ESP32-4848S040: ESP32-S3, 4" touch screen, 480x480.
 **Screens:** Auto, Combo, Wind, Speed, Depth, Position, Forecast, Weather, Sea state, Engine room, Anchor, Engines, Boat
 and Settings. Each display has one or more roles (Navigate, Weather, Monitor) that decide which screens it offers.
 
+<img src="screens/wind-normal.png" width="230" alt="Wind screen, normal colors"> <img src="screens/depth-day.png" width="230" alt="Depth screen, day colors"> <img src="screens/anchor-night.png" width="230" alt="Anchor screen, night colors">
+
+[See all screens in Normal, Day and Night colors](screens/README.md)
+
 ## Build
 
 Open `fairseas-display/fairseas-display.ino` in the Arduino IDE.

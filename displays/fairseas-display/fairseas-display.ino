@@ -1,7 +1,7 @@
 /*
   FairSeas helm display - step 3: two swipeable screens (Guition ESP32-4848S040, 480x480)
 
-  Look and colours follow the tablet Weather app (github.com/chr2012/Weather).
+  Look and colours follow the tablet Weather app (github.com/FairSeas/Weather).
     Screens, left to right (starts on Weather):
     "Forecast": next 15 hours every 3 h, and 5 days with rain, temperature, wind and waves
     "Weather": sky-gradient hero card + Wind, Rain, Visibility, Sun & Moon

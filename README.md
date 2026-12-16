@@ -3,11 +3,15 @@
 Homemade instruments for a cruising sailboat: touch displays, an engine-room sensor box, a GPS and compass box, and the
 Signal K plugins and web pages that tie them together. Built with the help of Claude.
 
-**[Open the FairSeas weather app](https://chr2012.github.io/FairSeas/)** (runs in the browser, nothing to install)
+**[Open the FairSeas weather app](https://fairseas.github.io/FairSeas/weather-app/)** (runs in the browser, nothing to install)
+
+<img src="displays/screens/combo-normal.png" width="230" alt="Wind, speed and depth on a display"> <img src="displays/screens/anchor-day.png" width="230" alt="Anchor screen in day colors"> <img src="displays/screens/engines-normal.png" width="230" alt="Engines screen">
+
+Simulated data. [See all display screens](displays/screens/README.md)
 
 | Part | What it is | Folder |
 |---|---|---|
-| Weather app | Forecast, sea state and tides for phone and tablet | top level (`index.html`) |
+| Weather app | Forecast, sea state and tides for phone and tablet | [weather-app](weather-app) |
 | Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
 | GPS box | Second GPS with compass, heel and pitch (ESP8266) | [gps-box](gps-box) |
