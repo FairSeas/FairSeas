@@ -1,0 +1,36 @@
+# FairSeas displays
+
+Firmware for the Guition ESP32-4848S040: ESP32-S3, 4" touch screen, 480x480.
+
+**Screens:** Auto, Combo, Wind, Speed, Depth, Position, Forecast, Weather, Sea state, Engine room, Anchor, Engines, Boat
+and Settings. Each display has one or more roles (Navigate, Weather, Monitor) that decide which screens it offers.
+
+## Build
+
+Open `fairseas-display/fairseas-display.ino` in the Arduino IDE.
+
+| Setting | Value |
+|---|---|
+| Board | ESP32S3 Dev Module (ESP32 Arduino core 3.x) |
+| Flash size | 16MB |
+| Partition scheme | 16M Flash (3MB APP / 9.9MB FATFS) |
+| PSRAM | OPI PSRAM |
+| USB CDC On Boot | Disabled |
+
+Libraries: GFX Library for Arduino 1.6.9, ArduinoJson 7.4.3, U8g2 2.36.19.
+
+A new display starts without Wi-Fi. Choose the network, place and roles on its Settings screen.
+
+## Tools (Windows PowerShell)
+
+| Script | Does |
+|---|---|
+| `tools/set-ota-password.ps1` | Gives a display on USB the shared update password |
+| `tools/update-all.ps1` | Updates all displays in `displays.txt` over Wi-Fi |
+| `tools/get-screen.ps1` | Saves a picture of what a display shows |
+| `tools/screen-mirror.ps1` | Shows a display live on the PC |
+| `tools/make-splash.ps1` | Turns a 480x480 picture into the start-up image |
+| `tools/nmea-emulator.ps1` | Sends simulated boat data for testing |
+
+Keep the update password in a file outside this folder, so it is never uploaded. The scripts look for
+`Documents\fairseas-ota-password.txt`.

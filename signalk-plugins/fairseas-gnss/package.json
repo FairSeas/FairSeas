@@ -1,0 +1,8 @@
+{
+  "name": "fairseas-gnss",
+  "version": "1.0.0",
+  "description": "FairSeas: satellites in view / used in the fix, as a web page (sky plot + table)",
+  "main": "index.js",
+  "keywords": ["signalk-node-server-plugin"],
+  "license": "MIT"
+}

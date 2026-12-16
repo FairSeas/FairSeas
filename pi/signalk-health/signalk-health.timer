@@ -1,0 +1,10 @@
+[Unit]
+Description=FairSeas: Signal K health check every minute (item 76)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

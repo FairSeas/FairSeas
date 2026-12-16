@@ -1,0 +1,15 @@
+[Unit]
+Description=FairSeas bridge web page (view only), port 3080
+After=network-online.target influxd.service signalk.service
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/fairseas-bridge
+ExecStart=/usr/bin/node /home/pi/fairseas-bridge/server.js
+Restart=always
+RestartSec=5
+Environment=PORT=3080
+
+[Install]
+WantedBy=multi-user.target

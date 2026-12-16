@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1016">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<title>FairSeas</title>
+</head>
+<body>
+<div id="scr">
+  <header id="tb">
+    <span class="boat">FairSeas</span>
+    <button class="mb" data-m="sail">SAILING</button>
+    <button class="mb" data-m="motor">MOTORING</button>
+    <button class="mb" data-m="stat">STATIONARY</button>
+    <span class="grow"></span>
+    <span class="hl" id="h-gps" title="GPS">GPS</span>
+    <span class="hl" id="h-sk" title="Signal K on the Pi">Pi</span>
+    <span class="hl" id="h-wind" title="Wind">Wind</span>
+    <button class="ib" id="b-alerts" title="Alerts">Alerts <b id="n-alerts">0</b></button>
+    <button class="ib" id="b-sound" title="Alarm sound">Sound off</button>
+    <button class="ib" id="b-night" title="Night mode">Night</button>
+    <button class="ib" id="b-units" title="Depth unit">ft</button>
+    <span id="clock">--:--</span>
+  </header>
+  <main id="mid">
+    <section id="hero"></section>
+    <section id="rail">
+      <div id="r-pos" class="pos"></div>
+      <div class="r" id="r-wind"><div class="num"><span class="lb">WIND (kts)</span><span class="v" id="v-wind">--</span></div><svg class="log" id="l-wind" preserveAspectRatio="none"></svg></div>
+      <div class="r" id="r-speed"><div class="num"><span class="lb">SPEED (kts)</span><span class="v" id="v-speed">--</span></div><svg class="log" id="l-speed" preserveAspectRatio="none"></svg></div>
+      <div class="r" id="r-depth"><div class="num"><span class="lb" id="lb-depth">DEPTH (ft)</span><span class="v" id="v-depth">--</span></div><svg class="log" id="l-depth" preserveAspectRatio="none"></svg></div>
+    </section>
+  </main>
+  <footer id="sys">
+    <div class="s" id="s-port" data-d="port"></div>
+    <div class="s" id="s-stbd" data-d="starboard"></div>
+    <div class="s" id="s-room" data-d="room"></div>
+    <div class="s" id="s-ap" data-d="ap"></div>
+  </footer>
+  <div id="strip" hidden></div>
+  <div id="frame" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

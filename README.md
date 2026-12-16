@@ -1,0 +1,36 @@
+# FairSeas
+
+Homemade instruments for a cruising sailboat: touch displays, an engine-room sensor box, a GPS and compass box, and the
+Signal K plugins and web pages that tie them together. Built with the help of Claude.
+
+**[Open the FairSeas weather app](https://chr2012.github.io/FairSeas/)** (runs in the browser, nothing to install)
+
+| Part | What it is | Folder |
+|---|---|---|
+| Weather app | Forecast, sea state and tides for phone and tablet | top level (`index.html`) |
+| Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays) |
+| Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
+| GPS box | Second GPS with compass, heel and pitch (ESP8266) | [gps-box](gps-box) |
+| Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
+| Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
+| Raspberry Pi extras | Boat emulator, Grafana dashboards, Signal K health check | [pi](pi) |
+
+## How it fits together
+
+```
+engine box ---+
+GPS box ------+--> Signal K on a Raspberry Pi --> displays, boat page, Grafana
+boat data ----+
+```
+
+## Safety
+
+- FairSeas only reads from the boat. It sends nothing to the NMEA 2000 network.
+- The autopilot buttons on the displays talk to the included simulator only, in a message format of their own. They do
+  not steer a real autopilot.
+- This is a hobby project with no warranty. Use the boat's own instruments for navigation and engine monitoring.
+
+## Before you use it
+
+- Wi-Fi details are entered on each device and are not in the code.
+- Network addresses such as `192.168.1.x` and the default place are examples. Change them to your own.

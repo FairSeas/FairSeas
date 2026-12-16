@@ -1,0 +1,6 @@
+[Unit]
+Description=FairSeas: restart Signal K if it stops answering (item 76)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/signalk-health.sh

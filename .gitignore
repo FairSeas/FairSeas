@@ -1,0 +1,15 @@
+# passwords and keys never go to GitHub
+*password*.txt
+*token*
+*.key
+.env
+secrets*
+
+# build output and backups
+*.bin
+*.elf
+*.map
+build/
+*_backup_*
+*.bak*
+node_modules/

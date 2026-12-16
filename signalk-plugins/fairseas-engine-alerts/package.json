@@ -1,0 +1,8 @@
+{
+  "name": "fairseas-engine-alerts",
+  "version": "1.0.0",
+  "description": "FairSeas engine alerts: temperatures, bilge water and vibration into Signal K notifications",
+  "main": "index.js",
+  "keywords": ["signalk-node-server-plugin"],
+  "license": "MIT"
+}

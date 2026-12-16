@@ -1,0 +1,8 @@
+{
+  "name": "fairseas-ecowitt",
+  "version": "1.0.0",
+  "description": "FairSeas: Ecowitt GW1200 gateway + WS85 wind & rain sensor (TCP 45000) into Signal K",
+  "main": "index.js",
+  "keywords": ["signalk-node-server-plugin"],
+  "license": "MIT"
+}
