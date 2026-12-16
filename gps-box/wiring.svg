@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="GPS box wiring: GPS, motion sensor and compass connected to a NodeMCU">
+  <rect width="900" height="500" fill="#ffffff"/>
+  <g fill="#f4f6f8" stroke="#5d6878" stroke-width="2">
+    <rect x="350" y="40" width="200" height="430" rx="10"/>
+    <rect x="30" y="60" width="200" height="165" rx="10"/>
+    <rect x="670" y="60" width="200" height="165" rx="10"/>
+    <rect x="670" y="290" width="200" height="165" rx="10"/>
+  </g>
+  <g fill="#14202e" font-size="17" font-weight="600" text-anchor="middle">
+    <text x="450" y="262">NodeMCU</text>
+    <text x="130" y="50">RYS352A GPS</text>
+    <text x="770" y="50">QMC5883P compass</text>
+    <text x="770" y="280">BMI160 motion sensor</text>
+  </g>
+  <g fill="#566579" font-size="14" text-anchor="middle">
+    <text x="130" y="247">PPS (blue) and RESET (yellow)</text>
+    <text x="130" y="266">are not connected</text>
+    <text x="770" y="247">both sensors share D1 and D2</text>
+    <text x="770" y="477">also CS to 3V3, SAO to GND</text>
+    <text x="450" y="455">Power: 5 V by USB</text>
+  </g>
+  <g fill="none" stroke-width="4" stroke-linecap="round">
+    <path d="M230 90H350M550 90H670M550 320H670" stroke="#d42a1e"/>
+    <path d="M230 125H350M550 160H670M550 390H670" stroke="#16903a"/>
+    <path d="M230 160H350" stroke="#8b97a8"/>
+    <path d="M550 125H670M550 355H670" stroke="#0b5ec4"/>
+    <path d="M230 195H350M550 195H670M550 425H670" stroke="#14202e"/>
+  </g>
+  <g fill="#14202e" font-size="15">
+    <g text-anchor="end">
+      <text x="220" y="95">VCC (red)</text><text x="220" y="130">TXD (green)</text><text x="220" y="165">RXD (white)</text><text x="220" y="200">GND (black)</text>
+      <text x="540" y="95">3V3</text><text x="540" y="130">D2</text><text x="540" y="165">D1</text><text x="540" y="200">GND</text>
+      <text x="540" y="325">3V3</text><text x="540" y="360">D2</text><text x="540" y="395">D1</text><text x="540" y="430">GND</text>
+    </g>
+    <text x="360" y="95">3V3</text><text x="360" y="130">D7</text><text x="360" y="165">D8</text><text x="360" y="200">GND</text>
+    <text x="680" y="95">VCC</text><text x="680" y="130">SDA</text><text x="680" y="165">SCL</text><text x="680" y="200">GND</text>
+    <text x="680" y="325">3V3</text><text x="680" y="360">SDA</text><text x="680" y="395">SCL</text><text x="680" y="430">GND</text>
+  </g>
+</svg>

@@ -17,7 +17,7 @@ Simulated data. [See all display screens](displays/screens/README.md), or use th
 | Track Viewer | Shows GPX tracks on a map, keeps a logbook and counts sea service days | [track-viewer](track-viewer) |
 | Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [user guide](displays/GUIDE.md) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
-| GPS box | Second GPS with compass, heel and pitch (ESP8266) | [gps-box](gps-box) |
+| GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages | [gps-box](gps-box) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Raspberry Pi extras | Boat emulator, Grafana dashboards, Signal K health check | [pi](pi) |
