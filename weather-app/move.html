@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moving your settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<style>body{margin:0;padding:40px;background:#0b111c;color:#f2f6fb;font:18px/1.5 system-ui,sans-serif}a{color:#5cb8ff}button{font:inherit;background:#5cb8ff;color:#06121f;border:0;border-radius:10px;padding:12px 20px;margin-right:16px;cursor:pointer}</style>
+</head>
+<body>
+<p id="msg">Moving your favorites and settings…</p>
+<p id="ask" hidden><button id="yes">Bring them over</button><a id="no" href="./">Skip</a></p>
+<script>
+// The weather apps moved from chr2012.github.io to this address. A browser keeps favorites and settings per address, so
+// the old address hands them over in the part after #, which is never sent to a server. This page checks and stores them
+// once, then opens the app. Anything that doesn't look like a setting of the app is ignored.
+(()=>{
+  const $=i=>document.getElementById(i);
+  let d={};try{d=JSON.parse(decodeURIComponent(location.hash.slice(1)))||{}}catch(e){}
+  const app=d.app==='weather'?'../../Weather/':'./';
+  const q=typeof d.q==='string'&&/^\?[^#]*$/.test(d.q)?d.q:'';
+  const go=()=>location.replace(app+q);
+  const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch(e){return f}};
+  const place=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180
+    ?{lat:p.lat,lon:p.lon,name:String(p.name||'').replace(/[<>"]/g,'').slice(0,80)}:null;
+  const OK={t:['C','F'],w:['kts','km/h','mph','m/s'],step:[0,1,3,6],wv:['m','ft'],vu:['km','nm'],ru:['mm','in'],clk:['12','24']};
+  function store(){
+    try{
+      const favs=(Array.isArray(d.favs)?d.favs:[]).map(place).filter(Boolean).slice(0,60);
+      const same=(a,b)=>Math.abs(a.lat-b.lat)<.02&&Math.abs(a.lon-b.lon)<.02;
+      for(const f of read('wx-favs',[]))if(!favs.some(x=>same(x,f)))favs.push(f);      // keep the ones already added here
+      if(favs.length)localStorage.setItem('wx-favs',JSON.stringify(favs));
+      const p=read('wx-prefs',{});for(const k in OK)if(d.prefs&&OK[k].includes(d.prefs[k]))p[k]=d.prefs[k];
+      if(Object.keys(p).length)localStorage.setItem('wx-prefs',JSON.stringify(p));
+      const pick=place(d.pick);if(pick)localStorage.setItem('wx-pick',JSON.stringify(pick));
+      localStorage.setItem('wx-moved','1');
+    }catch(e){}
+    go();
+  }
+  let done=false;try{done=!!localStorage.getItem('wx-moved')}catch(e){}
+  if(done||!(d.favs||d.prefs||d.pick))return go();
+  if(document.referrer.startsWith('https://chr2012.github.io/'))return store();
+  $('msg').textContent='This link carries favorites and settings for the weather app. Store them in this browser?';   // not from the old address: ask first
+  $('no').href=app;$('ask').hidden=false;$('yes').onclick=store;
+})();
+</script>
+</body>
+</html>
