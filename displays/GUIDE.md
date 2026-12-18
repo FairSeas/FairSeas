@@ -197,7 +197,7 @@ heading is shown small under the title. Nothing to tap. The [GPS box](../gps-box
 
 ### Auto
 
-> **Simulated autopilot only.** The buttons work with the [boat emulator](../pi). They don't steer a real autopilot; the
+> **Simulated autopilot only.** The buttons work with the [boat emulator](../pi/emulator/README.md). They don't steer a real autopilot; the
 > screen can only show its state.
 
 | Normal | Day | Night |
@@ -387,7 +387,7 @@ Settings is always the last screen.
 | Change location | Search for the place used for weather, or pick a previous one |
 | Slider on the right | Brightness |
 | Display setup | Name, direction, roles and screens |
-| Emulator | Simulated boat data from the [boat emulator](../pi) on the Raspberry Pi |
+| Emulator | Simulated boat data from the [boat emulator](../pi/emulator/README.md) on the Raspberry Pi |
 
 <img src="screens/setup.png" width="300" alt="Display setup with name, turn button, roles and screens">
 

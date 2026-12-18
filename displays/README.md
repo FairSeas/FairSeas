@@ -51,6 +51,8 @@ moisture. [How to do it](../README.md#protected-against-salt-and-moisture).
 
 ## Tools (Windows PowerShell)
 
+**[How to use them, and all the web commands](tools/README.md)**
+
 | Script | Does |
 |---|---|
 | `tools/set-ota-password.ps1` | Gives a display on USB the shared update password |
@@ -59,6 +61,7 @@ moisture. [How to do it](../README.md#protected-against-salt-and-moisture).
 | `tools/screen-mirror.ps1` | Shows a display live on the PC |
 | `tools/make-splash.ps1` | Turns a 480x480 picture into a one-color start-up image (older; the displays now draw `logo_img.h`, made in [brand](../brand)) |
 | `tools/nmea-emulator.ps1` | Sends simulated boat data for testing |
+| `tools/sync-test.ps1` | Shows the settings the displays share with each other |
 
 Keep the update password in a file outside this folder, so it is never uploaded. The scripts look for
 `Documents\fairseas-ota-password.txt`.

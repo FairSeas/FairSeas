@@ -2,8 +2,71 @@
 
 | Folder | Does |
 |---|---|
-| `emulator` | Simulates the boat's instruments and autopilot in Signal K, for testing without sailing |
-| `grafana` | Builds dashboards from the InfluxDB history. Change the bucket name `FairSeas` to yours |
-| `signalk-health` | Restarts Signal K if it stops answering for about three minutes |
+| [`emulator`](emulator/README.md) | Simulates the boat's instruments, engines and autopilot in Signal K, for testing without sailing |
+| [`grafana`](#grafana-dashboards) | Builds dashboards from the InfluxDB history |
+| [`signalk-health`](#signal-k-health-check) | Restarts Signal K if it stops answering for about three minutes |
 
 Don't run the emulator while navigating: its values look like real ones.
+
+## Commands for the Pi
+
+The Pi needs no screen or keyboard. Connect from a laptop with `ssh pi@boatpi.local` (use your own user and name), then:
+
+| To | Command |
+|---|---|
+| See if everything runs | `systemctl status signalk fairseas-emulator fairseas-bridge signalk-health.timer` |
+| Restart Signal K | `sudo systemctl restart signalk` |
+| Follow the Signal K log | `journalctl -u signalk -f` |
+| See if Signal K was restarted by the health check | `journalctl -t signalk-health` |
+| Start the emulator | `sudo systemctl start fairseas-emulator` |
+| Stop the emulator | `curl "http://localhost:3010/set?mode=off"`, then `sudo systemctl stop fairseas-emulator` |
+| Follow the emulator log | `journalctl -u fairseas-emulator -f` |
+| Restart the boat page | `sudo systemctl restart fairseas-bridge` |
+| Free disk space | `df -h /` |
+| Temperature | `vcgencmd measure_temp` |
+| Restart the Pi | `sudo reboot` |
+| Switch off safely | `sudo shutdown now`, then wait for the green light to stop before you cut the power |
+
+Press Ctrl+C to leave a log. Restarting Signal K or the Pi stops the data to all displays for a minute or so, and the
+anchor watch with it. Don't do it while you depend on them.
+
+## Web addresses on the Pi
+
+| Address | Gives |
+|---|---|
+| `http://boatpi.local:3000/` | Signal K admin page |
+| `http://boatpi.local:3000/signalk/v1/api/vessels/self` | All current values as JSON. May need a login |
+| `http://boatpi.local:3000/plugins/fairseas-engine-alerts/status` | Active engine alerts, and how much normal vibration is learned. Sign in to Signal K first |
+| `http://boatpi.local:3000/plugins/fairseas-engine-alerts/relearn?engine=port` | **Forgets** the normal vibration of that engine (`port` or `starboard`) and learns it again. Add `&emu=1` for the emulator's engines |
+| `http://boatpi.local:3010/status` | [Emulator](emulator/README.md#commands) |
+| `http://boatpi.local:3011/` | [Satellites page](../gps-box/README.md#satellites-page). `/data` gives the same as JSON |
+| `http://boatpi.local:3080/` | [Boat page](../boat-page) |
+| `http://boatpi.local:3080/api/history?m=environment.wind.speedApparent&min=15` | Recent values of up to 12 Signal K paths, separated by commas, for up to 180 minutes |
+| `http://boatpi.local:3080/api/track?min=120` | Where the boat has been, for up to 720 minutes |
+| `http://boatpi.local:3080/api/displays` | Shallow alarm and anchor watch settings from the displays |
+
+The boat page and its addresses have no login and show the boat's position. Keep them on the boat's own network.
+
+## Signal K health check
+
+Every minute it asks Signal K for an answer. After three misses in a row it restarts Signal K and writes it in the log. It
+leaves Signal K alone while it is stopped on purpose, and for the first 3 minutes after a start.
+
+On the Pi, in the `signalk-health` folder:
+
+```bash
+sudo install -m 755 signalk-health.sh /usr/local/bin/
+sudo cp signalk-health.service signalk-health.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now signalk-health.timer
+```
+
+It expects the Signal K service to be called `signalk`.
+
+## Grafana dashboards
+
+Needs Grafana, and InfluxDB with the history from Signal K.
+
+1. Change the bucket name `FairSeas` in `build-dashboards.js` to yours.
+2. On the Pi, in the `grafana` folder, run `bash install.sh`. It makes the dashboards and restarts Grafana.
+3. Run `bash test-queries.sh` to try every query. It prints `ok` or `ERROR` for each one.

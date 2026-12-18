@@ -23,7 +23,7 @@ See every screen in the **[display guide](displays/GUIDE.md)**, or design your o
 | GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
 | Weather station | Wind, rain and air pressure from an Ecowitt WS85. Keeps wind on the displays at anchor with the boat's instruments off | [signalk-plugins](signalk-plugins/README.md#weather-station) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
-| Raspberry Pi extras | Boat emulator, Grafana dashboards, Signal K health check | [pi](pi) |
+| Raspberry Pi extras | [Boat emulator](pi/emulator/README.md), Grafana dashboards, Signal K health check | [pi](pi) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Weather app | Forecast, sea state and tides for phone and tablet. Runs in the browser, nothing to install: **[open the Weather app](https://fairseas.github.io/FairSeas/weather-app/)** | [weather-app](weather-app) |
 | Track Viewer | Shows GPX tracks on a map, keeps a logbook and counts sea service days. Runs in the browser, nothing to install: **[open the Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)** | [track-viewer](track-viewer) |
@@ -35,6 +35,18 @@ engine box ---+
 GPS box ------+--> Signal K on a Raspberry Pi --> displays, boat page, Grafana
 boat data ----+
 ```
+
+## Test and control from a laptop
+
+| To | Use |
+|---|---|
+| Test without sailing: wind, anchor, engines, faults | [Boat emulator](pi/emulator/README.md) |
+| See and control a display from a laptop | [Screen mirror](displays/tools/README.md#screen-mirror) |
+| Save pictures of the screens | [Pictures of a screen](displays/tools/README.md#pictures-of-a-screen) |
+| Update the displays over Wi-Fi | [Update](displays/tools/README.md#update-over-wi-fi) |
+| Set up a display from the PC, or write your own script | [All web commands](displays/tools/README.md#all-web-commands) |
+| Run the Raspberry Pi without a screen | [Commands for the Pi](pi/README.md#commands-for-the-pi) |
+| Get readings from the GPS box | [For your own pages](gps-box/README.md#for-your-own-pages) |
 
 ## Protected against salt and moisture
 
