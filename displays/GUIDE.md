@@ -17,7 +17,8 @@ the [displays page](README.md). To design your own screen, start from the
 | Do this | What happens |
 |---|---|
 | Swipe left or right | Next or previous screen. The dots at the bottom show where you are |
-| Swipe up or down | Change colors: Normal, Day, Night. Not on the weather screens |
+| Swipe down | Change colors: Normal, Day, Night. Not on the weather screens |
+| Swipe up | NOTIFICATIONS over the screen you are on. **Back** returns |
 | Tap | Change a unit or view, or open a pop-up. See the numbered pictures below |
 | Press and hold about 1 second | Make this the start screen, unless you hold a button that has its own use |
 
@@ -262,9 +263,10 @@ Tap anywhere for meters or feet.
 
 | Start-up | Screensaver |
 |---|---|
-| <img src="screens/startup.png" width="240" alt="Start-up screen with a sailboat drawing"> | <img src="screens/screensaver.png" width="240" alt="Dim screensaver with the same drawing"> |
+| <img src="screens/startup.png" width="240" alt="Start-up screen with the FairSeas logo"> | <img src="screens/screensaver.png" width="240" alt="Dim screensaver with the FairSeas logo"> |
 
-The drawing is an example. `tools/make-splash.ps1` turns your own picture into the start-up image.
+Start-up shows the [FairSeas logo](../brand) in the display's colors: Day, Normal or Night, with the display's name
+below. The screensaver shows it dim on black, or dark red in Night. To change the logo, see [brand](../brand).
 
 The screensaver starts after 5 minutes without data or touch. The first tap only wakes the display, and an alert wakes it
 too. The Anchor screen stays on while the anchor is down, Engines and Engine room stay on while an engine runs, and the
@@ -357,6 +359,7 @@ Alerts from every source look the same and use the row at the bottom of the scre
 |---|---|
 | Tap the row | Opens the screen the alert belongs to |
 | Hold the row, or tap `+2` | NOTIFICATIONS: **Now** lists the active alerts, **Today** the last 120 notifications with their time |
+| Swipe up, anywhere | NOTIFICATIONS, also when no alert is showing: **Now** if something is active, else **Today** |
 | Swipe the row sideways | Hides an amber alert for 10 minutes. An alarm can't be hidden |
 | Tap Silence | Anchor and shallow: 2 minutes. Engine: 5 minutes. Reef: 10 minutes |
 | Hold the screen | Silences an emergency, which fills the whole screen |
@@ -364,6 +367,9 @@ Alerts from every source look the same and use the row at the bottom of the scre
 Engine and bilge alerts come from Signal K and need the [engine alerts plugin](../signalk-plugins).
 
 Short confirmations, such as "Saved", show in a blue box in the same row when no alert is using it.
+
+NOTIFICATIONS is also a screen of its own, just before Settings: swipe sideways to it like any other screen. It is always
+there and is not in the Display setup list.
 
 **Today** keeps every alert as it starts, gets worse, eases off or ends, and every confirmation. An alert that ends and
 comes back within 2 minutes counts once. In Today, the **All** / **Alerts** button switches the confirmations on or off, and **Newer** and **Older**
@@ -417,7 +423,7 @@ They must be on the same Wi-Fi network.
 | No depth data, No speed data | Only that value is missing |
 | No data from the Pi | The connection to Signal K is lost. Engine alerts may be out of date |
 | SIM | The numbers come from the emulator, not the boat |
-| Dim boat drawing | [Screensaver](#start-up-and-screensaver). Tap to wake the display |
+| Dim FairSeas logo | [Screensaver](#start-up-and-screensaver). Tap to wake the display |
 
 **Activity log:** for troubleshooting, open `http://` followed by the display's address in a browser on the same network.
 The address is on the Settings screen. The log shows connections, updates and errors. Anyone on the network can read it,

@@ -1,3 +1,10 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/fairseas-logo-normal.png">
+  <img src="brand/fairseas-logo-day.png" height="72" alt="FairSeas">
+</picture>
+
+*Fair winds and following seas.*
+
 # FairSeas
 
 The code and guides for the [FairSeas](https://github.com/FairSeas) instruments: touch displays, sensor boxes, Signal K
@@ -60,4 +67,5 @@ This helps against damp and salt air. It does not make anything waterproof.
 ## License
 
 [MIT](LICENSE). Use it, change it and share it; keep the copyright notice. Libraries you install separately have their own
-licenses, and so do the fonts in the displays' `smooth_fonts.h` ([which ones](displays/README.md#fonts)).
+licenses, and so do the fonts in the displays' `smooth_fonts.h` ([which ones](displays/README.md#fonts)) and the logo's
+font, Outfit ([SIL Open Font License](brand/fonts/OFL.txt), see [brand](brand)).

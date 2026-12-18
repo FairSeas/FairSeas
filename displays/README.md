@@ -57,7 +57,7 @@ moisture. [How to do it](../README.md#protected-against-salt-and-moisture).
 | `tools/update-all.ps1` | Updates all displays in `displays.txt` over Wi-Fi |
 | `tools/get-screen.ps1` | Saves a picture of what a display shows |
 | `tools/screen-mirror.ps1` | Shows a display live on the PC |
-| `tools/make-splash.ps1` | Turns a 480x480 picture into the start-up image |
+| `tools/make-splash.ps1` | Turns a 480x480 picture into a one-color start-up image (older; the displays now draw `logo_img.h`, made in [brand](../brand)) |
 | `tools/nmea-emulator.ps1` | Sends simulated boat data for testing |
 
 Keep the update password in a file outside this folder, so it is never uploaded. The scripts look for

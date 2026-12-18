@@ -573,7 +573,7 @@ void drawDisplaySetup() {
   txt(F_SUB, SUBT, 22, 160, "Roles (tap to switch on / off)");
   for (int i = 0; i < NROLES; i++) { int r = ROLE_ORDER[i]; checkTile(roleBtn(i), ROLE_NAME[r], (cfg.roles >> r) & 1, true); }
   txt(F_SUB, SUBT, 22, 234, "Screens (tap to show / hide)");
-  for (int i = 0; i < NPAGES - 1; i++) {   // all but Settings (last), in display order; greyed when no role of this display uses it
+  for (int i = 0; i < NSCREENS; i++) {   // the choosable screens (not NOTIFICATIONS / Settings), in display order; greyed when no role of this display uses it
     int p = PAGE_ORDER[i];
     checkTile(pageTile(i), PAGE_NAME[p], (cfg.pageMask >> p) & 1, roleAllows(p));
   }
@@ -603,10 +603,10 @@ void displaySetupTap(int x, int y) {
     if (wantsWeather() && !W.ok) refresh();
     saveConfig(); render(); return;
   }
-  for (int i = 0; i < NPAGES - 1; i++) if (pageTile(i).hit(x, y)) {
+  for (int i = 0; i < NSCREENS; i++) if (pageTile(i).hit(x, y)) {
     int p = PAGE_ORDER[i];
     int m = cfg.pageMask ^ (1 << p);
-    bool any = false; for (int q = 0; q < NPAGES - 1; q++) if (roleAllows(q) && ((m >> q) & 1)) any = true;
+    bool any = false; for (int q = 0; q < NSCREENS; q++) if (roleAllows(q) && ((m >> q) & 1)) any = true;
     if (!any) { toast("Keep at least one screen"); return; }   // the role would show nothing but Settings
     cfg.pageMask = m; Serial.printf("Screen %s %s\n", PAGE_NAME[p], (m >> p) & 1 ? "shown" : "hidden");
     saveConfig(); render(); return;

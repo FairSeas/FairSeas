@@ -669,7 +669,10 @@ const int P_AUTO = 0, P_COMBINED = 1, P_WIND = 2, P_SPEED = 3, P_DEPTH = 4, P_PO
           P_ENGROOM = 9, P_ANCHOR = 10,                                                    // monitor (sensor boxes, anchor watch)
           P_ENGINES = 11,                                                                  // monitor: the two engines (zengines.ino, 1 Dec 2026)
           P_COMPASS = 12,                                                                  // instruments: heading-up compass, heel, pitch, yaw (compass.ino, 13 Dec 2026)
-          P_SETTINGS = 13, NPAGES = 14;
+          P_SETTINGS = 13,
+          P_NOTIF = 14,                                                                    // NOTIFICATIONS as a screen, next to Settings (item 208, zalerts.ino)
+          NPAGES = 15,
+          NSCREENS = 13;   // screens a display can choose (Display setup, screen bits); Settings and NOTIFICATIONS are always there
 int page = P_WEATHER;
 bool isInstrumentPage(int p) { return p <= P_POS || p == P_COMPASS; }
 bool isWeatherPage(int p) { return p >= P_FORECAST && p <= P_SEA; }
@@ -679,7 +682,7 @@ const char *const PAGE_NAME[] = {"AUTO", "COMBO", "WIND", "SPEED", "DEPTH", "POS
 // Order on the display (swiping, page dots, Display setup list), grouped by role as Navigate, Monitor, Weather.
 // Page numbers (P_..., saved start screen and screen bits, /screen?page=) stay as they are.
 const int PAGE_ORDER[NPAGES] = {P_AUTO, P_COMBINED, P_WIND, P_COMPASS, P_SPEED, P_DEPTH, P_POS, P_ANCHOR, P_ENGINES, P_ENGROOM,
-                                P_WEATHER, P_FORECAST, P_SEA, P_SETTINGS};
+                                P_WEATHER, P_FORECAST, P_SEA, P_NOTIF, P_SETTINGS};
 int pagePos(int p) { for (int i = 0; i < NPAGES; i++) if (PAGE_ORDER[i] == p) return i; return 0; }
 const int R_NAV = 1, R_WX = 2, R_MON = 4, R_ALL = 7, NROLES = 3;   // role bits (saved in flash: keep the values)
 const char *const ROLE_NAME[] = {"Navigate", "Weather", "Monitor"};  // by bit number
@@ -691,7 +694,7 @@ bool roleAllows(int p) {
   if (isMonitorPage(p)) return cfg.roles & R_MON;
   return true;
 }
-bool pageAllowed(int p) { return p == P_SETTINGS || (p >= 0 && p < NPAGES && roleAllows(p) && ((cfg.pageMask >> p) & 1)); }
+bool pageAllowed(int p) { return p == P_SETTINGS || p == P_NOTIF || (p >= 0 && p < NSCREENS && roleAllows(p) && ((cfg.pageMask >> p) & 1)); }
 int nextPage(int p, int dir) { for (int i = pagePos(p) + dir; i >= 0 && i < NPAGES; i += dir) if (pageAllowed(PAGE_ORDER[i])) return PAGE_ORDER[i]; return p; }
 int firstPage() { for (int i = 0; i < NPAGES; i++) if (pageAllowed(PAGE_ORDER[i])) return PAGE_ORDER[i]; return P_SETTINGS; }
 bool wantsWeather() { return cfg.roles & R_WX; }    // only displays with the Weather role download weather
@@ -999,7 +1002,8 @@ void drawFrame() {
       case P_ANCHOR:   drawAnchorPage(); break;
       case P_ENGINES:  drawEnginesPage(); break;
       case P_COMPASS:  drawCompassPage(); break;
-      default:         settingsDrawPage();
+      case P_NOTIF:    alDrawPage(); break;   // zalerts.ino (item 208)
+      default:        settingsDrawPage();
     }
     if (engThemedPage()) { themeFilterScreen(); engPillDraw(); }   // ENGINES / Engine room in Day or Night colours (instruments.ino)
     if (isInstrumentPage(page)) reefOverlay();   // sail-plan pop-up
@@ -1052,7 +1056,8 @@ int readTouch(int &x, int &y) {
   return res;
 }
 struct { bool down = false, held = false; int sx, sy, lx, ly; uint32_t t0, seen; } T;
-// 1 = swipe left (next), 2 = swipe right (previous), 3 = tap, 4 = press and hold (fires while held), 0 = nothing
+// 1 = swipe left (next), 2 = swipe right (previous), 3 = tap, 4 = press and hold (fires while held),
+// 5 = swipe down, 6 = swipe up, 0 = nothing
 int pollGesture() {
   int x, y, r = readTouch(x, y);
   if (r == 1) {
@@ -1066,7 +1071,7 @@ int pollGesture() {
     if (!privateInput()) Serial.printf("Touch %d,%d -> %d,%d (%lu ms)\n", T.sx, T.sy, T.lx, T.ly, millis() - T.t0);
     if (T.held) return 0;   // the hold already acted
     if (abs(dx) > 60 && abs(dx) > abs(dy)) return dx < 0 ? 1 : 2;
-    if (abs(dy) > 60 && abs(dy) > abs(dx)) return 5;   // vertical swipe
+    if (abs(dy) > 60 && abs(dy) > abs(dx)) return dy > 0 ? 5 : 6;   // 5 = swipe down (colours), 6 = swipe up (NOTIFICATIONS, item 208)
     if (abs(dx) < 20 && abs(dy) < 20 && millis() - T.t0 < 600) return 3;
   }
   return 0;
@@ -1306,8 +1311,8 @@ void handleSetup() {
   }
   if (web.hasArg("screens")) {
     String s = web.arg("screens"); int m = 0;
-    if (s == "all") m = (1 << (NPAGES - 1)) - 1;
-    else for (int i = 0; i < (int)s.length(); ) { int j = s.indexOf(',', i); if (j < 0) j = s.length(); int p = s.substring(i, j).toInt(); if (p >= 1 && p <= NPAGES - 1) m |= 1 << (p - 1); i = j + 1; }
+    if (s == "all") m = (1 << NSCREENS) - 1;
+    else for (int i = 0; i < (int)s.length(); ) { int j = s.indexOf(',', i); if (j < 0) j = s.length(); int p = s.substring(i, j).toInt(); if (p >= 1 && p <= NSCREENS) m |= 1 << (p - 1); i = j + 1; }
     if (m) cfg.pageMask = m;
   }
   if (web.hasArg("start")) { int s = web.arg("start").toInt(); if (s >= 1 && s <= NPAGES) cfg.startPage = s - 1; }   // start screen 1..12
@@ -1409,7 +1414,7 @@ void setup() {
   Wire.begin(PIN_SDA, PIN_SCL, 400000);
   tAddr = i2cHas(0x5D) ? 0x5D : i2cHas(0x14) ? 0x14 : 0;
   Serial.printf("GT911 address: 0x%02X\n", tAddr);
-  drawSplash(); panelFlush(); setBacklight(cfg.bright);   // FairSeas splash while starting up (saver.ino)
+  drawSplash(); panelFlush(); setBacklight(cfg.bright);   // FairSeas logo splash while starting up (saver.ino)
   uint32_t splashAt = millis();
 
   connectWiFi(); startNet();
@@ -1490,7 +1495,8 @@ void loop() {
   if (!settingsModal() && page == P_ANCHOR && anchorSliderZone(T.sx, T.sy)) { anchorSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // radius slider drag
   if (!settingsModal() && page == P_DEPTH && depthSliderZone(T.sx, T.sy)) { depthSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // alarm slider drag; no swipes or hold here (a tap is harmless)
   if (settingsModal()) { if (g == 3) settingsTap(T.sx, T.sy); }   // settings dialogs: taps only, no swiping
-  else if (g == 5 && (themedPage() || engThemedPage())) cycleTheme();   // swipe up/down on the instrument, ENGINES and Engine room screens: Normal -> Day -> Night
+  else if (g == 5 && (themedPage() || engThemedPage())) cycleTheme();   // swipe down on the instrument, ENGINES and Engine room screens: Normal -> Day -> Night
+  else if (g == 6 && page != P_NOTIF) alListOpenFromSwipe();            // swipe up on any screen: NOTIFICATIONS (Back returns; item 208)
   else if (g == 1 && nextPage(page, 1) != page) { speedCancelConfirm(); page = nextPage(page, 1); render(); Serial.printf("Swipe -> page %d\n", page + 1); }   // skips screens this display doesn't show
   else if (g == 2 && nextPage(page, -1) != page) { speedCancelConfirm(); page = nextPage(page, -1); render(); Serial.printf("Swipe -> page %d\n", page + 1); }
   else if (g == 3) {
@@ -1498,6 +1504,7 @@ void loop() {
     else if (isInstrumentPage(page) && reefTap(T.sx, T.sy)) {}                               // sail icon, sail-plan pop-up
     else if (page == P_ENGINES) enginesTap(T.sx, T.sy);                                     // ring -> engine detail, Back
     else if (page == P_SETTINGS) settingsPageTap(T.sx, T.sy);
+    else if (page == P_NOTIF) alListTap(T.sx, T.sy, true);                                 // tabs, Hide / Silence, paging (zalerts.ino)
     else if (page == P_WEATHER) weatherTap(T.sx, T.sy);
     else if (page == P_SEA) { cfg.hu ^= 1; saveConfig(); render(); }                       // waves + tides: m <-> ft
     else if (page == P_ENGROOM) engineRoomTap(T.sx, T.sy);                                 // next sensor box, C / F
@@ -1518,7 +1525,7 @@ void loop() {
   static uint32_t lastInst = 0; static bool toastShown = false;
   if (!settingsModal() && isInstrumentPage(page) && !saverActive() && millis() - lastInst >= (page == P_COMPASS && compassMoving() ? 100u : 500u)) { lastInst = millis(); render(); }   // live instruments, 2x a second (the saver redraws once a minute); COMPASS 10x while the card turns
   if (!settingsModal() && alertsBlocking() && millis() - lastInst >= 500) { lastInst = millis(); render(); }   // pulsing alarm
-  if (!settingsModal() && ((page == P_ENGINES && !saverActive()) || alertsLaneActive()) && millis() - lastInst >= 1000) { lastInst = millis(); render(); }   // engines live, lane countdowns
+  if (!settingsModal() && ((page == P_ENGINES && !saverActive()) || alPageLive() || alertsLaneActive()) && millis() - lastInst >= 1000) { lastInst = millis(); render(); }   // engines live, lane countdowns
   if (!settingsModal() && !saverActive() && (page == P_ENGROOM || page == P_ANCHOR) && millis() - lastInst >= 2000) { lastInst = millis(); render(); }   // motion "now" fades, data ages
   if (millis() < toastUntil) toastShown = true; else if (toastShown) { toastShown = false; render(); }               // clear the toast
   if (!settingsModal()) {

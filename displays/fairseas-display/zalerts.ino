@@ -31,7 +31,8 @@ bool alListOpen = false; uint32_t alSig = 0, alPollAt = 0;
 // only. NOTIFICATIONS view: tab 0 Now (the active alerts, as the ALERTS list was), tab 1 Today (this log).
 const int NMSG = 120; Msg *MSG = nullptr; int msgHead = 0, nMsg = 0; uint32_t msgGen = 0;
 int alListTab = 0, msgFirst = 0; bool msgAlertsOnly = false;
-const int MSG_ROWS = 10;
+const int MSG_ROWS = 10;   // Today rows over a screen; the NOTIFICATIONS screen keeps its page dots and shows 9
+int msgRows() { return page == P_NOTIF && !alListOpen ? 9 : MSG_ROWS; }
 void msgLog(uint8_t lvl, const String &s) {
   if (!MSG || !s.length()) return;
   if (nMsg) {   // the same confirmation again within a minute (a repeated tap): once is enough
@@ -242,7 +243,7 @@ int alLaneIdx() {
   for (int i = 0; i < nAL; i++) if (AL[i].lvl <= AL_WATCH ? !alSilenced(AL[i]) : alSilenced(AL[i])) return i;   // hidden watches: list only
   return alGreenOn() ? -2 : -1;
 }
-bool alLaneAllowed() { return !settingsModal() && page != P_SETTINGS && !bootHold; }
+bool alLaneAllowed() { return !settingsModal() && page != P_SETTINGS && page != P_NOTIF && !bootHold; }   // NOTIFICATIONS lists them itself
 bool alertsLaneActive() { return (!benchOn || shotAlerts) && alLaneAllowed() && (alLaneIdx() != -1 || alFullHere()); }   // full-screen alarm: its strip is in the lane
 // an alarm owns the lane (or the whole screen): a confirmation must not take its place (item 189)
 bool alertsLaneLoud() {
@@ -268,8 +269,9 @@ void alertsPoll() {
   uint32_t h = 2166136261u;
   auto mixIn = [&](const char *s) { while (*s) { h ^= (uint8_t)*s++; h *= 16777619u; } };
   for (int i = 0; i < nAL; i++) { mixIn(AL[i].key); mixIn(AL[i].title); mixIn(AL[i].big); h ^= AL[i].lvl * 31 + (alSilenced(AL[i]) ? 7 : 0); h *= 16777619u; }
+  bool listShown = alListOpen || (page == P_NOTIF && !settingsModal());   // over a screen, or the NOTIFICATIONS screen (item 208)
   h ^= alGreenOn() ? 0x55 : 0; h ^= alListOpen ? 0xAA00 : 0;
-  if (alListOpen && alListTab == 1) { h ^= msgGen * 2654435761u; h *= 16777619u; }   // Today: new messages show at once
+  if (listShown && alListTab == 1) { h ^= msgGen * 2654435761u; h *= 16777619u; }   // Today: new messages show at once
   // an alarm or emergency is never held back by a Settings dialog (item 189): the dialog steps aside, keeping what was
   // typed, and comes back on the same screen once the alarm is silenced or over (if that is within 5 minutes and no
   // other dialog was opened meanwhile). The busy dialog is left alone: it only shows while its own work runs.
@@ -456,6 +458,15 @@ bool alertsSwipe(int sx, int sy) {
     }
     return true;   // no page change under the list
   }
+  if (page == P_NOTIF && alListTab == 0) {   // the NOTIFICATIONS screen: swipe a Now row to hide it, elsewhere change screen
+    for (int i = 0; i < min(nAL, 4); i++) if (alRow(i).hit(sx, sy)) {
+      Alert a = AL[i];
+      if (a.lvl <= AL_WATCH && a.src != AS_LINK && !alSilenced(a)) { alHide(a); alertsCollect(); render(); }
+      else if (a.lvl >= AL_ALARM) toast("Alarm stays: use Silence");
+      return true;
+    }
+    return false;
+  }
   if (!alertsLaneActive() || sy < LN_Y - 4) return false;
   int li = alLaneIdx();
   if (li == -2) { alGreenUntil = 0; render(); return true; }
@@ -548,11 +559,11 @@ const Msg *msgNth(int k) {   // k-th newest, after the All / Alerts filter
   return nullptr;
 }
 void alDrawToday() {
-  int n = msgCount(); msgFirst = constrain(msgFirst, 0, max(0, ((n - 1) / MSG_ROWS) * MSG_ROWS));
+  int n = msgCount(), rows = msgRows(); msgFirst = constrain(msgFirst, 0, max(0, ((n - 1) / rows) * rows));
   button(B_MSG_FLT, msgAlertsOnly ? "Alerts" : "All", false);
   button(B_MSG_NEW, "Newer", false); button(B_MSG_OLD, "Older", false);
   if (!n) { txt(F_ROW, MUT, 240, 180, msgAlertsOnly ? "No alerts yet" : "No notifications yet", 1); return; }
-  for (int r = 0; r < MSG_ROWS; r++) {
+  for (int r = 0; r < rows; r++) {
     const Msg *m = msgNth(msgFirst + r); if (!m) break;
     int y = 112 + r * 34;
     char hb[6] = "--:--"; if (m->t > 1700000000) { struct tm lt; localtime_r(&m->t, &lt); strftime(hb, 6, "%H:%M", &lt); }
@@ -560,7 +571,7 @@ void alDrawToday() {
     txt(F_SUB, MUT, 30, y + 24, hb);
     txt(F_SUB, m->lvl ? TXT : SUBT, 96, y + 24, fitText(F_SUB, m->text, 368));
   }
-  txt(F_SUB, MUT, 240, 472, String(msgFirst + 1) + "-" + String(min(n, msgFirst + MSG_ROWS)) + " of " + String(n), 1);
+  txt(F_SUB, MUT, 240, rows < MSG_ROWS ? 440 : 472, String(msgFirst + 1) + "-" + String(min(n, msgFirst + rows)) + " of " + String(n), 1);   // above the page dots on the screen
 }
 Btn alRowBtn(int i) { Btn r = alRow(i); return Btn{r.x + r.w - 108, r.y + 11, 98, 40}; }
 // the row's button: Silence for a sounding alarm, Hide (10 min) for a watch or forecast; none once done or for the Pi link
@@ -568,9 +579,9 @@ const char *alRowAct(const Alert &a) {
   if (alSilenced(a) || a.src == AS_LINK) return nullptr;
   return a.lvl >= AL_ALARM ? "Silence" : "Hide";
 }
-void alDrawList() {
+void alDrawList(bool asPage) {   // asPage: the NOTIFICATIONS screen (item 208): no Back, swipe sideways as on any screen
   cv->fillScreen(C(BG));
-  txt(F_TITLE, MUT, 16, 34, "NOTIFICATIONS"); button(B_RIGHT, "Back", false);
+  txt(F_TITLE, MUT, 16, 34, "NOTIFICATIONS"); if (!asPage) button(B_RIGHT, "Back", false);
   button(B_TAB_NOW, "Now " + String(nAL), alListTab == 0); button(B_TAB_DAY, "Today", alListTab == 1);
   if (alListTab == 1) { alDrawToday(); return; }
   int n = min(nAL, 4);
@@ -604,7 +615,7 @@ void alertsDrawOverlay() {
     if (alFullHere()) { alDrawFrame(true); alDrawFullLabel(AL[s], others); return; }   // items 78 / 79
     alDrawSplit(AL[s], others); return;
   }
-  if (alListOpen) { alDrawList(); return; }
+  if (alListOpen) { alDrawList(false); return; }
   // a silenced anchor / shallow alarm on its own screen: steady thin frame (the lane shows the countdown)
   for (int i = 0; i < nAL; i++) {
     const Alert &a = AL[i];
@@ -629,24 +640,32 @@ void alertsOverlayTap(int x, int y) {
     }
     alSilence(a); alertsCollect(); alGoOwner(a); return;   // the rest of the red half: go and look
   }
-  if (alListOpen) {
-    if (B_RIGHT.hit(x, y)) { alListOpen = false; render(); return; }
-    if (B_TAB_NOW.hit(x, y)) { alListTab = 0; render(); return; }
-    if (B_TAB_DAY.hit(x, y)) { alListTab = 1; msgFirst = 0; render(); return; }
-    if (alListTab == 1) {   // Today: filter and paging
-      if (B_MSG_FLT.hit(x, y)) { msgAlertsOnly = !msgAlertsOnly; msgFirst = 0; }
-      else if (B_MSG_NEW.hit(x, y)) msgFirst = max(0, msgFirst - MSG_ROWS);
-      else if (B_MSG_OLD.hit(x, y)) { if (msgFirst + MSG_ROWS < msgCount()) msgFirst += MSG_ROWS; }
-      else return;
-      render(); return;
-    }
-    for (int i = 0; i < min(nAL, 4); i++) {
-      Alert a = AL[i];
-      if (alRowAct(a) && alRowBtn(i).hit(x, y)) { if (a.lvl >= AL_ALARM) alSilence(a); else alHide(a); alertsCollect(); render(); return; }
-      if (alRow(i).hit(x, y)) { alGoOwner(a); return; }
-    }
+  if (alListOpen) alListTap(x, y, false);
+}
+// NOTIFICATIONS taps, over a screen (Back) or as its own screen (item 208)
+void alListTap(int x, int y, bool asPage) {
+  if (!asPage && B_RIGHT.hit(x, y)) { alListOpen = false; render(); return; }
+  if (B_TAB_NOW.hit(x, y)) { alListTab = 0; render(); return; }
+  if (B_TAB_DAY.hit(x, y)) { alListTab = 1; msgFirst = 0; render(); return; }
+  if (alListTab == 1) {   // Today: filter and paging
+    int rows = msgRows();
+    if (B_MSG_FLT.hit(x, y)) { msgAlertsOnly = !msgAlertsOnly; msgFirst = 0; }
+    else if (B_MSG_NEW.hit(x, y)) msgFirst = max(0, msgFirst - rows);
+    else if (B_MSG_OLD.hit(x, y)) { if (msgFirst + rows < msgCount()) msgFirst += rows; }
+    else return;
+    render(); return;
+  }
+  for (int i = 0; i < min(nAL, 4); i++) {
+    Alert a = AL[i];
+    if (alRowAct(a) && alRowBtn(i).hit(x, y)) { if (a.lvl >= AL_ALARM) alSilence(a); else alHide(a); alertsCollect(); render(); return; }
+    if (alRow(i).hit(x, y)) { alListOpen = false; alGoOwner(a); return; }
   }
 }
+void alDrawPage() { alDrawList(true); }
+// swipe up on any screen (item 208): NOTIFICATIONS over it, Now when something is active, else Today; Back returns
+void alListOpenFromSwipe() { alListOpen = true; alListTab = nAL ? 0 : 1; msgFirst = 0; render(); }
+// the NOTIFICATIONS screen redraws each second while Now shows (minutes, countdowns); Today redraws when a line comes
+bool alPageLive() { return page == P_NOTIF && !alListOpen && alListTab == 0 && nAL > 0; }
 void alertsOverlayHold(int x, int y) {
   int e = alEmergIdx(); if (e >= 0) { alSilence(AL[e]); alertsCollect(); render(); }
 }

@@ -1,37 +1,39 @@
 // ---------------------------------------------------------------- Splash (start-up) and screen saver
-// The FairSeas drawing (splash_img.h, made by displays\tools\make-splash.ps1) is shown full white while the
-// display starts up, and dim as a screen saver on the instrument screens after 5 minutes without NMEA data
-// (2 minutes if no NMEA data has arrived since start-up; and no touch). The saver: black, drawing at ~55% grey
-// drifting a few pixels each minute (no burn-in), the time, backlight at a third of the set brightness. Any touch wakes it for 5 minutes; returning data ends it.
+// The FairSeas logo (logo_img.h: the mark and the name, made by logo\make-logo.html, item 212) is shown in the
+// display's colours (Normal, Day, Night) while the display starts up, and dim on black as a screen saver on the
+// instrument screens after 5 minutes without NMEA data (2 minutes if no NMEA data has arrived since start-up; and no
+// touch). The saver drifts a few pixels each minute (no burn-in), backlight at a third of the set brightness. Any touch
+// wakes it for 5 minutes; returning data ends it.
 // Since 8 Dec 2026 (item 38) each instrument screen also sleeps 5 min after its own value went missing (saverOwnAt).
-#include "splash_img.h"
-
+#include "logo_img.h"
 const uint32_t SAVER_AFTER = 5UL * 60000;
 uint32_t saverTouchAt = 0;
 bool saverOn = false;
 
-// draw the drawing at its place + (dx, dy); level 0..255 = brightness of the white
-void drawSplashImg(int dx, int dy, int level) {
+// the logo at its place + (dx, dy): each pixel blends the background towards the ink or the sun colour by its coverage
+void drawLogo(int dx, int dy, uint32_t bg, uint32_t ink, uint32_t sun) {
   uint16_t *fb = cv->getFramebuffer();
-  uint16_t lut[16];
-  for (int i = 0; i < 16; i++) { uint32_t v = (uint32_t)i * 17 * level / 255; lut[i] = C((v << 16) | (v << 8) | v); }
-  const uint8_t *p = SPLASH_IMG;
-  for (int y = 0; y < SPLASH_H; y++) {
-    int ty = SPLASH_Y + dy + y;
-    if (ty < 0 || ty >= 480) { p += SPLASH_W / 2; continue; }
-    uint16_t *row = fb + ty * 480;
-    for (int x = 0; x < SPLASH_W; x += 2) {
-      uint8_t b = *p++; int tx = SPLASH_X + dx + x;
-      if ((b >> 4) && tx >= 0 && tx < 480) row[tx] = lut[b >> 4];
-      if ((b & 15) && tx + 1 >= 0 && tx + 1 < 480) row[tx + 1] = lut[b & 15];
+  uint16_t li[16], ls[16];
+  for (int i = 0; i < 16; i++) { li[i] = C(mix(bg, ink, i / 15.0f)); ls[i] = C(mix(bg, sun, i / 15.0f)); }
+  uint32_t k = 0;
+  for (uint32_t j = 0; j + 1 < LOGO_RLE_LEN; j += 2) {
+    uint8_t n = LOGO_RLE[j], v = LOGO_RLE[j + 1];
+    if (!v) { k += n; continue; }
+    uint16_t c = (v >> 4) ? li[v >> 4] : ls[v & 15];
+    for (int r = 0; r < n; r++, k++) {
+      int x = LOGO_X + dx + (int)(k % LOGO_W), y = LOGO_Y + dy + (int)(k / LOGO_W);
+      if (x >= 0 && x < 480 && y >= 0 && y < 480) fb[y * 480 + x] = c;
     }
   }
 }
+// start-up: the logo in this display's colours (cfg.theme 0 Normal, 1 Day, 2 Night), its name below
 void drawSplash() { partsStale = true;
-  cv->fillScreen(0); drawSplashImg(0, 0, 255);
-  if (cfg.dname.length()) txt(F_ILAB, 0x9aa3b4, 240, 464, cfg.dname, 1);   // this display's name under "FairSeas"
+  uint32_t bg = 0x0b1620, ink = 0xf2f4f7, sun = 0xe8473b, nm = 0x8391a0;            // Normal: white on the screens' navy
+  if (cfg.theme == 1) { bg = 0xffffff; ink = 0x0b1620; sun = 0xd8321e; nm = 0x6b7888; }   // Day: navy on white
+  if (cfg.theme == 2) { bg = 0x000000; ink = sun = 0xb3170f; nm = 0x7a0e0b; }            // Night: red only
+  cv->fillScreen(C(bg)); drawLogo(0, 0, bg, ink, sun);
+  if (cfg.dname.length()) txt(F_ILAB, nm, 240, 464, cfg.dname, 1);   // this display's name under the logo
 }
-
 const uint32_t SAVER_AFTER_BOOT = 2UL * 60000;   // no NMEA at all since start-up (e.g. at home): sooner
 extern EngData eng[2];   // signalk.ino
 // Screens the saver may cover (2 Dec 2026): the instrument screens, Anchor while no anchor is down, and Engines /
@@ -103,11 +105,13 @@ void drawSaver() { partsStale = true;
   cv->fillScreen(0);
   uint32_t m = millis() / 60000;   // drift a little every minute, so nothing stays on the same pixels
   int dx = lroundf(10 * sinf(m * 0.7f)), dy = lroundf(8 * cosf(m * 0.9f));
-  drawSplashImg(dx, dy, 140);   // ~55% grey
+  bool night = cfg.theme == 2;   // always on black (item 212); dim grey, or dark red at night
+  uint32_t mk = night ? 0x6a0c09 : 0x808a95, lab = night ? 0x7a0e0b : 0x9aa3b4, tap = night ? 0x5a0a08 : 0x6b7385;
+  drawLogo(dx, dy, 0x000000, mk, mk);
   // top left: the screen it covers, in capitals (8 Dec 2026, item 41: replaces the clock), e.g. ENGINES, ENGINE ROOM
   if (page >= 0 && page < (int)(sizeof PAGE_NAME / sizeof PAGE_NAME[0])) {
-    String n = PAGE_NAME[page]; n.toUpperCase(); txt(F_ITXT, 0x9aa3b4, 16 + dx, 36 + dy, n);
+    String n = PAGE_NAME[page]; n.toUpperCase(); txt(F_ITXT, lab, 16 + dx, 36 + dy, n);
   }
-  if (cfg.dname.length()) txt(F_ITXT, 0x9aa3b4, 454 + dx, 36 + dy, cfg.dname, 2);   // display name top right, drifts with the drawing
-  txt(F_ILAB, 0x6b7385, 240, 470, "tap to wake", 1);   // only this (8 Dec 2026, item 38)
+  if (cfg.dname.length()) txt(F_ITXT, lab, 454 + dx, 36 + dy, cfg.dname, 2);   // display name top right, drifts with the logo
+  txt(F_ILAB, tap, 240, 470, "tap to wake", 1);   // only this (8 Dec 2026, item 38)
 }
