@@ -90,16 +90,17 @@ static void skEngine(const char *q, JsonVariant v) {   // q = path after "propul
   }
 }
 // notifications: kept in a small table the main loop copies (the Signal K task writes it)
-const int SK_NOTES = 16;
-Alert skNotes[SK_NOTES]; int skNoteN = 0; portMUX_TYPE skNoteMux = portMUX_INITIALIZER_UNLOCKED; volatile uint32_t skNoteGen = 0;
+const int SK_NOTES = 40;   // item 191: was 16 (external memory now, allocLists)
+volatile uint32_t skNoteDropped = 0;   // notifications that didn't fit (item 191, /info)
+Alert *skNotes = nullptr; int skNoteN = 0;   /* SK_NOTES of them, external memory (allocLists) */ portMUX_TYPE skNoteMux = portMUX_INITIALIZER_UNLOCKED; volatile uint32_t skNoteGen = 0;
 static void skNote(const char *key, JsonVariant v) {
   if (!strncmp(key, "navigation.anchor", 17)) return;   // the Pi's anchor alarm (item 74) comes by its own heartbeat (sync.ino)
   const char *st = v["state"] | "normal";
   JsonVariant fs = v["fairseas"];
   uint8_t lvl = AL_NONE;
-  if (!fs.isNull()) { const char *l = fs["level"] | ""; lvl = !strcmp(l, "alarm") ? AL_ALARM : !strcmp(l, "watch") ? AL_WATCH : !strcmp(l, "forecast") ? AL_FORECAST : AL_NONE; }
+  if (!fs.isNull()) { const char *l = fs["level"] | ""; lvl = !strcmp(l, "alarm") ? AL_ALARM : !strcmp(l, "watch") ? AL_WATCH : (!strcmp(l, "forecast") || !strcmp(l, "advice")) ? AL_FORECAST : AL_NONE; }
   if (!strcmp(st, "emergency")) lvl = AL_EMERG;
-  else if (fs.isNull()) lvl = !strcmp(st, "alarm") ? AL_ALARM : (!strcmp(st, "warn") || !strcmp(st, "alert")) ? AL_WATCH : AL_NONE;
+  else if (fs.isNull()) lvl = !strcmp(st, "alarm") ? AL_ALARM : !strcmp(st, "warn") ? AL_WATCH : !strcmp(st, "alert") ? AL_FORECAST : AL_NONE;   // Signal K "alert" = the mildest (item 190)
   if (!strcmp(st, "normal") || !strcmp(st, "nominal")) lvl = AL_NONE;
   Alert a; memset(&a, 0, sizeof a);
   strlcpy(a.key, key, sizeof a.key); a.lvl = lvl; a.src = AS_SK;
@@ -115,11 +116,18 @@ static void skNote(const char *key, JsonVariant v) {
   portENTER_CRITICAL(&skNoteMux);
   int i = 0; while (i < skNoteN && strcmp(skNotes[i].key, key)) i++;
   if (!lvl) { if (i < skNoteN) { skNotes[i] = skNotes[--skNoteN]; skNoteGen = skNoteGen + 1; } }
-  else if (i < skNoteN || skNoteN < SK_NOTES) {
-    a.since = i < skNoteN ? skNotes[i].since : (millis() | 1); a.seen = millis() | 1;
-    bool chg = i >= skNoteN || skNotes[i].lvl != a.lvl || strcmp(skNotes[i].title, a.title) || strcmp(skNotes[i].big, a.big);
-    if (i >= skNoteN) skNoteN++;
-    skNotes[i] = a; if (chg) skNoteGen = skNoteGen + 1;
+  else {
+    if (i >= skNoteN && skNoteN >= SK_NOTES) {   // table full (item 191): the mildest makes room for a more severe one
+      int j = 0; for (int k = 1; k < skNoteN; k++) if (skNotes[k].lvl < skNotes[j].lvl) j = k;
+      skNoteDropped = skNoteDropped + 1;   // shown in /info: one was lost either way
+      if (skNotes[j].lvl < lvl) { skNotes[j] = skNotes[--skNoteN]; i = skNoteN; } else i = -1;
+    }
+    if (i >= 0) {
+      a.since = i < skNoteN ? skNotes[i].since : (millis() | 1); a.seen = millis() | 1;
+      bool chg = i >= skNoteN || skNotes[i].lvl != a.lvl || strcmp(skNotes[i].title, a.title) || strcmp(skNotes[i].big, a.big);
+      if (i >= skNoteN) skNoteN++;
+      skNotes[i] = a; if (chg) skNoteGen = skNoteGen + 1;
+    }
   }
   portEXIT_CRITICAL(&skNoteMux);
 }

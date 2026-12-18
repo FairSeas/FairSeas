@@ -39,6 +39,12 @@
 #include <HTTPUpdateServer.h>
 #include <Update.h>
 #include "ui_types.h"
+#include "smooth.h"
+#include "smooth_fonts.h"
+volatile bool benchHold = false; uint32_t stripsDone = 0;
+bool flushPart = false; uint8_t flushRow[60];   // flushPart: only the marked panel strips can have changed
+int gfxMode = GFX_PARTS; bool benchOn = false, shotAlerts = false, partsStale = true; uint32_t rDraw = 0, rFlush = 0;   // smooth.ino, zparts.ino (item 176)
+BenchStat live;   // the normal redraws since the mode was chosen
 #include "panel_access.h"
 // Flash (NVS) writes stall the RGB panel (this core's LCD driver isn't IRAM-safe), and the picture can stay shifted.
 // The driver's own restart-in-VSYNC (and esp_lcd_rgb_panel_restart) doesn't clear it, so after a save we fully reset
@@ -168,7 +174,7 @@ Arduino_ESP32RGBPanel *rgb = new Arduino_ESP32RGBPanel(
 Arduino_RGB_Display *gfx = new Arduino_RGB_Display(
     480, 480, rgb, 0, true, bus, GFX_NOT_DEFINED,
     st7701_type9_init_operations, sizeof(st7701_type9_init_operations));
-Arduino_Canvas *cv = new Arduino_Canvas(480, 480, gfx);   // framebuffer in PSRAM
+SCanvas *cv = new SCanvas(480, 480, gfx);   // framebuffer in PSRAM; draws smoothly when smooth drawing is on (smooth.ino)
 // Copy the finished canvas to the panel's frame buffer in strips with short pauses, instead of cv->flush()'s
 // single 460 KB burst. Without a bounce buffer the LCD DMA reads PSRAM directly, and a burst copy starves it
 // (lines jitter left/right on every redraw); the pauses leave PSRAM bandwidth for the panel. ~60 strips x 150 us.
@@ -207,15 +213,16 @@ void panelFlush() {
   for (int y = 0; y < 480; y += FLUSH_BAND) {
     size_t off = (size_t)y * 480;
     const uint16_t *from = src + off;
+    if (flushPart && !flushForceAll && !flushRow[y / FLUSH_BAND]) continue;
     if (turn) { buildRotStrip(src, y); from = rotStrip; }
     flushStrips++;
     if (!flushForceAll && memcmp(dst + off, from, n) == 0) continue;   // unchanged: leave it
-    flushChanged++;
+    flushChanged++; stripsDone++;
     memcpy(dst + off, from, n);
     Cache_WriteBack_Addr((uint32_t)(dst + off), n);   // push this strip out of the cache to PSRAM for the DMA
     delayMicroseconds(FLUSH_PAUSE_US);
   }
-  flushForceAll = false; flushCalls++;
+  flushForceAll = false; flushPart = false; flushCalls++;
   if (millis() - flushStatAt > 60000) {   // once a minute: how much of the screen really changed
     if (flushCalls) Serial.printf("Panel updates: %lu frames, %lu%% of strips written\n", (unsigned long)flushCalls,
                                   (unsigned long)(flushStrips ? flushChanged * 100 / flushStrips : 0));
@@ -284,16 +291,19 @@ int textW(const uint8_t *f, const String &s) {
 int txt(const uint8_t *f, uint32_t col, int x, int y, const String &s, int align = 0) {
   int w = textW(f, s);
   if (align == 1) x -= w / 2; else if (align == 2) x -= w;
-  cv->setFont(f); cv->setTextColor(C(col)); cv->setCursor(x, y); cv->print(s);
+  putText(f, col, x, y, s);
   return x + w;
 }
 
 // ---------------------------------------------------------------- drawing helpers
 void tline(float x0, float y0, float x1, float y1, float w, uint32_t col) {   // thick line
+  int r = (int)(w / 2);   // width drawn: 2r + 1 pixels
+    if (aaOn()) { aaCapsule(x0, y0, x1, y1, r + 0.5f, C(col)); return; }
   int n = max(1, (int)max(fabsf(x1 - x0), fabsf(y1 - y0)));
   for (int i = 0; i <= n; i++) { float t = (float)i / n; cv->fillCircle(lroundf(x0 + (x1 - x0) * t), lroundf(y0 + (y1 - y0) * t), w / 2, C(col)); }
 }
 void tri(float ax, float ay, float bx, float by, float cx_, float cy_, uint32_t col) {
+  if (aaOn()) { float xs[3] = {ax, bx, cx_}, ys[3] = {ay, by, cy_}; poly(xs, ys, 3, col); return; }
   cv->fillTriangle(lroundf(ax), lroundf(ay), lroundf(bx), lroundf(by), lroundf(cx_), lroundf(cy_), C(col));
 }
 void upTri(int x, int y, uint32_t col, int s = 6) { tri(x, y - 2 * s, x - s, y - 1, x + s, y - 1, col); }   // ▲ sitting on baseline y
@@ -351,6 +361,13 @@ Kind kind(int c) {
   if (c <= 67 || (c >= 80 && c <= 82)) return K_RAIN; if (c <= 77 || c == 85 || c == 86) return K_SNOW; return K_STORM;
 }
 
+// Weather, sea and place-search answers are parsed into the external memory (PSRAM): the parser asks for many small
+// pieces, which would otherwise come from the internal RAM that the secure download itself needs at the same time.
+struct PsramAllocator : ArduinoJson::Allocator {
+  void *allocate(size_t n) override { void *p = ps_malloc(n); return p ? p : malloc(n); }
+  void deallocate(void *p) override { free(p); }
+  void *reallocate(void *p, size_t n) override { return ps_realloc(p, n); }
+} psAlloc;
 bool getJSON(const String &url, JsonDocument &d) {
   WiFiClientSecure cl; cl.setInsecure();
   HTTPClient h; h.setTimeout(15000);
@@ -374,7 +391,7 @@ void hhmm(const char *iso, char *out) { strncpy(out, iso + 11, 5); out[5] = 0; }
 bool fetchWeather() {
   if (WiFi.status() != WL_CONNECTED) return false;
   String ll = String("latitude=") + String(cfg.lat, 4) + "&longitude=" + String(cfg.lon, 4);
-  JsonDocument d;
+  JsonDocument d(&psAlloc);   // in external memory (getJSON)
   if (!getJSON("https://api.open-meteo.com/v1/forecast?" + ll +
       "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility"
       "&hourly=pressure_msl,precipitation,precipitation_probability,temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
@@ -416,7 +433,7 @@ bool fetchWeather() {
     f.wd = dd["wind_direction_10m_dominant"][k] | 0.0f; f.wave = NAN;
   }
 
-  JsonDocument m;
+  JsonDocument m(&psAlloc);   // in external memory (getJSON)
   if (getJSON("https://marine-api.open-meteo.com/v1/marine?" + ll +
       "&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature,sea_level_height_msl"
       "&daily=wave_height_max&timezone=auto&past_hours=6&forecast_hours=30&forecast_days=5", m)) {
@@ -508,6 +525,13 @@ void icoSun(Ico &I, float x, float y, float r, float ray) {
 }
 void crescent(int cx, int cy, int r, uint32_t col) {   // pixel-exact crescent, opening to the upper right
   float ox = cx + r * 0.42f, oy = cy - r * 0.38f, r2 = r * 0.82f;
+  if (aaOn()) {   // smooth: share of the pixel inside the disc and outside the bite
+    for (int y = -r - 1; y <= r + 1; y++) for (int x = -r - 1; x <= r + 1; x++) {
+      float d1 = sqrtf((float)(x * x + y * y)), dx = cx + x - ox, dy = cy + y - oy, d2 = sqrtf(dx * dx + dy * dy);
+      aaPix(cx + x, cy + y, C(col), aaClamp1(r + 0.5f - d1) * aaClamp1(d2 - r2 + 0.5f));
+    }
+    return;
+  }
   for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) {
     if (x * x + y * y > r * r) continue;
     float dx = cx + x - ox, dy = cy + y - oy; if (dx * dx + dy * dy < r2 * r2) continue;
@@ -547,7 +571,7 @@ void dirArrow(int cx, int cy, float deg, float s, uint32_t col, bool tail) {
 }
 void dial(int cx, int cy, int R, float arrowDeg, uint32_t col) {   // compass ring with N/E/S/W and an arrow
   uint32_t ring = mix(PANEL, 0xffffff, .16);
-  cv->drawCircle(cx, cy, R, C(ring)); cv->drawCircle(cx, cy, R - 1, C(ring));
+  ringW(cx, cy, R, 2, C(ring));
   txt(F_DIAL, MUT, cx, cy - R + 14, "N", 1); txt(F_DIAL, MUT, cx, cy + R - 4, "S", 1);
   txt(F_DIAL, MUT, cx + R - 9, cy + 5, "E", 1); txt(F_DIAL, MUT, cx - R + 9, cy + 5, "W", 1);
   dirArrow(cx, cy, arrowDeg, R / 33.0f, col, true);
@@ -555,6 +579,13 @@ void dial(int cx, int cy, int R, float arrowDeg, uint32_t col) {   // compass ri
 void rainDrop(int ox, int oy, int w, int prob) {   // drop filled to the chance of rain
   const float s = w / 34.0f; int h = lroundf(44 * s); float lvl = 43 - 40 * constrain(prob, 0, 100) / 100.0f;
   auto inside = [](float x, float y) { float dx = x - 17, dy = y - 29; if (dx * dx + dy * dy <= 14 * 14) return true; return y >= 3 && y <= 29 && fabsf(x - 17) <= (y - 3) / 26 * 14; };
+  if (aaOn()) {   // smooth: share of 16 samples on the rim / in the water
+    for (int py = -1; py <= h; py++) for (int px = -1; px <= w; px++) { int ne = 0, nf = 0;
+      for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { float x = (px - 0.375f + i * 0.25f) / s, y = (py - 0.375f + j * 0.25f) / s; if (!inside(x, y)) continue;
+        if (!inside(x - 2.2f, y) || !inside(x + 2.2f, y) || !inside(x, y - 2.2f) || !inside(x, y + 2.2f)) ne++; else if (y >= lvl) nf++; }
+      aaPix(ox + px, oy + py, C(mix(PANEL, 0xffffff, .5)), ne / 16.0f); aaPix(ox + px, oy + py, C(mix(PANEL, BLU, .9)), nf / 16.0f); }
+    return;
+  }
   for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) {
     float x = px / s, y = py / s; if (!inside(x, y)) continue;
     bool edge = !inside(x - 2.2f, y) || !inside(x + 2.2f, y) || !inside(x, y - 2.2f) || !inside(x, y + 2.2f);
@@ -592,6 +623,12 @@ void waveGfx(int ox, int oy, int w, int h, float hm) {   // sea-state pictogram 
 void moonDisc(int cx, int cy, int r, double p) {   // northern-hemisphere view
   cv->fillCircle(cx, cy, r, C(0x27324a)); cv->drawCircle(cx, cy, r, C(mix(PANEL, 0xffffff, .2)));
   bool waning = p > 0.5; double pp = waning ? 1 - p : p, k = cos(2 * PI * pp);
+  if (aaOn()) {
+    for (int y = -r + 1; y < r; y++) { float wv = sqrtf((float)r * r - y * y) - 0.5f;
+      for (int x = -r + 1; x < r; x++) { float xn = waning ? -x : x, d = sqrtf((float)(x * x + y * y));
+        aaPix(cx + x, cy + y, C(0xf1ecd2), aaClamp1(xn - k * wv + 0.5f) * aaClamp1(r - 0.5f - d)); } }
+    return;
+  }
   for (int y = -r + 1; y < r; y++) { float wv = sqrtf((float)r * r - y * y) - 0.5f;
     for (int x = -r + 1; x < r; x++) { if (x * x + y * y >= (r - 1) * (r - 1)) continue;
       float xn = waning ? -x : x; if (xn > k * wv) cv->drawPixel(cx + x, cy + y, C(0xf1ecd2)); } }
@@ -612,10 +649,15 @@ void skyColours(int code, bool day, uint32_t &a, uint32_t &b) {
 void heroBg(int ox, int oy, int w, int h, int r, uint32_t a, uint32_t b, bool day) {
   float shade = day ? .38 : .12;   // keep white text readable on bright day skies
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-    if (!inRR(x, y, w, h, r)) continue;
+    float cov = 1;
+    if (aaOn() && (x < r || x >= w - r) && (y < r || y >= h - r)) {   // smooth corners: distance from the corner circle
+      float qx = x < r ? r - x : x - (w - r - 1), qy = y < r ? r - y : y - (h - r - 1);   // same circle as inRR
+      cov = aaClamp1(r + 0.5f - sqrtf(qx * qx + qy * qy)); if (cov <= 0) continue;
+    } else if (!inRR(x, y, w, h, r)) continue;
     float t = (0.94f * y / h + 0.34f * x / w) / 1.28f;           // ~160deg CSS gradient
     float edge = max(0.0f, 1 - y / (h * .34f)) * .3f + max(0.0f, (y / (float)h - .52f) / .48f) * .42f;   // tablet's top/bottom darkening
-    cv->drawPixel(ox + x, oy + y, C(mix(mix(a, b, t), 0x08162c, shade + edge * (1 - shade))));
+    uint16_t hc = C(mix(mix(a, b, t), 0x08162c, shade + edge * (1 - shade)));
+    if (cov < 1) aaPix(ox + x, oy + y, hc, cov); else cv->drawPixel(ox + x, oy + y, hc);
   }
 }
 
@@ -672,7 +714,7 @@ void pageDots() {   // one dot per screen this display shows
   int n = 0; for (int i = 0; i < NPAGES; i++) if (pageAllowed(i)) n++;
   int k = 0;
   for (int j = 0; j < NPAGES; j++) { int i = PAGE_ORDER[j]; if (!pageAllowed(i)) continue; int cx = 240 + (k * 2 - (n - 1)) * 9; k++;
-    if (i == page) cv->fillCircle(cx, 469, 4, C(dotColor(true))); else cv->fillCircle(cx, 469, 3, C(dotColor(false))); }   // themed on Speed/Wind/Depth
+    if (i == page) disc(cx, 469, 4, dotColor(true)); else disc(cx, 469, 3, dotColor(false)); }   // themed on Speed/Wind/Depth
 }
 String nowHHMM() { time_t now = time(nullptr); if (now < 1700000000) return "--:--"; struct tm lt; localtime_r(&now, &lt); char b[6]; strftime(b, 6, "%H:%M", &lt); return b; }
 String deg(float v) { return String((int)lroundf(tConv(v))) + "\xC2\xB0"; }   // follows the C/F setting
@@ -930,8 +972,17 @@ void drawForecastPage() {
 bool bootHold = true;   // the splash stays up while setup() runs (Wi-Fi, time, first weather download)
 void render() {
   if (bootHold) return;
-  if (saverActive() && saverPage(page) && !settingsModal()) { drawSaver(); panelFlush(); return; }   // saver.ino: instruments, Anchor (no anchor down), Engines / Engine room (engines off)
+  uint32_t t0 = micros(); drawFrame(); rDraw = micros() - t0;
+  t0 = micros(); panelFlush(); rFlush = micros() - t0;
+  if (!benchOn) live.add(rDraw, rFlush);   // every screen (live drawing load, /gfx)
+}
+void drawFrame() {
+  if (partsShow()) return;   // SPEED and BOAT: only the parts that changed (zparts.ino)
+  if (!benchOn && saverActive() && saverPage(page) && !settingsModal()) { drawSaver(); return; }   // saver.ino: instruments, Anchor (no anchor down), Engines / Engine room (engines off)
   cv->fillScreen(C(BG));
+  // short confirmations (toast) go in the bottom lane where there is one (item 189): they borrow it from a watch or
+  // forecast for 1.6 s, never from an alarm, and never float over the screen. Settings has no lane: the pill stays.
+  bool toastLane = millis() < toastUntil && !settingsModal() && alLaneAllowed();
   if (settingsModal()) settingsDrawModal();   // Wi-Fi list, keyboard, place results, busy
   else {
     switch (page) {
@@ -952,18 +1003,18 @@ void render() {
     }
     if (engThemedPage()) { themeFilterScreen(); engPillDraw(); }   // ENGINES / Engine room in Day or Night colours (instruments.ino)
     if (isInstrumentPage(page)) reefOverlay();   // sail-plan pop-up
-    if (!alertsDrawLane()) pageDots();   // unified alerts: the bottom lane holds the alert, else the page dots (zalerts.ino)
-    drawSimBadge();   // amber SIM while the Pi's emulator feeds the data (simulator.ino)
-    alertsDrawOverlay();   // alert list, split-screen alarm, full-screen emergency (over any screen)
+    if (toastLane && !alertsLaneLoud()) toastDrawLane(toastMsg);   // a confirmation, in the lane (zalerts.ino)
+    else if (!alertsDrawLane()) pageDots();   // unified alerts: the bottom lane holds the alert, else the page dots (zalerts.ino)
+    if (!benchOn) drawSimBadge();   // amber SIM while the Pi's emulator feeds the data (simulator.ino)
+    if (!benchOn || shotAlerts) alertsDrawOverlay();   // alert list, split-screen alarm, full-screen emergency (over any screen)
   }
-  if (millis() < toastUntil) {   // short message pill near the bottom
+  if (millis() < toastUntil && !toastLane) {   // Settings and its dialogs (no lane): short message pill near the bottom
     int w = textW(F_PRES, toastMsg) + 40;
     cv->fillRoundRect(240 - w / 2, 404, w, 44, 22, C(BLU));
     txt(F_PRES, 0x06121f, 240, 433, toastMsg, 1);
   }
-  panelFlush();
 }
-void toast(const String &m) { toastMsg = m; toastUntil = millis() + 1600; render(); }
+void toast(const String &m) { toastMsg = m; toastUntil = millis() + 1600; msgLog(0, m); render(); }   // also kept in NOTIFICATIONS (items 191, 195)
 
 // ---------------------------------------------------------------- touch (GT911): swipe = change screen, tap = refresh
 uint8_t tAddr = 0;
@@ -1067,6 +1118,7 @@ void loadOtaPassword() {   // before the display starts, so this flash write can
   Serial0.printf("OTA password: %s\n", otaPw.c_str());   // USB only, never in the Wi-Fi log
 }
 void drawOta(int pct) {
+  partsStale = true;
   cv->fillScreen(C(BG));
   card(40, 170, 400, 140, 18);
   txt(F_COND, TXT, 240, 214, "Updating firmware", 1);
@@ -1091,11 +1143,11 @@ f();setInterval(f,2000);</script></body></html>)HTML";
 // capture holds up the main loop (and PSRAM / Wi-Fi) far shorter than the 460 KB BMP. Encoded into a PSRAM buffer
 // first (~15 ms) so the length is known, then sent in 9.6 KB pieces.
 uint8_t *rleBuf = nullptr;
-void sendScreenRle(const uint16_t *fb) {
+uint32_t encodeRle(const uint16_t *fb) {   // returns the length, 0 = no memory
   const uint32_t W = 480, H = 480, N = W * H, MAXLEN = 8 + 4 * N;
   if (!rleBuf) rleBuf = (uint8_t *)ps_malloc(MAXLEN);
-  if (!rleBuf) { web.send(500, "text/plain", "No memory\n"); return; }
-  uint32_t t0 = millis(), len = 0;
+  if (!rleBuf) return 0;
+  uint32_t len = 0;
   auto u16 = [&](uint16_t v) { rleBuf[len++] = v & 255; rleBuf[len++] = v >> 8; };
   rleBuf[len++] = 'F'; rleBuf[len++] = 'S'; rleBuf[len++] = 'Z'; rleBuf[len++] = '1'; u16(W); u16(H);
   for (uint32_t i = 0; i < N; ) {
@@ -1103,6 +1155,12 @@ void sendScreenRle(const uint16_t *fb) {
     while (j < N && fb[j] == v && j - i < 65535) j++;
     u16((uint16_t)(j - i)); u16(v); i = j;
   }
+  return len;
+}
+void sendScreenRle(const uint16_t *fb) {
+  const uint32_t N = 480 * 480;
+  uint32_t t0 = millis(), len = encodeRle(fb);
+  if (!len) { web.send(500, "text/plain", "No memory\n"); return; }
   uint32_t tEnc = millis() - t0;
   web.sendHeader("Cache-Control", "no-store");
   web.setContentLength(len);
@@ -1197,6 +1255,28 @@ void handleResync() {
   web.send(200, "text/plain", String("Resync mode ") + m + "\n");
 }
 
+// Why this display last started, kept over restarts (NVS namespace "boot"): the newest 6 reasons with their time,
+// plus how many were unexpected (crash, watchdog, brownout). Shown in /info, so a restart nobody asked for can be found
+// later even when the log has moved on.
+String resetWhy, resetHist; uint32_t resetBad = 0;
+void noteReset() {
+  static const char *RR[] = {"unknown", "power-on", "external pin", "software restart", "crash (panic)", "interrupt watchdog",
+                             "task watchdog", "other watchdog", "deep sleep", "brownout", "SDIO"};
+  int rr = (int)esp_reset_reason();
+  resetWhy = rr >= 0 && rr <= 10 ? RR[rr] : "?";
+  bool bad = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT || rr == ESP_RST_BROWNOUT;
+  char when[24] = "no time"; time_t now = time(nullptr);
+  if (now > 1700000000) { struct tm u; gmtime_r(&now, &u); strftime(when, sizeof when, "%Y-%m-%d %H:%M UTC", &u); }
+  Preferences p; p.begin("boot", false);
+  resetBad = p.getUInt("bad", 0) + (bad ? 1 : 0); if (bad) p.putUInt("bad", resetBad);
+  String h = String(when) + " " + resetWhy, old = p.getString("hist", "");
+  if (old.length()) h += "; " + old;
+  int cut = -1; for (int n = 0; n < 6; n++) { cut = h.indexOf(';', cut + 1); if (cut < 0) break; }   // keep the newest 6
+  if (cut > 0) h = h.substring(0, cut);
+  p.putString("hist", h); p.end(); resetHist = h;
+  Serial.printf("Last reset: %s (%d), unexpected restarts so far %u\n", resetWhy.c_str(), rr, (unsigned)resetBad);
+}
+
 // /info: who this display is (no secrets; no login so the update script and the PC can find displays)
 const char *FW_BUILD = __DATE__ " " __TIME__;
 void handleInfo() {
@@ -1205,8 +1285,9 @@ void handleInfo() {
              ",\"uptime_s\":" + (millis() / 1000) + ",\"nmea_age_s\":" + nmeaAgeS() +
              ",\"signalk\":\"" + cfg.skHost + "\",\"signalk_state\":\"" + skStateText() + "\",\"signalk_ip\":\"" + skPeerText() +
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
-             ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
-             ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() + "\"}\n";
+             ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"min_internal\":" + heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) + ",\"big_internal\":" + heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
+             ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +
+             "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
   web.sendHeader("Cache-Control", "no-store"); web.send(200, "application/json", s);
 }
 // /setup?name=Helm&role=navigate,weather&screens=1,2,3&signalk=boatpi.local : set up a display from the PC (OTA login). role = one or more of
@@ -1273,9 +1354,11 @@ void startNet() {   // once Wi-Fi is up (also after a later reconnect)
   web.on("/", []() { web.send_P(200, "text/html", LOG_PAGE); });
   web.on("/log", []() { web.sendHeader("Cache-Control", "no-store"); web.send(200, "text/plain; charset=utf-8", Log.text()); });
   web.on("/screen", handleScreen);
+  web.on("/gfx", handleGfx); web.on("/bench", handleBench); web.on("/shot", handleShot);   // drawing test (zparts.ino)
   web.on("/touch", handleTouch);
   web.on("/resync", handleResync);
   web.on("/info", handleInfo);
+  web.on("/notifications", handleNotifications);   // NOTIFICATIONS log as JSON (zalerts.ino, items 191, 195)
   web.on("/setup", handleSetup);
   web.begin();
   netUp = true;
@@ -1313,6 +1396,7 @@ void weatherPoll() {   // from loop(): a finished download replaces the weather 
 }
 
 void setup() {
+  allocLists();     // big lists in external memory, before anything uses them (zparts.ino)
   Serial.begin(115200);
   histRestore();   // trend history kept over a software restart / OTA update (instruments.ino); before anything draws
   loadConfig();
@@ -1342,9 +1426,7 @@ void setup() {
   if (!pageAllowed(page)) page = firstPage();
   render();
   panelResyncSoon();   // fresh panel driver once start-up is done, in case anything during start-up shifted the picture
-  { const char *RR[] = {"unknown", "power-on", "external pin", "software restart", "crash (panic)", "interrupt watchdog",
-                        "task watchdog", "other watchdog", "deep sleep", "brownout", "SDIO"};
-    int rr = (int)esp_reset_reason(); Serial.printf("Last reset: %s (%d)\n", rr >= 0 && rr <= 10 ? RR[rr] : "?", rr); }
+  noteReset();
   Serial.printf("Free internal RAM %u bytes (largest block %u), PSRAM %u bytes\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)ESP.getFreePsram());
 }
@@ -1370,6 +1452,7 @@ void usbCommandPoll() {
 }
 
 void loop() {
+  demoTick();
   usbCommandPoll();
   if (netUp) { ArduinoOTA.handle(); web.handleClient(); } else startNet();
   if (otaActive && millis() - otaLast > 15000) { otaActive = false; Serial.println("Firmware upload stopped"); render(); }   // aborted upload

@@ -215,7 +215,7 @@ void signalBars(int x, int y, int rssi) {   // 4 bars, bottom-left at (x,y)
   for (int i = 0; i < 4; i++) cv->fillRoundRect(x + i * 7, y - 6 - i * 5, 5, 6 + i * 5, 1, C(i < lvl ? TXT : 0x3a4558));
 }
 void lockIcon(int x, int y) {   // padlock, top-left at (x,y), 14x16
-  cv->drawCircle(x + 7, y + 6, 5, C(SUBT)); cv->drawCircle(x + 7, y + 6, 4, C(SUBT));
+  ringW(x + 7, y + 6, 5, 2, C(SUBT));
   cv->fillRect(x + 1, y + 6, 13, 3, C(PANEL));
   cv->drawFastVLine(x + 2, y + 6, 3, C(SUBT)); cv->drawFastVLine(x + 3, y + 6, 3, C(SUBT));
   cv->drawFastVLine(x + 11, y + 6, 3, C(SUBT)); cv->drawFastVLine(x + 12, y + 6, 3, C(SUBT));
@@ -471,7 +471,7 @@ void placeSearch(String q) {
   if (WiFi.status() != WL_CONNECTED) { kbMsg = "No Wi-Fi connection. Set up Wi-Fi first."; kbMsgErr = true; render(); return; }
   lastQuery = q;
   busy("Searching for " + fitText(F_COND, q, 280) + "\xE2\x80\xA6");
-  JsonDocument d;
+  JsonDocument d(&psAlloc);   // in external memory (getJSON)
   bool ok = getJSON("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + urlEncode(q), d);
   nPlaces = 0;
   if (ok) for (JsonObject r : d["results"].as<JsonArray>()) {

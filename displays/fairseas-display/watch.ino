@@ -12,7 +12,7 @@
 
 const int AN_TRK = 360;                                     // track: one point every 10 s, last hour
 const uint32_t AN_OUT_MS = 5000, AN_IN_MS = 10000, AN_MUTE = 120000, AN_GPS_MAX = 10000;
-double anTrkLa[AN_TRK], anTrkLo[AN_TRK]; float anTrkHd[AN_TRK];   // track + the heading at each point
+double *anTrkLa = nullptr, *anTrkLo = nullptr; float *anTrkHd = nullptr;   // track + the heading at each point (AN_TRK, external memory: allocLists)
 int anTrkHead = 0, anTrkN = 0;
 bool anAlarm = false; uint32_t anOutSince = 0, anInSince = 0, anMuteUntil = 0, anAlarmAt = 0; time_t anAlarmClock = 0;
 // GPS lost while the anchor is down (item 63): gpsOk() goes false after 10 s without a fix; 5 s more -> alarm.
@@ -271,7 +271,7 @@ bool anchorAlarmShowing() {
 // ---------------------------------------------------------------- drawing
 void anchorIcon(int cx, int cy, uint32_t col, float k) {   // ~44 px at k = ICON_K: ring, shank, stock, arms
   auto S = [&](float v) { return v * k; };
-  cv->drawCircle(cx, cy - lroundf(S(11)), lroundf(S(3)), C(col)); cv->drawCircle(cx, cy - lroundf(S(11)), lroundf(S(3)) - 1, C(col));
+  ringW(cx, cy - lroundf(S(11)), lroundf(S(3)), 2, C(col));
   tline(cx, cy - S(8), cx, cy + S(13), 3, col);
   tline(cx - S(7), cy - S(4), cx + S(7), cy - S(4), 3, col);
   float px = 0, py = 0;

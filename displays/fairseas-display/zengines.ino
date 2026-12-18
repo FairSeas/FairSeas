@@ -40,7 +40,7 @@ void engGauge(int cx, int cy, float r0, float r1, const EngData &e, bool dim) {
   cv->fillCircle(lroundf(x), lroundf(y), (r1 - r0) * 1.2f, C(BG));
   cv->fillCircle(lroundf(x), lroundf(y), (r1 - r0) * 0.95f, C(engTempCol(t)));
 }
-void engRing(int cx, int cy, int r, int w, uint32_t col) { for (int i = 0; i < w; i++) cv->drawCircle(cx, cy, r - i, C(col)); }
+void engRing(int cx, int cy, int r, int w, uint32_t col) { ringW(cx, cy, r, w, C(col)); }
 // rpm gauge (2 Dec 2026: the ring was a status / learning ring and looked like a tachometer at its limit). It sweeps
 // 240 degrees over the top, from lower left (0 rpm) to lower right (ENG_RPM_MAX), opposite the coolant arc below;
 // ticks every 1000 rpm. Colour = the engine's state: teal normal, amber watch, red alarm.

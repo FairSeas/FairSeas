@@ -26,7 +26,21 @@ Open `fairseas-display/fairseas-display.ino` in the Arduino IDE.
 | PSRAM | OPI PSRAM |
 | USB CDC On Boot | Disabled |
 
-Libraries: GFX Library for Arduino 1.6.9, ArduinoJson 7.4.3, U8g2 2.36.19.
+Libraries: GFX Library for Arduino 1.6.9, ArduinoJson 7.4.3, U8g2 2.36.19. LVGL is not needed: the benchmark chose
+Arduino GFX with our own smooth drawing (`smooth.ino`).
+
+### Fonts
+
+`smooth_fonts.h` holds smooth (16-shade) versions of U8g2 fonts, made from these typefaces:
+
+| Typeface | U8g2 fonts | Author | License |
+|---|---|---|---|
+| FreeUniversal | `fub*`, `fur*` | Stephen Wilson, after Sil-Sophia by SIL International | SIL Open Font License |
+| Logisoso | `logisoso*` | Mathieu Gabiot | GPL v2 with font exception (listed as OFL on openfontlibrary.org) |
+| Helvetica (X11) | `helv*` | Adobe Systems | X11 font license, see the U8g2 LICENSE file |
+
+These fonts keep their own licenses; the MIT license of this project covers the code. Details:
+[U8g2 font groups](https://github.com/olikraus/u8g2/wiki/fntgrp).
 
 A new display starts without Wi-Fi. Choose the network, place and roles on its Settings screen.
 

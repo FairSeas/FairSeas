@@ -40,6 +40,34 @@ kind of value.
 
 Each display has its own units, so the helm can show feet while the saloon shows meters.
 
+### How numbers are shown
+
+Big numbers keep a decimal only where it helps: below 10 it tells you more, from 10 on it only takes room.
+
+| Value | Shown as | Examples |
+|---|---|---|
+| Boat speed | One decimal below 10, whole from 10. Standing still is `0`, not `0.0` | `5.4` · `12` · `0` |
+| Depth | One decimal below 10, whole from 10 (in m and in ft) | `6.6` · `10` · `31` |
+| Wind speed | Whole numbers in kts, km/h and mph. In m/s one decimal below 10, whole from 10 | `13` · `6.7 m/s` · `12 m/s` |
+| Angles, heading, heel, pitch, yaw | Whole degrees | `122°` · `29°` · `1°` · `0°/s` |
+| Min and max on the logs | As the value they belong to | `6.6` / `4.4` |
+| Depth trend | One decimal below 10 | `Getting shallower, 0.4 m/min` |
+| Anchor: rode, alarm radius, distance | Whole m or ft | `30` · `40 m` |
+| Anchor: scope | Rounded down, so it never shows more scope than there is | `4:1` |
+| Anchor: current drift | One decimal, in the wind unit | `0.6 kts` |
+| Position | Fixed width: latitude 2 digits, longitude 3, with leading zeros | `48° 28.779'` · `007° 05' 04.2"` · `48.47965°` |
+| Engines: rpm | Rounded to 10 | `2030` |
+| Engines: coolant | Whole degrees | `82°` |
+| Engines: bilge | `dry` below 0.5 cm, then one decimal | `1.5 cm` |
+| Engine room: temperature, humidity | Whole numbers; probes, ranges and changes one decimal | `20` · `45` · `19.6` |
+| Weather: temperature, pressure | Whole numbers | `8°` · `1014 hPa` |
+| Weather: rain | Whole mm, or inches with one decimal | `5` · `0.2 in` |
+| Weather: visibility | One decimal below 10, whole from 10, `24+` (`13+` nm) when clear | `9.4` · `20` · `24+` |
+| Waves | One decimal, in m or ft | `0.8` · `2.6` |
+| Wave period | Whole seconds | `4 s` |
+| Tide | Two decimals with a sign | `+0.49` · `-1.67` |
+| Missing value | Dashes, never an old number | `--` |
+
 ## Wind views
 
 Tap the letters inside the ring on Wind or Combo to change the view.
@@ -328,15 +356,20 @@ Alerts from every source look the same and use the row at the bottom of the scre
 | Do this | What happens |
 |---|---|
 | Tap the row | Opens the screen the alert belongs to |
-| Hold the row, or tap `+2` | List of all alerts, with the earlier ones below |
+| Hold the row, or tap `+2` | NOTIFICATIONS: **Now** lists the active alerts, **Today** the last 120 notifications with their time |
 | Swipe the row sideways | Hides an amber alert for 10 minutes. An alarm can't be hidden |
 | Tap Silence | Anchor and shallow: 2 minutes. Engine: 5 minutes. Reef: 10 minutes |
 | Hold the screen | Silences an emergency, which fills the whole screen |
 
 Engine and bilge alerts come from Signal K and need the [engine alerts plugin](../signalk-plugins).
 
-> **Close the settings when you are done.** Alarms don't show on a display while one of its settings dialogs, such as Display
-> setup or Change Wi-Fi, is open.
+Short confirmations, such as "Saved", show in a blue box in the same row when no alert is using it.
+
+**Today** keeps every alert as it starts, gets worse, eases off or ends, and every confirmation. An alert that ends and
+comes back within 2 minutes counts once. In Today, the **All** / **Alerts** button switches the confirmations on or off, and **Newer** and **Older**
+page through the list. The same list is at `http://<display>/notifications` (login as for updates).
+
+An alarm puts an open settings dialog aside, with what you typed, and brings it back when the alarm is over or silenced.
 
 ## Settings
 

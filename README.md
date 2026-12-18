@@ -60,4 +60,4 @@ This helps against damp and salt air. It does not make anything waterproof.
 ## License
 
 [MIT](LICENSE). Use it, change it and share it; keep the copyright notice. Libraries you install separately have their own
-licenses.
+licenses, and so do the fonts in the displays' `smooth_fonts.h` ([which ones](displays/README.md#fonts)).

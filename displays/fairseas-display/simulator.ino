@@ -31,7 +31,7 @@ void drawSimBadge() {
   if (!emuSimActive()) return;
   bool night = (themedPage() || engThemedPage()) && cfg.theme == 2;
   uint32_t bg = night ? 0x5a3a08 : EMU_AMBER, ink = night ? 0x1a0c02 : 0x1a1204;
-  if (alertsLaneActive()) {
+  if (alertsLaneActive() || (millis() < toastUntil && alLaneAllowed())) {   // lane busy (alert or confirmation): sit on its top edge
     cv->fillRoundRect(26, 405, 42, 18, 9, C(bg));   // on the lane's top edge (lane: 12..468 x 414..468, zalerts.ino)
     txt(F_TICK, ink, 47, 419, "SIM", 1);
     return;

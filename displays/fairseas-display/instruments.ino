@@ -218,6 +218,11 @@ float twdNow() {
 // ---------------------------------------------------------------- drawing helpers
 void polarPt(int cx, int cy, float d, float r, float &x, float &y) { x = cx + sinf(d * DEG_TO_RAD) * r; y = cy - cosf(d * DEG_TO_RAD) * r; }
 void arcBand(int cx, int cy, float r0, float r1, float d0, float d1, uint32_t col) {   // compass degrees, clockwise
+  if (aaOn()) {   // one shape: out along the outer edge, back along the inner one
+    static float xs[260], ys[260]; int n = constrain((int)(fabsf(d1 - d0) / 3), 2, 125);
+    for (int i = 0; i <= n; i++) { float a = d0 + (d1 - d0) * i / n; polarPt(cx, cy, a, r1, xs[i], ys[i]); polarPt(cx, cy, a, r0, xs[2 * n + 1 - i], ys[2 * n + 1 - i]); }
+    aaPoly(xs, ys, 2 * n + 2, C(col)); return;
+  }
   int steps = max(2, (int)(fabsf(d1 - d0) / 2));
   for (int i = 0; i < steps; i++) {
     float a = d0 + (d1 - d0) * i / steps, b = d0 + (d1 - d0) * (i + 1) / steps + (i < steps - 1 ? 0.3f : 0);
@@ -262,7 +267,7 @@ void noDataPillFor(bool ok, const char *what) { if (instNoData()) noDataPill(); 
 
 // wind rose with close-hauled sectors, boat, true-wind marker and apparent-wind pointer
 void windRose(int cx, int cy, int R) {
-  cv->fillCircle(cx, cy, R, C(0x101826)); cv->drawCircle(cx, cy, R, C(LINE)); cv->drawCircle(cx, cy, R - 1, C(LINE));
+  cv->fillCircle(cx, cy, R, C(0x101826)); ringW(cx, cy, R, 2, C(LINE));
   float bw = R * 0.06f;
   arcBand(cx, cy, R - 3 - bw, R - 3, -60, -20, PORT_COL);
   arcBand(cx, cy, R - 3 - bw, R - 3, 20, 60, STBD_COL);
@@ -442,7 +447,8 @@ void trendLine(const float *h, int x0, int x1, int y0, int y1, uint32_t col, boo
     if (y < hiY) { hiY = y; hiX = x; } if (y > loY) { loY = y; loX = x; }
     px = x; py = y;
   }
-  if (!isnan(px)) { cv->fillCircle(lroundf(px), lroundf(py), 4, C(th().num)); cv->drawCircle(lroundf(px), lroundf(py), 4, C(col)); }
+  if (!isnan(px)) { if (aaOn()) { disc(lroundf(px), lroundf(py), 4, col); disc(lroundf(px), lroundf(py), 3, th().num); }
+    else { cv->fillCircle(lroundf(px), lroundf(py), 4, C(th().num)); cv->drawCircle(lroundf(px), lroundf(py), 4, C(col)); } }
   if (fmtKind) trendMinMax(hiX, hiY, trendInRing(hiX, hiY) ? String("") : trendFmt(fmtKind, invert ? vMin : vMax),   // no label in the ring's gap
                            loX, loY, trendInRing(loX, loY) ? String("") : trendFmt(fmtKind, invert ? vMax : vMin), y0, y1);
 }
@@ -456,7 +462,9 @@ int txtScaled(const uint8_t *f, int scale, uint32_t col, int x, int y, const Str
   int16_t x1, y1; uint16_t w, h; cv->getTextBounds(s.c_str(), 0, 0, &x1, &y1, &w, &h);
   int inkL = x1 * scale, inkW = w * scale;
   if (align == 1) x -= inkL + inkW / 2; else if (align == 2) x -= inkL + inkW; else if (align == 3) x -= inkL;   // 3 = ink starts at x
-  cv->setTextColor(C(col)); cv->setTextSize(scale); cv->setCursor(x, y); cv->print(s); cv->setTextSize(1);
+  if (f == F_IXL && scale <= 2 && aaOn()) { if (scale == 2) aaText(&AF_BIG2, C(col), x, y, s.c_str()); else aaTextK(&AF_BIG2, 0.5f, C(col), x, y, s.c_str()); return x + inkL + inkW; }
+  if (scale == 1) putText(f, col, x, y, s);
+  else { cv->setTextColor(C(col)); cv->setTextSize(scale); cv->setCursor(x, y); cv->print(s); cv->setTextSize(1); }
   return x + inkL + inkW;
 }
 // Fractional zoom (e.g. 1.2x) for the big number fonts: draw at size 1 into a small scratch canvas, then copy
@@ -465,6 +473,10 @@ Arduino_Canvas *zoomCv = nullptr;
 const int ZC_W = 360, ZC_H = 120, ZC_BASE = 104;   // scratch canvas; logisoso92 digits are 92 px above the baseline
 int txtZoom(const uint8_t *f, float k, uint32_t col, int x, int y, const String &s, int align) {
   if (fabsf(k - roundf(k)) < 0.01f) return txtScaled(f, (int)roundf(k), col, x, y, s, align);
+  if (f == F_IXL && k < 2 && aaOn()) {
+    int l, w; inkBoxZ(f, k, s, l, w); int dx = align == 1 ? x - w / 2 : align == 2 ? x - w : x;
+    aaTextK(&AF_BIG2, k / 2, C(col), dx - l, y, s.c_str()); return dx + w;
+  }
   if (!zoomCv) { zoomCv = new Arduino_Canvas(ZC_W, ZC_H, nullptr); if (!zoomCv->begin(GFX_SKIP_OUTPUT_BEGIN)) { delete zoomCv; zoomCv = nullptr; } }
   if (!zoomCv) return txtScaled(f, 1, col, x, y, s, align);
   zoomCv->fillScreen(0); zoomCv->setFont(f); zoomCv->setTextSize(1);
@@ -507,7 +519,7 @@ bool condensedNum(const uint8_t *f, float sc, uint32_t col, int cx, int base, co
   if (total > maxW) return false;
   int x0 = cx - total / 2;
   txtZoom(f, sc, col, x0 + aW, base, a, 2);
-  cv->fillCircle(x0 + aW + G + D / 2, base - D / 2, D / 2, C(col));
+  disc(x0 + aW + G + D / 2, base - D / 2, D / 2, col);
   txtZoom(f, sc, col, x0 + aW + G + D + G, base, b, 3);
   return true;
 }
@@ -564,7 +576,7 @@ void rotRect(int cx, int cy, float x0, float y0, float x1, float y1, float deg, 
   float a = deg * DEG_TO_RAD, c = cosf(a), s = sinf(a);
   auto P = [&](float x, float y, float &ox, float &oy) { ox = cx + x * c - y * s; oy = cy + x * s + y * c; };
   float ax, ay, bx, by, qx, qy, dx, dy; P(x0, y0, ax, ay); P(x1, y0, bx, by); P(x1, y1, qx, qy); P(x0, y1, dx, dy);
-  tri(ax, ay, bx, by, qx, qy, col); tri(ax, ay, qx, qy, dx, dy, col);
+  float xs[4] = {ax, bx, qx, dx}, ys[4] = {ay, by, qy, dy}; poly(xs, ys, 4, col);
 }
 // satellite: body with two solar panels, tilted 45 degrees, plus a small dish (same footprint as the bell)
 const float ICON_K = 1.55f;   // status icon scale (designed at ~28 px, drawn ~44 px)
@@ -584,28 +596,29 @@ void satIcon(int cx, int cy, uint32_t col, int sats = -1) {
   rotRect(cx, cy, -pin * k, -1 * k, pin * k, 1 * k, -45, col);            // boom
   if (sats >= 0) {   // digits centred on the body (helvB10: ~10 px tall), in the background colour
     String s(min(sats, 99)); int w = textW(u8g2_font_helvB10_tn, s);
-    cv->setFont(u8g2_font_helvB10_tn); cv->setTextColor(C(th().bg)); cv->setCursor(cx - w / 2, cy + 5); cv->print(s);
+    putText(u8g2_font_helvB10_tn, th().bg, cx - w / 2, cy + 5, s);
   }
   float a = 45 * DEG_TO_RAD;                                               // dish on the lower-left, pointing down-left
   float dx = cx - cosf(a) * 9 * k, dy = cy + sinf(a) * 9 * k;
   tline(cx - 3 * k, cy + 3 * k, dx, dy, 2.5f, col);
-  cv->drawCircle(lroundf(dx - 2 * k), lroundf(dy + 2 * k), lroundf(3 * k), C(col));
-  cv->drawCircle(lroundf(dx - 2 * k), lroundf(dy + 2 * k), lroundf(3 * k) - 1, C(col));
+  ring2(lroundf(dx - 2 * k), lroundf(dy + 2 * k), lroundf(3 * k), col);
 }
 
 // Speed: GPS speed (SOG) as one big number; satellite icon green while NMEA data arrives. Tap: kts -> mph -> km/h.
-void drawSpeedPage() {
-  cv->fillScreen(C(th().bg));
-  txt(F_ITXT, th().title, 16, 34, String("SPEED (") + suName() + ")");
-  satIcon(ICON_X, ICON_Y, instNoData() ? th().off : th().ok, !instNoData() && inst.sats.ok() ? (int)lroundf(inst.sats.v) : -1);   // with the satellite count, as on POSITION
-  bool ok = inst.sog.ok();
-  bigReadingC(ok ? speedTxt(sogShown()) : String("--"), ok ? th().num : th().nodata);
+void speedTitle() { txt(F_ITXT, th().title, 16, 34, String("SPEED (") + suName() + ")"); }
+void speedIcon() { satIcon(ICON_X, ICON_Y, instNoData() ? th().off : th().ok, !instNoData() && inst.sats.ok() ? (int)lroundf(inst.sats.v) : -1); }   // with the satellite count, as on POSITION
+void speedNumber() { bool ok = inst.sog.ok(); bigReadingC(ok ? speedTxt(sogShown()) : String("--"), ok ? th().num : th().nodata); }
+void speedTrend() {
   // no trend line while the boat has stood still the whole time (every point 0.0, 7 Dec 2026)
   bool moved = false;
   for (int i = 0; i < histCount && !moved; i++) { float v = histAt(sogHist, i); moved = !isnan(v) && v >= 0.05f; }
   if (moved) trendLine(sogHist, TR_X0, TR_X1, trY0(), trY1(), th().trend, false, 1);
   trendLabels();
-  noDataPillFor(ok, "No speed data");
+}
+void drawSpeedPage() {
+  cv->fillScreen(C(th().bg));
+  speedTitle(); speedIcon(); speedNumber(); speedTrend();
+  noDataPillFor(inst.sog.ok(), "No speed data");
 }
 void speedCancelConfirm() { dAlarmEdit = false; reefPopClose(); anchorPopClose(); engDetailClose(); }   // close instrument pop-ups when swiping away
 // unit changes only from a tap on the title (top-left), so stray taps elsewhere don't switch units
@@ -743,7 +756,7 @@ void ringTick(int cx, int cy, int R, float s, int b) {
 void ringLetter(int cx, int cy, int R, float s, int b) {
   const char *L[] = {"N", "E", "S", "W"};
   bool big = R > 180; float lx, ly; polarPt(cx, cy, s, R + (big ? 10 : 8), lx, ly);
-  cv->fillCircle(lroundf(lx), lroundf(ly), big ? 14 : 12, C(th().bg));
+  disc(lroundf(lx), lroundf(ly), big ? 14 : 12, th().bg);
   txt(big ? F_IDL : F_IDS, b == 0 ? th().cardinalN : th().cardinal, lroundf(lx) - 1, lroundf(ly) + (big ? 9 : 8), L[b / 90], 1);
   ringTick(cx, cy, R, s, b);
 }
@@ -753,7 +766,7 @@ float cardLabelIn(float s, int b) { return b % 90 == 0 ? 8 * fabsf(sinf(s * PI /
 // CMP view: north-up compass ring, same marks as the HDG card (30, 60, 120 ... inside, N / E / S / W on the ring)
 void compassRing(int cx, int cy, int R) {
   uint32_t ring = th().ring;
-  cv->drawCircle(cx, cy, R, C(ring)); cv->drawCircle(cx, cy, R - 1, C(ring));
+  ringW(cx, cy, R, 2, C(ring));
   bool big = R > 180;
   for (int b = 0; b < 360; b += 10) {
     if (b % 90 == 0) ringLetter(cx, cy, R, b, b);
@@ -798,7 +811,7 @@ void boatIcon(int cx, int cy, uint32_t col) {   // ~28 px hull seen from above, 
 }
 void relRing(int cx, int cy, int R, bool bowFree) {   // bowFree: leave out the 0 tick and label (AUTO puts the heading badge there)
   uint32_t ring = th().ring;
-  cv->drawCircle(cx, cy, R, C(ring)); cv->drawCircle(cx, cy, R - 1, C(ring));
+  ringW(cx, cy, R, 2, C(ring));
   // close-hauled sectors: flush with (covering) the ring line, as deep as the 30 / 60 marker lines (ringTick: R-18)
   arcBand(cx, cy, R - 18, R + 1, -60, -20, th().port);
   arcBand(cx, cy, R - 18, R + 1, 20, 60, th().stbd);
@@ -1024,7 +1037,7 @@ void drawPositionPage() {
     // box width alone still lets the columns drift by a few pixels
     auto inkR = [](const String &s) { int16_t x1, y1; uint16_t w, h; cv->setFont(F_ICOR); cv->getTextBounds(s.c_str(), 0, 0, &x1, &y1, &w, &h); return (int)x1 + (int)w; };
     auto put = [&](const String &s, int xr, int y, bool left) {
-      cv->setFont(F_ICOR); cv->setTextColor(C(pc)); cv->setCursor(left ? xr : xr - inkR(s), y); cv->print(s); };
+      putText(F_ICOR, pc, left ? xr : xr - inkR(s), y, s); };
     int wc[3] = { 0, 0, 0 }, wB = 0;
     for (int c = 0; c < n; c++) { wc[c] = max(inkR(pa[0][c]), inkR(pa[1][c])); wB += wc[c] + (c ? sp : 0); }
     // "LAT" / "LON" in front, in the label font of SPEED / DEPTH, centred on the digits' height (7 Dec 2026)
@@ -1073,14 +1086,14 @@ const int AP_BW = 108, AP_GAP = 8, AP_X0 = (480 - 4 * AP_BW - 3 * AP_GAP) / 2, A
 Btn apBtn(int i) { return Btn{AP_X0 + i * (AP_BW + AP_GAP), AP_BY, AP_BW, alertsLaneActive() ? 52 : AP_BH}; }
 void wheelIcon(int cx, int cy, uint32_t col) {   // ~52 px ship's wheel: rim, hub, 3 spokes, 8 handles
   const float k = ICON_K * 1.2f, r = 10.5f * k;   // a bit larger than the other status icons: its thin rim reads smaller
-  cv->drawCircle(cx, cy, lroundf(r), C(col)); cv->drawCircle(cx, cy, lroundf(r) - 1, C(col)); cv->drawCircle(cx, cy, lroundf(r) - 2, C(col));
+  ringW(cx, cy, lroundf(r), 3, C(col));
   cv->fillCircle(cx, cy, lroundf(3 * k), C(col));
   for (int a = 0; a < 360; a += 120) { float x, y; polarPt(cx, cy, a, r, x, y); tline(cx, cy, x, y, 2.5f, col); }
   for (int a = 0; a < 360; a += 45) { float x0, y0, x1, y1; polarPt(cx, cy, a, r, x0, y0); polarPt(cx, cy, a, r + 3.5f * k, x1, y1); tline(x0, y0, x1, y1, 3.5f, col); }
 }
 void apButton(const Btn &b, uint32_t edge, uint32_t fill, uint32_t col, const String &lab, const uint8_t *f, int dir, const char *sub = nullptr) {
   if (fill != th().bg) cv->fillRoundRect(b.x, b.y, b.w, b.h, 12, C(fill));
-  else { cv->drawRoundRect(b.x, b.y, b.w, b.h, 12, C(edge)); cv->drawRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 11, C(edge)); }
+  else alRRect(b.x, b.y, b.w, b.h, 12, edge, 2);
   int tw = textW(f, lab), cy = b.y + b.h / 2;
   if (sub) { txt(F_TICK, mix(th().bg, col, 0.8f), b.x + b.w / 2, b.y + b.h - 10, sub, 1); cy -= 9; }   // small second line
   if (dir == 0) { txtScaled(f, 1, col, b.x + b.w / 2, cy + 21, lab, 1); return; }   // +-1 / +-10 (logisoso42: ~42 px digits)
@@ -1123,7 +1136,7 @@ void pilotSend(const char *cmd) {
 // eastWest: also write 90 and 270 inside the ring (WIND / Combined HDG view; AUTO keeps them off, by the Tack buttons)
 void compassCard(int cx, int cy, int R, float hdg, bool eastWest) {
   uint32_t ring = th().ring;
-  cv->drawCircle(cx, cy, R, C(ring)); cv->drawCircle(cx, cy, R - 1, C(ring));
+  ringW(cx, cy, R, 2, C(ring));
   for (int b = 0; b < 360; b += 10) {
     float s = b - hdg; float d = fmodf(s + 540, 360) - 180;   // screen angle, -180..180 from the top
     if (fabsf(d) < 14) continue;                               // keep the bow badge clear
@@ -1184,7 +1197,7 @@ void drawAutoPage() {
     int base = three ? CB_CY + 39 : CB_CY + 55, cx = three ? 240 - (gap + 2 * r) / 2 : 240;
     txtZoom(F_IXL, k, bc, cx, base, bigS, 1);
     int dx = cx + w / 2 + gap + r, dy = lroundf(base - H + r);
-    for (int i = 0; i < t; i++) cv->drawCircle(dx, dy, r - i, C(bc));
+    ringW(dx, dy, r, t, C(bc));
   }
   // tack beside the ring, adjust row along the bottom
   // buttons are faded unless the pilot is engaged (they only work in AUTO)

@@ -21,19 +21,58 @@ const int LN_X = 12, LN_Y = 414, LN_W = 456, LN_H = 54;
 const uint32_t A_AMB = 0xf0a020, A_AMB_T = 0xf6c46a, A_AMB_D = 0xd9a752, A_AMB_BG = 0x2a1f0a,
                A_RED = 0xe24b4a, A_RED_T = 0xff9b9b, A_RED_BG = 0x5a1414, A_RED_BG2 = 0x6c1a1a, A_RED_L = 0xffb4b4, A_RED_P = 0xffd2d2,
                A_GRN = 0x3fbf7f, A_GRN_T = 0x9fe0bd, A_GRN_BG = 0x0f2a1c;
-const int NAL = 22;
-Alert AL[NAL]; int nAL = 0;                       // current alerts, sorted: most important first
-const int NALM = 24; AlMem ALM[NALM]; int nALM = 0;   // per key: first seen, silenced until, last level / title
+const int NAL = 48;   // item 191: was 22 (external memory)
+Alert *AL = nullptr; int nAL = 0;                   // current alerts, sorted: most important first (NAL, external memory: allocLists)
+const int NALM = 64; AlMem *ALM = nullptr; int nALM = 0;   // per key: first seen, silenced until, last level / title
 char alGreen[64] = ""; uint32_t alGreenUntil = 0;    // "back to normal" confirmation in the lane
 struct AlHist { char title[56]; time_t t; }; const int NHIST = 4; AlHist alHist[NHIST]; int nHist = 0;
 bool alListOpen = false; uint32_t alSig = 0, alPollAt = 0;
+// NOTIFICATIONS log (item 191, draft; renamed from MESSAGES, item 195): the newest NMSG notifications, in external memory (allocLists). Written from the main loop
+// only. NOTIFICATIONS view: tab 0 Now (the active alerts, as the ALERTS list was), tab 1 Today (this log).
+const int NMSG = 120; Msg *MSG = nullptr; int msgHead = 0, nMsg = 0; uint32_t msgGen = 0;
+int alListTab = 0, msgFirst = 0; bool msgAlertsOnly = false;
+const int MSG_ROWS = 10;
+void msgLog(uint8_t lvl, const String &s) {
+  if (!MSG || !s.length()) return;
+  if (nMsg) {   // the same confirmation again within a minute (a repeated tap): once is enough
+    const Msg &p = MSG[(msgHead - 1 + NMSG) % NMSG];
+    if (!lvl && !p.lvl && !strcmp(p.text, s.c_str()) && time(nullptr) - p.t < 60) return;
+  }
+  msgLogAt(time(nullptr), lvl, s);
+}
+// at time t, in its place in time order (a "back to normal" is written once the flap window is over, item 198)
+void msgLogAt(time_t t, uint8_t lvl, const String &s) {
+  if (!MSG || !s.length()) return;
+  int k = 0;   // how many newer entries it goes behind
+  while (k < nMsg && k < NMSG - 1 && t > 1700000000 && msgAt(k).t > t) k++;
+  for (int j = 0; j < k; j++) MSG[(msgHead - j + NMSG) % NMSG] = MSG[(msgHead - j - 1 + NMSG) % NMSG];   // move them up one
+  Msg &m = MSG[(msgHead - k + NMSG) % NMSG]; m.t = t; m.lvl = lvl; strlcpy(m.text, s.c_str(), sizeof m.text);
+  msgHead = (msgHead + 1) % NMSG; if (nMsg < NMSG) nMsg++; msgGen++;
+  Serial.printf("Notification (%s): %s\n", msgLvlWord(lvl), m.text);
+}
+const Msg &msgAt(int i) { return MSG[(msgHead - 1 - i + NMSG) % NMSG]; }   // 0 = the newest
+const char *msgLvlWord(uint8_t l) { return l == AL_EMERG ? "emergency" : l == AL_ALARM ? "alarm" : l == AL_WATCH ? "warning" : l == AL_FORECAST ? "advice" : "info"; }
+uint32_t msgCol(uint8_t l) { return l >= AL_ALARM ? A_RED : l >= AL_FORECAST ? A_AMB : BLU; }
+
+// an alert that clears and comes back within this time is one episode in the log (item 198: a simulated engine
+// forecast flapped on / off 67 times in 90 min, about every 8 s)
+const uint32_t AL_FLAP_MS = 120000UL;
+// the words for "it's over"
+String alEndWords(const AlMem &m) {
+  if (m.src == AS_LINK) return !strcmp(m.key, "local.anchorpi") ? "Anchor watch: Pi back" : "Data from the Pi again";
+  if (m.src == AS_ANCHOR) return !strcmp(m.key, "local.anchorgps") ? "Anchor watch: GPS back" : "Anchor: back inside the circle";
+  if (m.src == AS_SHALLOW) return "Depth back to normal";
+  if (m.src == AS_REEF) return "Reef advice over";
+  String t = m.title; int s1 = t.indexOf(' '), s2 = s1 > 0 ? t.indexOf(' ', s1 + 1) : -1;
+  return (s2 > 0 ? t.substring(0, s2) : t) + " back to normal";
+}
 
 // ---------------------------------------------------------------- bookkeeping
 AlMem *alMem(const char *key, bool create) {
   for (int i = 0; i < nALM; i++) if (!strcmp(ALM[i].key, key)) return &ALM[i];
   if (!create) return nullptr;
   int i = nALM < NALM ? nALM++ : -1;
-  if (i < 0) { for (int j = 0; j < NALM; j++) if (!ALM[j].lvl && (int32_t)(millis() - ALM[j].silUntil) >= 0) { i = j; break; } }
+  if (i < 0) { for (int j = 0; j < NALM; j++) if (!ALM[j].lvl && !ALM[j].clearAt && (int32_t)(millis() - ALM[j].silUntil) >= 0) { i = j; break; } }
   if (i < 0) i = 0;
   memset(&ALM[i], 0, sizeof ALM[i]); strlcpy(ALM[i].key, key, sizeof ALM[i].key); return &ALM[i];
 }
@@ -53,7 +92,7 @@ void alSilence(const Alert &a) {
   if (a.src == AS_REEF) reefMute();                                  // 10 min, shared with the other displays
   else if (a.src == AS_ANCHOR) anMuteUntil = (millis() + AN_MUTE) | 1;   // 2 min
   else { AlMem *m = alMem(a.key, true); m->silUntil = (millis() + (a.src == AS_SHALLOW ? 120000UL : 300000UL)) | 1; m->silLvl = a.lvl; }
-  Serial.printf("Alert silenced: %s\n", a.title);
+  Serial.printf("Alert silenced: %s\n", a.title); msgLog(0, String("Silenced: ") + a.title);
 }
 void alGreenSet(const String &s) { strlcpy(alGreen, s.c_str(), sizeof alGreen); alGreenUntil = (millis() + 10000) | 1; }
 bool alGreenOn() { return alGreenUntil && (int32_t)(millis() - alGreenUntil) < 0; }
@@ -69,7 +108,7 @@ int alCls(const Alert &a) {   // importance of the kind of alert within one leve
 }
 void alHide(const Alert &a) {   // watch / forecast: out of the lane for 10 min (still in the ALERTS list), this display only
   AlMem *m = alMem(a.key, true); m->silUntil = (millis() + 600000UL) | 1; m->silLvl = a.lvl;
-  Serial.printf("Alert hidden: %s\n", a.title);
+  Serial.printf("Alert hidden: %s\n", a.title); msgLog(0, String("Hidden 10 min: ") + a.title);
 }
 static Alert &alNew(const char *key, uint8_t src, uint8_t lvl) {
   Alert &a = AL[nAL++]; memset(&a, 0, sizeof a); strlcpy(a.key, key, sizeof a.key); a.src = src; a.lvl = lvl; return a;
@@ -146,22 +185,28 @@ void alertsCollect() {
   // first seen / cleared
   for (int i = 0; i < nAL; i++) {
     AlMem *m = alMem(AL[i].key, true);
-    if (!m->lvl) m->first = millis() | 1;
+    // NOTIFICATIONS log (item 191): a new alert, or one that gets worse or eases off. Back within the flap window
+    // (item 198): the same episode, so no new entry (and no "back to normal" for the short gap), unless its level changed
+    if (!m->lvl && m->clearAt && millis() - m->clearAt < AL_FLAP_MS) {
+      m->clearAt = 0;
+      if (AL[i].lvl != m->endLvl) msgLog(AL[i].lvl, String(AL[i].lvl > m->endLvl ? "Worse: " : "Easing: ") + AL[i].title);
+    }
+    else if (!m->lvl) { m->first = millis() | 1; m->clearAt = 0; msgLog(AL[i].lvl, String(AL[i].title) + (AL[i].emu ? " (SIM)" : "")); }
+    else if (m->lvl != AL[i].lvl) msgLog(AL[i].lvl, String(AL[i].lvl > m->lvl ? "Worse: " : "Easing: ") + AL[i].title);
     m->lvl = AL[i].lvl; m->src = AL[i].src; strlcpy(m->title, AL[i].title, sizeof m->title);
     if (AL[i].src != AS_SK || !AL[i].since) AL[i].since = m->first;
   }
   for (int j = 0; j < nALM; j++) {
-    AlMem &m = ALM[j]; if (!m.lvl) continue;
+    AlMem &m = ALM[j];
+    if (!m.lvl) {   // over: its "back to normal" goes in the log once it has stayed away for the flap window (item 198)
+      if (m.clearAt && millis() - m.clearAt >= AL_FLAP_MS) { msgLogAt(m.endT, 0, alEndWords(m) + " (was: " + m.title + ")"); m.clearAt = 0; }
+      continue;
+    }
     bool still = false; for (int i = 0; i < nAL; i++) if (!strcmp(AL[i].key, m.key)) { still = true; break; }
     if (still) continue;
-    if (m.lvl >= AL_WATCH && m.src != AS_REEF) {   // reef: "Done" gives its own confirmation
-      String g;
-      if (m.src == AS_LINK) g = !strcmp(m.key, "local.anchorpi") ? "Anchor watch: Pi back" : "Data from the Pi again";
-      else if (m.src == AS_ANCHOR) g = !strcmp(m.key, "local.anchorgps") ? "Anchor watch: GPS back" : "Anchor: back inside the circle";
-      else if (m.src == AS_SHALLOW) g = "Depth back to normal";
-      else { String t = m.title; int s1 = t.indexOf(' '), s2 = s1 > 0 ? t.indexOf(' ', s1 + 1) : -1; g = (s2 > 0 ? t.substring(0, s2) : t) + " back to normal"; }
-      alGreenSet(g);
-    }
+    String g = alEndWords(m);
+    if (m.lvl >= AL_WATCH && m.src != AS_REEF) alGreenSet(g);   // reef: "Done" gives its own confirmation
+    m.clearAt = millis() | 1; m.endLvl = m.lvl; m.endT = time(nullptr);   // logged later, with this time (item 198)
     if (m.lvl >= AL_WATCH && m.src != AS_LINK) {   // history for the list
       memmove(&alHist[1], &alHist[0], sizeof(AlHist) * (NHIST - 1));
       strlcpy(alHist[0].title, m.title, sizeof alHist[0].title); alHist[0].t = time(nullptr); if (nHist < NHIST) nHist++;
@@ -198,7 +243,18 @@ int alLaneIdx() {
   return alGreenOn() ? -2 : -1;
 }
 bool alLaneAllowed() { return !settingsModal() && page != P_SETTINGS && !bootHold; }
-bool alertsLaneActive() { return alLaneAllowed() && (alLaneIdx() != -1 || alFullHere()); }   // full-screen alarm: its strip is in the lane
+bool alertsLaneActive() { return (!benchOn || shotAlerts) && alLaneAllowed() && (alLaneIdx() != -1 || alFullHere()); }   // full-screen alarm: its strip is in the lane
+// an alarm owns the lane (or the whole screen): a confirmation must not take its place (item 189)
+bool alertsLaneLoud() {
+  if (alFullHere() || alertsBlocking()) return true;
+  int li = alLaneIdx(); return li >= 0 && AL[li].lvl >= AL_ALARM;   // a silenced alarm's countdown
+}
+// a confirmation (toast) in the lane, same size and place as an alert, so nothing on the screen is covered
+void toastDrawLane(const String &m) {
+  cv->fillRect(0, LN_Y - 4, 480, 480 - (LN_Y - 4), C(themedPage() ? th().bg : BG));   // clear under the lane
+  cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(BLU));
+  txt(F_PRES, 0x06121f, 240, LN_Y + 34, fitText(F_PRES, m, LN_W - 24), 1);
+}
 bool alertsBlocking() { return !settingsModal() && !bootHold && (alListOpen || alSplitIdx() >= 0 || alEmergIdx() >= 0); }
 // highest level of the alerts on one engine (side -1 port / +1 starboard), kind 0 = any (ENGINES screen)
 int alertsFor(int side, int kind) {
@@ -213,6 +269,19 @@ void alertsPoll() {
   auto mixIn = [&](const char *s) { while (*s) { h ^= (uint8_t)*s++; h *= 16777619u; } };
   for (int i = 0; i < nAL; i++) { mixIn(AL[i].key); mixIn(AL[i].title); mixIn(AL[i].big); h ^= AL[i].lvl * 31 + (alSilenced(AL[i]) ? 7 : 0); h *= 16777619u; }
   h ^= alGreenOn() ? 0x55 : 0; h ^= alListOpen ? 0xAA00 : 0;
+  if (alListOpen && alListTab == 1) { h ^= msgGen * 2654435761u; h *= 16777619u; }   // Today: new messages show at once
+  // an alarm or emergency is never held back by a Settings dialog (item 189): the dialog steps aside, keeping what was
+  // typed, and comes back on the same screen once the alarm is silenced or over (if that is within 5 minutes and no
+  // other dialog was opened meanwhile). The busy dialog is left alone: it only shows while its own work runs.
+  static int keptModal = M_NONE, keptPage = 0; static uint32_t keptAt = 0;
+  bool loud = alSplitIdx() >= 0 || alEmergIdx() >= 0;
+  if (loud && settingsModal() && modal != M_BUSY && !bootHold) {
+    keptModal = modal; keptPage = page; keptAt = millis() | 1; modal = M_NONE;
+    Serial.println("Alarm: Settings dialog put aside"); h ^= 0x4321;
+  } else if (!loud && keptAt) {
+    if (millis() - keptAt < 300000UL && !settingsModal()) { modal = keptModal; page = keptPage; Serial.println("Settings dialog back after the alarm"); h ^= 0x8765; }
+    keptAt = 0;
+  }
   // full-screen alarm: its own screen comes up (pop-ups and the ALERTS list close), whatever screen was showing
   int f = alFullIdx();
   if (f >= 0 && !settingsModal() && !bootHold && page != alFullPage(AL[f])) {
@@ -242,14 +311,16 @@ void alGoOwner(const Alert &a) {
 
 // ---------------------------------------------------------------- drawing helpers
 void alRRect(int x, int y, int w, int h, int r, uint32_t col, int th) {   // outline, th px thick
+  if (aaOn()) { aaRRect(x, y, w, h, r, C(col), th); return; }
   for (int i = 0; i < th; i++) cv->drawRoundRect(x + i, y + i, w - 2 * i, h - 2 * i, r - i, C(col));
 }
 void alDashedRR(int x, int y, int w, int h, int r, uint32_t col) {   // dashed outline, 2 px (forecast)
+  if (aaOn()) aaCorners(x, y, w, h, r, C(col), 2);   // smooth solid corners; the dashes below are straight anyway
   for (int i = 0; i < 2; i++) {
     int X0 = x + i, Y0 = y + i, W = w - 2 * i, H = h - 2 * i, R = r - i;
     for (int s = X0 + R; s < X0 + W - R; s += 16) { int e = min(s + 9, X0 + W - R); cv->drawFastHLine(s, Y0, e - s, C(col)); cv->drawFastHLine(s, Y0 + H - 1, e - s, C(col)); }
     for (int s = Y0 + R; s < Y0 + H - R; s += 16) { int e = min(s + 9, Y0 + H - R); cv->drawFastVLine(X0, s, e - s, C(col)); cv->drawFastVLine(X0 + W - 1, s, e - s, C(col)); }
-    for (int a = 0; a <= 90; a += 3) {   // solid corners
+    for (int a = 0; a <= 90 && !aaOn(); a += 3) {   // solid corners
       float c = cosf(a * DEG_TO_RAD) * R, sn = sinf(a * DEG_TO_RAD) * R;
       cv->drawPixel(lroundf(X0 + R - c), lroundf(Y0 + R - sn), C(col)); cv->drawPixel(lroundf(X0 + W - 1 - R + c), lroundf(Y0 + R - sn), C(col));
       cv->drawPixel(lroundf(X0 + R - c), lroundf(Y0 + H - 1 - R + sn), C(col)); cv->drawPixel(lroundf(X0 + W - 1 - R + c), lroundf(Y0 + H - 1 - R + sn), C(col));
@@ -312,6 +383,7 @@ void alDrawFullLabel(const Alert &a, int others) {
   if (others > 0) txt(F_ILAB, A_RED_T, 14 + w + 12, 40, "+" + String(others) + (others > 1 ? " alarms" : " alarm"));
 }
 bool alertsDrawLane() {
+  if (benchOn && !shotAlerts) return false;
   if (!alLaneAllowed()) return false;
   if (alFullHere()) { cv->fillRect(0, LN_Y - 4, 480, 480 - (LN_Y - 4), C(themedPage() ? th().bg : BG)); alDrawFullStrip(AL[alFullIdx()]); return true; }
   int li = alLaneIdx(); if (li == -1) return false;
@@ -402,7 +474,7 @@ bool alertsLaneHold(int x, int y) {
 // ---------------------------------------------------------------- split-screen alarm: the other half
 void alCtxWind(int cx) {
   txt(F_PRES, MUT, cx, 56, "WIND", 1);
-  cv->drawCircle(cx, 225, 88, C(0x2a343b)); cv->drawCircle(cx, 225, 87, C(0x2a343b));
+  ringW(cx, 225, 88, 2, C(0x2a343b));
   if (inst.awa.ok()) windArrow(cx, 225, 70, inst.awa.v, TXT);
   txt(F_BIG, TXT, cx, 240, inst.aws.ok() ? String((int)lroundf(inst.aws.v)) : String("--"), 1);
   txt(F_SUB, MUT, cx, 268, "kts apparent", 1);
@@ -467,7 +539,29 @@ void alDrawEmergency(const Alert &a) {
   alRRect(120, 390, 240, 56, 10, 0xffffff, 2); txt(F_PRES, 0xffffff, 240, 425, "Hold to silence", 1);
 }
 // ---------------------------------------------------------------- ALERTS list
-Btn alRow(int i) { return Btn{16, 72 + i * 70, 448, 62}; }
+Btn alRow(int i) { return Btn{16, 112 + i * 70, 448, 62}; }   // below the NOTIFICATIONS tabs (item 191)
+// NOTIFICATIONS view tabs and Today buttons (item 191, draft)
+const Btn B_TAB_NOW{16, 62, 88, 38}, B_TAB_DAY{110, 62, 100, 38}, B_MSG_FLT{216, 62, 90, 38}, B_MSG_NEW{312, 62, 74, 38}, B_MSG_OLD{392, 62, 72, 38};
+int msgCount() { if (!msgAlertsOnly) return nMsg; int n = 0; for (int i = 0; i < nMsg; i++) if (msgAt(i).lvl) n++; return n; }
+const Msg *msgNth(int k) {   // k-th newest, after the All / Alerts filter
+  for (int i = 0; i < nMsg; i++) { if (msgAlertsOnly && !msgAt(i).lvl) continue; if (!k--) return &msgAt(i); }
+  return nullptr;
+}
+void alDrawToday() {
+  int n = msgCount(); msgFirst = constrain(msgFirst, 0, max(0, ((n - 1) / MSG_ROWS) * MSG_ROWS));
+  button(B_MSG_FLT, msgAlertsOnly ? "Alerts" : "All", false);
+  button(B_MSG_NEW, "Newer", false); button(B_MSG_OLD, "Older", false);
+  if (!n) { txt(F_ROW, MUT, 240, 180, msgAlertsOnly ? "No alerts yet" : "No notifications yet", 1); return; }
+  for (int r = 0; r < MSG_ROWS; r++) {
+    const Msg *m = msgNth(msgFirst + r); if (!m) break;
+    int y = 112 + r * 34;
+    char hb[6] = "--:--"; if (m->t > 1700000000) { struct tm lt; localtime_r(&m->t, &lt); strftime(hb, 6, "%H:%M", &lt); }
+    cv->fillRect(16, y + 5, 5, 24, C(msgCol(m->lvl)));
+    txt(F_SUB, MUT, 30, y + 24, hb);
+    txt(F_SUB, m->lvl ? TXT : SUBT, 96, y + 24, fitText(F_SUB, m->text, 368));
+  }
+  txt(F_SUB, MUT, 240, 472, String(msgFirst + 1) + "-" + String(min(n, msgFirst + MSG_ROWS)) + " of " + String(n), 1);
+}
 Btn alRowBtn(int i) { Btn r = alRow(i); return Btn{r.x + r.w - 108, r.y + 11, 98, 40}; }
 // the row's button: Silence for a sounding alarm, Hide (10 min) for a watch or forecast; none once done or for the Pi link
 const char *alRowAct(const Alert &a) {
@@ -476,9 +570,11 @@ const char *alRowAct(const Alert &a) {
 }
 void alDrawList() {
   cv->fillScreen(C(BG));
-  txt(F_TITLE, MUT, 16, 34, "ALERTS"); button(B_RIGHT, "Back", false);
+  txt(F_TITLE, MUT, 16, 34, "NOTIFICATIONS"); button(B_RIGHT, "Back", false);
+  button(B_TAB_NOW, "Now " + String(nAL), alListTab == 0); button(B_TAB_DAY, "Today", alListTab == 1);
+  if (alListTab == 1) { alDrawToday(); return; }
   int n = min(nAL, 4);
-  if (!n) txt(F_ROW, MUT, 240, 140, "No active alerts", 1);
+  if (!n) txt(F_ROW, MUT, 240, 180, "No active alerts", 1);
   for (int i = 0; i < n; i++) {
     const Alert &a = AL[i]; Btn r = alRow(i); bool sil = alSilenced(a);
     uint32_t col = a.lvl >= AL_ALARM ? A_RED : A_AMB;
@@ -487,22 +583,15 @@ void alDrawList() {
     cv->fillRect(r.x, r.y + 4, 6, r.h - 8, C(col));
     const char *act = alRowAct(a); int tw = act ? 300 : 410;
     alLine(F_ROW, F_SUB, TXT, r.x + 22, r.y + 27, a.title, tw);
-    String s = a.lvl == AL_EMERG ? "emergency" : a.lvl == AL_ALARM ? "alarm" : a.lvl == AL_WATCH ? "watch" : "forecast";
+    String s = msgLvlWord(a.lvl);   // emergency / alarm / warning / advice (item 190)
     if (sil) s += String(a.lvl >= AL_ALARM ? " \xC2\xB7 silenced" : " \xC2\xB7 hidden") + " \xC2\xB7 back in " + mmss(alSilenceLeft(a));
     s += " \xC2\xB7 " + String((millis() - a.since) / 60000) + " min";
     if (a.emu) s += " \xC2\xB7 SIM";
     txt(F_SUB, SUBT, r.x + 22, r.y + 51, fitText(F_SUB, s, tw));
     if (act) { Btn b = alRowBtn(i); alRRect(b.x, b.y, b.w, b.h, 8, col, 1); txt(F_PRES, TXT, b.x + b.w / 2, b.y + 27, act, 1); }
   }
-  if (nAL > 4) txt(F_SUB, MUT, 240, 72 + 4 * 70 + 4, "+" + String(nAL - 4) + " more", 1);
-  int y = 72 + min(n, 4) * 70 + 34;
-  if (nHist && y < 440) {
-    txt(F_ILAB, MUT, 16, y, "EARLIER TODAY");
-    for (int i = 0; i < nHist && y + 28 * (i + 1) < 476; i++) {
-      char hb[6] = "--:--"; if (alHist[i].t > 1700000000) { struct tm lt; localtime_r(&alHist[i].t, &lt); strftime(hb, 6, "%H:%M", &lt); }
-      txt(F_SUB, MUT, 16, y + 28 * (i + 1), fitText(F_SUB, String(hb) + "  " + alHist[i].title + " \xC2\xB7 cleared", 448));
-    }
-  }
+  if (nAL > 4) txt(F_SUB, MUT, 240, 112 + 4 * 70 + 10, "+" + String(nAL - 4) + " more \xC2\xB7 all of them under Today", 1);
+  else txt(F_SUB, MUT, 240, 112 + max(n, 1) * 70 + 30, "Earlier notifications: Today", 1);   // was "EARLIER TODAY" (4 lines)
 }
 
 // ---------------------------------------------------------------- overlay + its taps
@@ -542,6 +631,15 @@ void alertsOverlayTap(int x, int y) {
   }
   if (alListOpen) {
     if (B_RIGHT.hit(x, y)) { alListOpen = false; render(); return; }
+    if (B_TAB_NOW.hit(x, y)) { alListTab = 0; render(); return; }
+    if (B_TAB_DAY.hit(x, y)) { alListTab = 1; msgFirst = 0; render(); return; }
+    if (alListTab == 1) {   // Today: filter and paging
+      if (B_MSG_FLT.hit(x, y)) { msgAlertsOnly = !msgAlertsOnly; msgFirst = 0; }
+      else if (B_MSG_NEW.hit(x, y)) msgFirst = max(0, msgFirst - MSG_ROWS);
+      else if (B_MSG_OLD.hit(x, y)) { if (msgFirst + MSG_ROWS < msgCount()) msgFirst += MSG_ROWS; }
+      else return;
+      render(); return;
+    }
     for (int i = 0; i < min(nAL, 4); i++) {
       Alert a = AL[i];
       if (alRowAct(a) && alRowBtn(i).hit(x, y)) { if (a.lvl >= AL_ALARM) alSilence(a); else alHide(a); alertsCollect(); render(); return; }
@@ -551,4 +649,24 @@ void alertsOverlayTap(int x, int y) {
 }
 void alertsOverlayHold(int x, int y) {
   int e = alEmergIdx(); if (e >= 0) { alSilence(AL[e]); alertsCollect(); render(); }
+}
+
+// /notifications (items 191, 195): the NOTIFICATIONS log as JSON for the laptop, newest first; login as for the screen mirror
+void handleNotifications() {
+  if (!web.authenticate("fairseas", otaPw.c_str())) { web.requestAuthentication(); return; }
+  JsonDocument d(&psAlloc);
+  JsonArray now = d["now"].to<JsonArray>();
+  for (int i = 0; i < nAL; i++) {
+    JsonObject o = now.add<JsonObject>(); o["level"] = msgLvlWord(AL[i].lvl); o["title"] = AL[i].title;
+    o["silenced"] = alSilenced(AL[i]); o["minutes"] = (millis() - AL[i].since) / 60000; if (AL[i].emu) o["sim"] = true;
+  }
+  JsonArray all = d["today"].to<JsonArray>();
+  for (int i = 0; i < nMsg; i++) {
+    const Msg &m = msgAt(i); JsonObject o = all.add<JsonObject>();
+    char tb[20] = ""; if (m.t > 1700000000) { struct tm lt; localtime_r(&m.t, &lt); strftime(tb, sizeof tb, "%Y-%m-%dT%H:%M:%S", &lt); }
+    o["time"] = tb; o["level"] = msgLvlWord(m.lvl); o["text"] = m.text;
+  }
+  d["sk_notes_dropped"] = skNoteDropped;
+  String s; serializeJson(d, s);
+  web.sendHeader("Cache-Control", "no-store"); web.send(200, "application/json", s);
 }

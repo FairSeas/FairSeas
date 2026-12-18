@@ -14,8 +14,9 @@ struct Theme {
 
 // one instrument value with the time it last arrived; "fresh" = arrived within maxAge ms
 struct NV {
-  float v = NAN; uint32_t t = 0;
-  void set(float x) { v = x; t = millis(); if (!t) t = 1; }
+  float v = NAN; uint32_t t = 0; bool demo = false;   // demo: live values wait while made-up ones are shown
+  void force(float x) { v = x; t = millis(); if (!t) t = 1; }
+  void set(float x) { extern volatile bool benchHold; if (!benchHold && !demo) force(x); }   // benchHold: live data waits during a timing run
   bool ok(uint32_t maxAge = 5000) const { return t && millis() - t < maxAge && !isnan(v); }
 };
 struct Inst {
@@ -45,7 +46,11 @@ struct Alert {
   bool emu = false; uint32_t since = 0, seen = 0;                       // seen: last time Signal K sent it (signalk.ino)
   char title[56], cause[32], big[16], detail[40], act1[28], act2[32];
 };
-struct AlMem { char key[40]; uint8_t lvl, src, silLvl; uint32_t first, silUntil; char title[56]; };   // per alert key: first seen, silenced / hidden until, at which level
+// NOTIFICATIONS log (zalerts.ino, items 191, 195): every alert as it starts, changes level and ends, silences and confirmations.
+// lvl: 0 info, else the alert level (AL_FORECAST advice, AL_WATCH warning, AL_ALARM, AL_EMERG)
+struct Msg { time_t t; uint8_t lvl; char text[71]; };
+struct AlMem { char key[40]; uint8_t lvl, src, silLvl; uint32_t first, silUntil; char title[56];
+               uint32_t clearAt; uint8_t endLvl; time_t endT; };   // cleared, waiting out the flap window (item 198)   // per alert key: first seen, silenced / hidden until, at which level
 
 // touch button / keyboard key rectangles (settings screens)
 struct Btn {

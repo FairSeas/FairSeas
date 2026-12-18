@@ -27,7 +27,7 @@ void drawSplashImg(int dx, int dy, int level) {
     }
   }
 }
-void drawSplash() {
+void drawSplash() { partsStale = true;
   cv->fillScreen(0); drawSplashImg(0, 0, 255);
   if (cfg.dname.length()) txt(F_ILAB, 0x9aa3b4, 240, 464, cfg.dname, 1);   // this display's name under "FairSeas"
 }
@@ -99,7 +99,7 @@ void saverPoll() {
   setBacklight(w ? max(5, cfg.bright / 3) : cfg.bright);   // a third of the set brightness
   render();
 }
-void drawSaver() {
+void drawSaver() { partsStale = true;
   cv->fillScreen(0);
   uint32_t m = millis() / 60000;   // drift a little every minute, so nothing stays on the same pixels
   int dx = lroundf(10 * sinf(m * 0.7f)), dy = lroundf(8 * cosf(m * 0.9f));
