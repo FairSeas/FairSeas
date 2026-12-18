@@ -9,6 +9,7 @@
 const uint32_t SAVER_AFTER = 5UL * 60000;
 uint32_t saverTouchAt = 0;
 bool saverOn = false;
+const int LOGO_DOWN = 45;   // start-up and saver: logo and name a tad below the middle, centred at y 254 of 480 (items 216, 217)
 
 // the logo at its place + (dx, dy): each pixel blends the background towards the ink or the sun colour by its coverage
 void drawLogo(int dx, int dy, uint32_t bg, uint32_t ink, uint32_t sun) {
@@ -31,7 +32,7 @@ void drawSplash() { partsStale = true;
   uint32_t bg = 0x0b1620, ink = 0xf2f4f7, sun = 0xe8473b, nm = 0x8391a0;            // Normal: white on the screens' navy
   if (cfg.theme == 1) { bg = 0xffffff; ink = 0x0b1620; sun = 0xd8321e; nm = 0x6b7888; }   // Day: navy on white
   if (cfg.theme == 2) { bg = 0x000000; ink = sun = 0xb3170f; nm = 0x7a0e0b; }            // Night: red only
-  cv->fillScreen(C(bg)); drawLogo(0, 0, bg, ink, sun);
+  cv->fillScreen(C(bg)); drawLogo(0, LOGO_DOWN, bg, ink, sun);
   if (cfg.dname.length()) txt(F_ILAB, nm, 240, 464, cfg.dname, 1);   // this display's name under the logo
 }
 const uint32_t SAVER_AFTER_BOOT = 2UL * 60000;   // no NMEA at all since start-up (e.g. at home): sooner
@@ -107,7 +108,7 @@ void drawSaver() { partsStale = true;
   int dx = lroundf(10 * sinf(m * 0.7f)), dy = lroundf(8 * cosf(m * 0.9f));
   bool night = cfg.theme == 2;   // always on black (item 212); dim grey, or dark red at night
   uint32_t mk = night ? 0x6a0c09 : 0x808a95, lab = night ? 0x7a0e0b : 0x9aa3b4, tap = night ? 0x5a0a08 : 0x6b7385;
-  drawLogo(dx, dy, 0x000000, mk, mk);
+  drawLogo(dx, dy + LOGO_DOWN, 0x000000, mk, mk);
   // top left: the screen it covers, in capitals (8 Dec 2026, item 41: replaces the clock), e.g. ENGINES, ENGINE ROOM
   if (page >= 0 && page < (int)(sizeof PAGE_NAME / sizeof PAGE_NAME[0])) {
     String n = PAGE_NAME[page]; n.toUpperCase(); txt(F_ITXT, lab, 16 + dx, 36 + dy, n);
