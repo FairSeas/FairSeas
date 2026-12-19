@@ -409,6 +409,12 @@ Settings is always the last screen.
 | Monitor | Anchor, Engines, Engine room |
 | Weather | Weather, Forecast, Sea state |
 
+### Which version it runs
+
+The version is a date, such as `2026.12.18`. You find it at the bottom of **Display setup**, at the top of the display's
+[log page](tools/README.md#all-web-commands) and in the first line of the log after a start. Mention it when you report a
+problem.
+
 ### Password (optional)
 
 A display works without you setting any password. If you want more protection, set your own from a PC, once, with a USB

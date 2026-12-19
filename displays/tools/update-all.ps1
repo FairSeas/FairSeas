@@ -27,7 +27,7 @@ function Get-Info($d) {
   try { return Invoke-RestMethod -Uri "http://$d/info" -TimeoutSec 6 } catch { return $null }
 }
 function Show($d, $i) {
-  if ($i) { "{0,-16} {1,-20} role {2,-10} build {3}  ip {4}  rssi {5}" -f $d, $(if ($i.name) { $i.name } else { '(no name)' }), $i.role, $i.build, $i.ip, $i.rssi }
+  if ($i) { "{0,-16} {1,-20} role {2,-10} version {6}  build {3}  ip {4}  rssi {5}" -f $d, $(if ($i.name) { $i.name } else { '(no name)' }), $i.role, $i.build, $i.ip, $i.rssi, $(if ($i.version) { $i.version } else { '-' }) }
   else { "{0,-16} not reachable" -f $d }
 }
 

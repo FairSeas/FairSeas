@@ -1136,16 +1136,26 @@ void drawOta(int pct) {
   txt(F_SUB, SUBT, 240, 282, pct >= 100 ? String("Restarting\xE2\x80\xA6") : String(pct) + "%  \xC2\xB7  keep the power on", 1);
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
+// Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
+const char *FW_VERSION = "2026.12.18";
+const char *FW_BUILD = __DATE__ " " __TIME__;
+String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
+String logPage();
 const char LOG_PAGE[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>FairSeas log</title>
 <style>body{margin:0;background:#0b111c;color:#dbe6f3;font:13px/1.45 ui-monospace,Consolas,monospace}
 h1{font:600 16px system-ui,sans-serif;margin:0;padding:12px 16px;background:#131b29;border-bottom:1px solid #232b38}
 h1 span{color:#8fa0b6;font-weight:400;margin-left:8px}pre{margin:0;padding:12px 16px;white-space:pre-wrap;word-break:break-word}</style></head>
-<body><h1>FairSeas log<span id="s">live</span></h1><pre id="l">Loading...</pre><script>
+<body><h1>FairSeas log<span>{{who}}</span><span id="s">live</span></h1><pre id="l">Loading...</pre><script>
 let stick=true;addEventListener('scroll',()=>{stick=innerHeight+scrollY>=document.body.scrollHeight-40});
 async function f(){try{const r=await fetch('/log',{cache:'no-store'});document.getElementById('l').textContent=await r.text();
 document.getElementById('s').textContent='live';if(stick)scrollTo(0,document.body.scrollHeight)}catch(e){document.getElementById('s').textContent='offline'}}
 f();setInterval(f,2000);</script></body></html>)HTML";
+String logPage() {   // with the display's name and the version at the top
+  String who = cfg.dname; who.replace("&", "&amp;"); who.replace("<", "&lt;");
+  String h = FPSTR(LOG_PAGE); h.replace("{{who}}", (who.length() ? who + " \xC2\xB7 " : String("")) + FW_VERSION + " \xC2\xB7");
+  return h;
+}
 
 // /screen?z=1: the picture run-length compressed. Format "FSZ1", width u16, height u16, then runs of
 // (count u16, RGB565 pixel u16), little-endian, rows top to bottom. Flat instrument screens shrink 5-15x, so the
@@ -1268,15 +1278,22 @@ void handleResync() {
 // plus how many were unexpected (crash, watchdog, brownout). Shown in /info, so a restart nobody asked for can be found
 // later even when the log has moved on.
 String resetWhy, resetHist; uint32_t resetBad = 0;
+// A planned restart (ESP.restart(): update, new password) sometimes hangs at its very end, until the chip's own 1 s
+// watchdog finishes it: about 1 in 5, measured over USB. Harmless, but it counted as unexpected (items 222, 232). So every
+// planned restart is noted first. A crash or a real watchdog doesn't come through here. The cause isn't known: stopping the
+// panel driver first made no difference (4 of 20 still hung).
+void beforeRestart() { Preferences p; p.begin("boot", false); p.putBool("plan", true); p.end(); }
 void noteReset() {
   static const char *RR[] = {"unknown", "power-on", "external pin", "software restart", "crash (panic)", "interrupt watchdog",
                              "task watchdog", "other watchdog", "deep sleep", "brownout", "SDIO"};
   int rr = (int)esp_reset_reason();
   resetWhy = rr >= 0 && rr <= 10 ? RR[rr] : "?";
-  bool bad = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT || rr == ESP_RST_BROWNOUT;
+  Preferences p; p.begin("boot", false);
+  bool planned = p.getBool("plan", false); if (planned) p.remove("plan");
+  if (planned && rr == ESP_RST_WDT) resetWhy = "software restart, slow";   // it hung at the end and the watchdog finished it
+  bool bad = rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || (rr == ESP_RST_WDT && !planned) || rr == ESP_RST_BROWNOUT;
   char when[24] = "no time"; time_t now = time(nullptr);
   if (now > 1700000000) { struct tm u; gmtime_r(&now, &u); strftime(when, sizeof when, "%Y-%m-%d %H:%M UTC", &u); }
-  Preferences p; p.begin("boot", false);
   resetBad = p.getUInt("bad", 0) + (bad ? 1 : 0); if (bad) p.putUInt("bad", resetBad);
   String h = String(when) + " " + resetWhy, old = p.getString("hist", "");
   if (old.length()) h += "; " + old;
@@ -1287,10 +1304,9 @@ void noteReset() {
 }
 
 // /info: who this display is (no secrets; no login so the update script and the PC can find displays)
-const char *FW_BUILD = __DATE__ " " __TIME__;
 void handleInfo() {
   String s = "{\"name\":\"" + cfg.dname + "\",\"host\":\"" + hostName() + "\",\"role\":\"" + rolesText() +
-             "\",\"build\":\"" + FW_BUILD + "\",\"ip\":\"" + WiFi.localIP().toString() + "\",\"rssi\":" + WiFi.RSSI() +
+             "\",\"version\":\"" + FW_VERSION + "\",\"build\":\"" + FW_BUILD + "\",\"ip\":\"" + WiFi.localIP().toString() + "\",\"rssi\":" + WiFi.RSSI() +
              ",\"uptime_s\":" + (millis() / 1000) + ",\"nmea_age_s\":" + nmeaAgeS() +
              ",\"signalk\":\"" + cfg.skHost + "\",\"signalk_state\":\"" + skStateText() + "\",\"signalk_ip\":\"" + skPeerText() +
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
@@ -1364,7 +1380,7 @@ void startNet() {   // once Wi-Fi is up (also after a later reconnect)
     int pct = min(99, (int)((uint64_t)done * 100 / ref));
     if (pct / 5 != last) { last = pct / 5; drawOta(pct); }
   });
-  web.on("/", []() { if (!logAllowed()) return; web.send_P(200, "text/html", LOG_PAGE); });
+  web.on("/", []() { if (!logAllowed()) return; web.send(200, "text/html", logPage()); });
   web.on("/log", []() { if (!logAllowed()) return; web.sendHeader("Cache-Control", "no-store"); web.send(200, "text/plain; charset=utf-8", Log.text()); });
   web.on("/screen", handleScreen);
   web.on("/gfx", handleGfx); web.on("/bench", handleBench); web.on("/shot", handleShot);   // drawing test (zparts.ino)
@@ -1411,6 +1427,7 @@ void weatherPoll() {   // from loop(): a finished download replaces the weather 
 void setup() {
   allocLists();     // big lists in external memory, before anything uses them (zparts.ino)
   Serial.begin(115200);
+  Serial.printf("FairSeas %s, built %s\n", FW_VERSION, fwBuilt().c_str());
   histRestore();   // trend history kept over a software restart / OTA update (instruments.ino); before anything draws
   loadConfig();
   loadOtaPassword();
@@ -1422,6 +1439,7 @@ void setup() {
   Wire.begin(PIN_SDA, PIN_SCL, 400000);
   tAddr = i2cHas(0x5D) ? 0x5D : i2cHas(0x14) ? 0x14 : 0;
   Serial.printf("GT911 address: 0x%02X\n", tAddr);
+  esp_register_shutdown_handler(beforeRestart);   // runs at ESP.restart() only
   drawSplash(); panelFlush(); setBacklight(cfg.bright);   // FairSeas logo splash while starting up (saver.ino)
   uint32_t splashAt = millis();
 

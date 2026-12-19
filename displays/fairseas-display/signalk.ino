@@ -147,8 +147,26 @@ int skNotesCopy(Alert *out, int max) {
 // standstill saver ignores the WS85 (8 Dec 2026), saver.ino
 const char *skUpdSrc = nullptr;
 volatile uint32_t skWindOtherAt = 0;
+// After connecting, Signal K first sends the last value it has of everything, however old: an engine "started" left by the
+// emulator hours ago, then the real "stopped", which looked like an engine just switched off (items 228, 232). So for the
+// first 15 s the engine readings older than 30 s are left out. "Now" is the server's own clock, from its hello message.
+static int64_t skSrvS = 0; static uint32_t skSrvAt = 0; static bool skUpdOld = false;
+static int64_t skTime(const char *s) {   // "2026-12-18T17:15:24.451Z" -> seconds, 0 = not a time
+  int y, mo, d, h, mi, se; if (!s || sscanf(s, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &se) != 6) return 0;
+  y -= mo <= 2; int era = y / 400, yoe = y - era * 400, doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return ((int64_t)era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se;
+}
+static bool skOldAtStart(const char *ts) {
+  int64_t t = skTime(ts); if (!t || !skSrvS || millis() - skSrvAt > 15000) return false;
+  return skSrvS + (int64_t)((millis() - skSrvAt) / 1000) - t > 30;
+}
+static bool skEnginePath(const char *p) {   // not the learned vibration and the gear: those may only be sent when they change
+  if (!strncmp(p, "propulsion.", 11)) return !strstr(p, ".vibration.") && !strstr(p, ".gear");
+  return !strncmp(p, "electrical.alternators.", 23) || !strncmp(p, "environment.bilge.", 18);
+}
 void skValue(const char *p, JsonVariant v) {
   if (!p) return;
+  if (skUpdOld && skEnginePath(p)) return;
   if (!strncmp(p, "environment.wind.", 17) && !(skUpdSrc && !strcmp(skUpdSrc, "fairseas-ecowitt.ws85"))) { skWindOtherAt = millis(); if (!skWindOtherAt) skWindOtherAt = 1; }
   if (!strncmp(p, "notifications.", 14)) { if (v.is<JsonObject>()) skNote(p + 14, v); return; }
   if (!strncmp(p, "propulsion.", 11)) { skEngine(p + 11, v); return; }
@@ -215,12 +233,12 @@ void skDelta(const char *json, size_t len) {
   JsonDocument doc;
   if (deserializeJson(doc, json, len)) return;
   JsonArray ups = doc["updates"].as<JsonArray>();
-  if (ups.isNull()) return;   // the server's hello message, or something else
+  if (ups.isNull()) { int64_t t = skTime(doc["timestamp"].as<const char *>()); if (t) { skSrvS = t; skSrvAt = millis(); } return; }   // the server's hello message (with its time), or something else
   for (JsonObject u : ups) {
-    skUpdSrc = u["$source"].as<const char *>();
+    skUpdSrc = u["$source"].as<const char *>(); skUpdOld = skOldAtStart(u["timestamp"].as<const char *>());
     for (JsonObject val : u["values"].as<JsonArray>()) skValue(val["path"].as<const char *>(), val["value"]);
   }
-  skUpdSrc = nullptr;
+  skUpdSrc = nullptr; skUpdOld = false;
 }
 
 // ---------------------------------------------------------------- minimal WebSocket client (RFC 6455)

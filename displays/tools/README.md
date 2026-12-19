@@ -175,7 +175,7 @@ In Windows PowerShell, write `curl.exe` instead of `curl`.
 | Address | Login | Gives |
 |---|---|---|
 | `/info` | No | Name, version, data source, alarm settings, memory, restarts |
-| `/` | Only with [your own password](#your-own-password-optional) | The display's log, live |
+| `/` | Only with [your own password](#your-own-password-optional) | The display's log, live, with its name and version at the top |
 | `/log` | Only with your own password | The same log as plain text |
 | `/notifications` | Yes | Alerts now and today, as JSON |
 
@@ -186,7 +186,8 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | Field | Meaning |
 |---|---|
 | `name`, `host`, `role` | Display name, its name on the network, and its roles |
-| `build` | When its software was built |
+| `version` | Which FairSeas software it runs, as a date: `2026.12.18` |
+| `build` | When this copy was built. If you build an older version today, this is today |
 | `ip`, `rssi` | Address and Wi-Fi strength in dBm. Closer to 0 is stronger |
 | `uptime_s` | Seconds since it started |
 | `nmea_age_s` | Seconds since the last NMEA 0183 data |
@@ -200,7 +201,7 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | `rot` | How far the picture is turned, in degrees |
 | `anchor_watch` | State of the anchor watch, `off` when it is not used |
 | `reset`, `restarts` | Why it last started, and the latest 6 starts with their time |
-| `unexpected_restarts` | Starts after a crash, a watchdog or low voltage. A planned restart is sometimes counted too |
+| `unexpected_restarts` | Starts after a crash, a watchdog or low voltage. Planned restarts are not counted. Before version 2026.12.18 some were |
 | `sk_notes_dropped` | Signal K notifications it had no room for |
 
 ### See and control

@@ -578,6 +578,7 @@ void drawDisplaySetup() {
     int p = PAGE_ORDER[i];
     checkTile(pageTile(i), PAGE_NAME[p], (cfg.pageMask >> p) & 1, roleAllows(p));
   }
+  txt(F_SUB, MUT, pageTile(13).x + 14, pageTile(13).y + 20, String("Version ") + FW_VERSION);   // the free place after the last screen (item 230)
   if (rotAskAt) {   // Keep / Turn back box over the list
     cv->fillRoundRect(40, 160, 400, 180, 16, C(0xd9a752)); cv->fillRoundRect(42, 162, 396, 176, 15, C(0x0f1a24));
     txt(F_ROW, TXT, 240, 205, "Screen turned to " + String(cfg.rot) + "\xC2\xB0", 1);
