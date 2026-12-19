@@ -403,8 +403,13 @@ Settings is always the last screen.
 | Monitor | Anchor, Engines, Engine room |
 | Weather | Weather, Forecast, Sea state |
 
-## What the displays share
+### Password (optional)
 
+A display works without you setting any password. If you want more protection, set your own from a PC, once, with a USB
+cable. The display's log then asks for it too. Pictures, remote control and updates from a PC always need a password.
+[How to set it, log in and remove it](tools/README.md#your-own-password-optional).
+
+## What the displays share
 | The same on all displays | Separate on each display |
 |---|---|
 | Anchor: dropped or raised, position, circle, rode | Units, colors and brightness |

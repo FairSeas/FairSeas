@@ -3,6 +3,7 @@
 See a display on your laptop, control it, take pictures, update it and test it, without touching it.
 
 - [Before you start](#before-you-start)
+- [Your own password (optional)](#your-own-password-optional)
 - [Screen mirror](#screen-mirror)
 - [Pictures of a screen](#pictures-of-a-screen)
 - [Update over Wi-Fi](#update-over-wi-fi)
@@ -18,10 +19,50 @@ The scripts are for Windows PowerShell. The [web commands](#all-web-commands) wo
 - Most commands need a login: user `fairseas` and the display's update password.
 - Save that password, and nothing else, in `Documents\fairseas-ota-password.txt`. The scripts read it and never show it.
   Use `-PasswordFile` if you keep it somewhere else.
-- To give all displays the same password, connect each one by USB once and run `.\set-ota-password.ps1`.
+- To give all displays the same password, connect each one by USB once and run `.\set-ota-password.ps1`. See
+  [your own password](#your-own-password-optional).
 - The addresses here are examples. Find a display's own address in your router, or open `http://<display>/info`.
 - The connection is not encrypted. Use it on your own network only, and never open a display to the internet.
 
+## Your own password (optional)
+
+You choose how protected a display is:
+
+| | Without your own password | With your own password |
+|---|---|---|
+| The log | Open to anyone on the network | Asks for the login |
+| Pictures, remote touch, setup and updates | Ask for a random password that the display made itself | Ask for your password |
+
+**To set one:**
+
+1. Write a password of 8 to 64 characters in a new text file, and nothing else. Save it as `fairseas-ota-password.txt` in
+   your Documents folder. Don't use your Wi-Fi password: guests know it, and this connection is not encrypted.
+2. Connect the display to the PC with a USB data cable.
+3. In PowerShell, in this folder, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\set-ota-password.ps1
+```
+
+The display restarts and remembers the password, also after updates. Repeat steps 2 and 3 for each display. Unplug other
+USB boards first, such as the GPS box, or name the port with `-Port COM12`.
+
+**To remove it,** add `-Remove` to the same command. The display makes a new random password, and the log is open again.
+
+**To log in with a browser,** open `http://<display>/` and enter:
+
+| | |
+|---|---|
+| User | `fairseas`, all lowercase |
+| Password | The one in your password file |
+
+**Forgotten it, or lost the computer?** Connect the display by USB to any computer and set a new one the same way. You don't
+need the old password, and all settings are kept. Keep a copy somewhere else, such as a password manager on your phone.
+
+**Without a password of your own,** you can read the random one over USB: open the Serial Monitor in Arduino IDE at 115200
+baud and restart the display. It is on the line that starts with `OTA password:`.
+
+Anyone who can reach the USB port can read or change the password. That also means you can't lock yourself out.
 ## Screen mirror
 
 Shows a display live in the browser and lets you control it with the mouse.
@@ -133,12 +174,11 @@ In Windows PowerShell, write `curl.exe` instead of `curl`.
 | Address | Login | Gives |
 |---|---|---|
 | `/info` | No | Name, version, data source, alarm settings, memory, restarts |
-| `/` | No | The display's log, live |
-| `/log` | No | The same log as plain text |
+| `/` | Only with [your own password](#your-own-password-optional) | The display's log, live |
+| `/log` | Only with your own password | The same log as plain text |
 | `/notifications` | Yes | Alerts now and today, as JSON |
 
-The log includes the Wi-Fi name and the place you chose, and anyone on the network can read it. Remove them before you
-share a log.
+The log includes the Wi-Fi name, the place you chose and the anchor's position. Remove them before you share a log.
 
 ### See and control
 
@@ -211,7 +251,8 @@ Settings and Notifications are always there, so `screens` only takes 1 to 13.
 
 ### Over USB
 
-Send `otapw:<new password>` (8 to 64 characters) at 115200 baud to change the update password. The display restarts.
+Send `otapw:<new password>` (8 to 64 characters) at 115200 baud to change the update password, or
+`otapw:none` to remove it. The display restarts.
 
 ## Other files
 

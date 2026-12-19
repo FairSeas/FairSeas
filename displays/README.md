@@ -55,7 +55,7 @@ moisture. [How to do it](../README.md#protected-against-salt-and-moisture).
 
 | Script | Does |
 |---|---|
-| `tools/set-ota-password.ps1` | Gives a display on USB the shared update password |
+| `tools/set-ota-password.ps1` | Sets or removes your own password on a display, over USB ([optional](tools/README.md#your-own-password-optional)) |
 | `tools/update-all.ps1` | Updates all displays in `displays.txt` over Wi-Fi |
 | `tools/get-screen.ps1` | Saves a picture of what a display shows |
 | `tools/screen-mirror.ps1` | Shows a display live on the PC |

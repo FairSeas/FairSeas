@@ -1111,9 +1111,11 @@ HTTPUpdateServer httpUpdater;   // PC pushes firmware: curl -u fairseas:<pw> -F 
 bool netUp = false, otaActive = false; uint32_t otaLast = 0;
 String otaPw;   // random, made on first boot, kept in NVS; printed only on USB serial; "otapw:..." over USB changes it
 
+bool otaPwOwn = false;   // the owner set a password over USB: then the log asks for it too (item 220); else the log is open
+
 void loadOtaPassword() {   // before the display starts, so this flash write can't disturb the picture
   Preferences p; p.begin("fairseas", false);
-  otaPw = p.getString("otapw", "");
+  otaPw = p.getString("otapw", ""); otaPwOwn = p.getBool("otaown", false);
   if (otaPw.length() < 8) {
     const char *cs = "abcdefghjkmnpqrstuvwxyz23456789"; otaPw = "";
     for (int i = 0; i < 12; i++) otaPw += cs[esp_random() % 31];
@@ -1334,6 +1336,10 @@ void handleSetup() {
   saveConfig(); render();
   handleInfo();
 }
+bool logAllowed() {   // "/" and "/log": open, unless the owner set a password
+  if (!otaPwOwn || web.authenticate("fairseas", otaPw.c_str())) return true;
+  web.requestAuthentication(); return false;
+}
 void startNet() {   // once Wi-Fi is up (also after a later reconnect)
   if (netUp || WiFi.status() != WL_CONNECTED) return;
   ArduinoOTA.setHostname(hostName().c_str());
@@ -1356,8 +1362,8 @@ void startNet() {   // once Wi-Fi is up (also after a later reconnect)
     int pct = min(99, (int)((uint64_t)done * 100 / ref));
     if (pct / 5 != last) { last = pct / 5; drawOta(pct); }
   });
-  web.on("/", []() { web.send_P(200, "text/html", LOG_PAGE); });
-  web.on("/log", []() { web.sendHeader("Cache-Control", "no-store"); web.send(200, "text/plain; charset=utf-8", Log.text()); });
+  web.on("/", []() { if (!logAllowed()) return; web.send_P(200, "text/html", LOG_PAGE); });
+  web.on("/log", []() { if (!logAllowed()) return; web.sendHeader("Cache-Control", "no-store"); web.send(200, "text/plain; charset=utf-8", Log.text()); });
   web.on("/screen", handleScreen);
   web.on("/gfx", handleGfx); web.on("/bench", handleBench); web.on("/shot", handleShot);   // drawing test (zparts.ino)
   web.on("/touch", handleTouch);
@@ -1447,8 +1453,12 @@ void usbCommandPoll() {
     if (c != '\n') { if (line.length() < 80) line += c; continue; }
     if (line.startsWith("otapw:")) {
       String pw = line.substring(6); pw.trim();
+      if (pw == "none") {   // "otapw:none": forget the owner's password; a new random one is made at the restart, the log is open
+        Preferences p; p.begin("fairseas", false); p.remove("otapw"); p.remove("otaown"); p.end();
+        Serial0.println("OTA password removed, restarting"); Serial0.flush(); delay(200); ESP.restart();
+      }
       if (pw.length() >= 8 && pw.length() <= 64) {
-        Preferences p; p.begin("fairseas", false); p.putString("otapw", pw); p.end();
+        Preferences p; p.begin("fairseas", false); p.putString("otapw", pw); p.putBool("otaown", true); p.end();
         Serial0.println("OTA password set, restarting"); Serial0.flush(); delay(200); ESP.restart();
       } else Serial0.println("OTA password not set: needs 8-64 characters");
     }
