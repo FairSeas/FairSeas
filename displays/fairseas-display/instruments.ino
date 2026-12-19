@@ -623,7 +623,7 @@ void drawSpeedPage() {
 void speedCancelConfirm() { dAlarmEdit = false; reefPopClose(); anchorPopClose(); engDetailClose(); }   // close instrument pop-ups when swiping away
 // unit changes only from a tap on the title (top-left), so stray taps elsewhere don't switch units
 const Btn B_TITLE{0, 0, 330, 72};
-void speedTap(int x, int y) { if (!B_TITLE.hit(x, y)) return; cfg.su = (cfg.su + 1) % 3; render(); saveConfig(); }   // kts -> mph -> km/h
+void speedTap(int x, int y) { if (cfg.uLock || !B_TITLE.hit(x, y)) return; cfg.su = (cfg.su + 1) % 3; render(); saveConfig(); }   // kts -> mph -> km/h
 
 // Depth: big depth, logarithmic trend, alarm bell top right (red = on, grey = off).
 // Tap anywhere to switch m <-> ft; tap the bell to set the alarm (0 = off, up to 10 m).
@@ -728,7 +728,7 @@ void depthTap(int x, int y) {
     return;
   }
   if (B_DBELL.hit(x, y)) { dAlarmVal = cfg.alarmOn ? min(cfg.shallow, DA_MAX) : 0; dAlarmEdit = true; dAlarmAt = millis(); render(); return; }
-  if (B_TITLE.hit(x, y)) { cfg.hu ^= 1; render(); saveConfig(); }   // title: m <-> ft (shared with the Sea screen)
+  if (!cfg.uLock && B_TITLE.hit(x, y)) { cfg.hu ^= 1; render(); saveConfig(); }   // title: m <-> ft (shared with the Sea screen)
 }
 // ---------------------------------------------------------------- True wind: same layout as Speed and Depth
 // TWS as the big centred number inside a north-up compass; a yellow arrow on the ring shows where the
@@ -798,7 +798,7 @@ void drawWindCompassView() {
   trendLabels();
   noDataPill();
 }
-void trueWindTap(int x, int y) { if (!B_TITLE.hit(x, y)) return; cfg.wu = (cfg.wu + 1) % 4; render(); saveConfig(); }   // kts -> km/h -> mph -> m/s (shared with Weather)
+void trueWindTap(int x, int y) { if (cfg.uLock || !B_TITLE.hit(x, y)) return; cfg.wu = (cfg.wu + 1) % 4; render(); saveConfig(); }   // kts -> km/h -> mph -> m/s (shared with Weather)
 
 // ---------------------------------------------------------------- Apparent wind: same layout as the others
 // AWS as the big centred number inside a boat-relative ring (bow at the top, 0..180 each side, red/green
@@ -974,7 +974,7 @@ void drawCombinedPage() {
 void combinedTap(int x, int y) {
   if (windModeHit(x, y)) { windViewCycle(); return; }
   if (B_TITLE.hit(x, y)) { trueWindTap(x, y); return; }
-  if (y >= CB_LBL_Y - 40) {
+  if (!cfg.uLock && y >= CB_LBL_Y - 40) {
     if (x < 240) { cfg.su = (cfg.su + 1) % 3; render(); saveConfig(); }   // kts -> mph -> km/h
     else { cfg.hu ^= 1; render(); saveConfig(); }                           // m <-> ft
   }
@@ -1066,9 +1066,10 @@ void drawPositionPage() {
   noDataPill();
 }
 void positionTap(int x, int y) {
-  if (y >= 72 && y < 230) { cfg.posFmt = (cfg.posFmt + 1) % 3; render(); saveConfig(); return; }   // position: next format
+  if (!cfg.uLock && y >= 72 && y < 230) { cfg.posFmt = (cfg.posFmt + 1) % 3; render(); saveConfig(); return; }   // position: next format
   if (y < 240) return;
   if (x < 160) windModeToggle();                                          // AWS <-> TWS
+  else if (cfg.uLock) return;
   else if (x < 320) { cfg.su = (cfg.su + 1) % 3; render(); saveConfig(); }   // kts -> mph -> km/h
   else { cfg.hu ^= 1; render(); saveConfig(); }                          // m <-> ft
 }

@@ -280,5 +280,5 @@ void drawEngineRoomPage() {
 void engineRoomTap(int x, int y) {
   if (y < 50 && sboxCount > 1) { sboxSel = (sboxSel + 1) % sboxCount; render(); return; }   // title: next box
   bool onProbes = sensProbesOn(sboxSel) && y >= sbProbeY() - 4 && y < sbProbeY() + 56;
-  if ((y >= sbY(0) && y < sbY(0) + SB_H) || onProbes) { cfg.tu ^= 1; saveConfig(); render(); }   // temperature / probes: C <-> F
+  if (!cfg.uLock && ((y >= sbY(0) && y < sbY(0) + SB_H) || onProbes)) { cfg.tu ^= 1; saveConfig(); render(); }   // temperature / probes: C <-> F
 }

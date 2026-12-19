@@ -148,16 +148,17 @@ A display that gets its data from Signal K ignores data sent straight to it. Use
 
 ## Test the shared settings
 
-Displays share the sail plan, the alarm settings and more with each other. `sync-test.ps1` listens in, or acts as one more
+Displays share the sail plan, the alarm settings, the units and more with each other. `sync-test.ps1` listens in, or acts as one more
 display.
 
 ```powershell
 .\sync-test.ps1 -Listen 60 -Broadcast 192.168.1.255       # show the messages for 60 seconds
 .\sync-test.ps1 -Ask -Broadcast 192.168.1.255             # ask all displays for their settings
+.\sync-test.ps1 -Units "0,0,0,0,0,0,0,0" -Broadcast 192.168.1.255   # set the units on all displays
 ```
 
-With `-Sail`, `-Reef`, `-Mute`, `-Alarm` or `-Shallow`, it **changes the settings on every display**, alarms included. Use
-those only for testing.
+The eight numbers for `-Units` are explained at the top of the script. With `-Units`, `-Sail`, `-Reef`, `-Mute`, `-Alarm` or `-Shallow`,
+it **changes the settings on every display**, alarms included. Use those only for testing.
 
 ## All web commands
 
@@ -180,8 +181,29 @@ In Windows PowerShell, write `curl.exe` instead of `curl`.
 
 The log includes the Wi-Fi name, the place you chose and the anchor's position. Remove them before you share a log.
 
-### See and control
+### What /info tells you
 
+| Field | Meaning |
+|---|---|
+| `name`, `host`, `role` | Display name, its name on the network, and its roles |
+| `build` | When its software was built |
+| `ip`, `rssi` | Address and Wi-Fi strength in dBm. Closer to 0 is stronger |
+| `uptime_s` | Seconds since it started |
+| `nmea_age_s` | Seconds since the last NMEA 0183 data |
+| `signalk`, `signalk_state`, `signalk_ip` | Signal K server, the connection, and the address it found |
+| `signalk_age_s`, `signalk_values` | Seconds since the last Signal K value, and how many came in |
+| `free_internal`, `min_internal`, `big_internal` | Free memory in bytes: now, the lowest so far, and the largest piece |
+| `page`, `start` | [Screen](#screen-numbers) showing now, and the start screen |
+| `screens` | The screens switched on, as a hexadecimal number with one bit per screen |
+| `sail`, `reef_alarm` | Sail plan as a number, and reef alarm on (1) or off (0) |
+| `shallow_alarm`, `shallow_m` | Shallow alarm on or off, and its depth in meters |
+| `rot` | How far the picture is turned, in degrees |
+| `anchor_watch` | State of the anchor watch, `off` when it is not used |
+| `reset`, `restarts` | Why it last started, and the latest 6 starts with their time |
+| `unexpected_restarts` | Starts after a crash, a watchdog or low voltage. A planned restart is sometimes counted too |
+| `sk_notes_dropped` | Signal K notifications it had no room for |
+
+### See and control
 | Address | Does |
 |---|---|
 | `/screen` | The picture as a BMP file. `?z=1` gives the compact format the scripts use |
@@ -230,11 +252,11 @@ Add one of these to `/screen`. It shows in that one picture, and the display the
 | `/update` | Page for uploading new firmware |
 | `/gfx?theme=1` | Colors until the next change: 0 Normal, 1 Day, 2 Night |
 | `/gfx?page=5` | Changes screen |
-| `/gfx` | Drawing times and free memory |
+| `/gfx` | Drawing times and free memory. `?reset=1` starts measuring again |
 | `/gfx?demo=1` | Made-up moving values, for measuring. `demo=0` ends it |
-| `/bench?page=4&n=50` | Draws a screen 50 times with made-up values and gives the times. The display waits meanwhile |
-| `/shot?page=3` | Old and new drawing of the same moment, in the compact format |
-| `/resync?mode=2` | Restarts the panel if the picture has shifted sideways |
+| `/bench?page=4&n=50` | Draws a screen 50 times with made-up values and gives the times. The display waits meanwhile. Also takes `mode`, `theme`, `move=1` (values that move) and `pic=1` (the picture instead of the times) |
+| `/shot?page=3` | Old and new drawing of the same moment, in the compact format. Also takes `theme`, `nodata=1` (as if no data came in) and `alert=1` to `4` (a made-up watch, alarm, emergency, or all three) |
+| `/resync?mode=7` | Puts the picture back if it has shifted sideways. 7 rebuilds the panel driver. 1, 2, 3, 4 and 6 are milder, for testing; 2 is used if you leave `mode` out |
 
 Use `demo`, `bench` and `shot` for testing only, not while you depend on the display.
 

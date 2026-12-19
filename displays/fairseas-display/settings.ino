@@ -18,6 +18,7 @@ void loadConfig() {
   cfg.lon   = prefs.getFloat("lon", DEF_LON);
   cfg.tzoff = prefs.getInt("tz", DEF_TZOFF);
   cfg.bright = constrain(prefs.getInt("bright", 100), 5, 100);
+  cfg.uLock = prefs.getInt("uLock", 0) & 1;
   cfg.tu = prefs.getInt("tu", 0) & 1; cfg.wu = constrain(prefs.getInt("wu", 0), 0, 3);
   cfg.ru = prefs.getInt("ru", 0) & 1; cfg.vu = prefs.getInt("vu", 0) & 1; cfg.hu = prefs.getInt("hu", 0) & 1;
   cfg.su = constrain(prefs.getInt("su", 0), 0, 2);
@@ -109,6 +110,7 @@ void saveConfigNow() {
   if (cfg.lon != lastSaved.lon)     { prefs.putFloat("lon", cfg.lon); n++; }
   if (cfg.tzoff != lastSaved.tzoff) { prefs.putInt("tz", cfg.tzoff); n++; }
   if (cfg.bright != lastSaved.bright) { prefs.putInt("bright", cfg.bright); n++; }
+  if (cfg.uLock != lastSaved.uLock) { prefs.putInt("uLock", cfg.uLock); n++; }
   if (cfg.tu != lastSaved.tu) { prefs.putInt("tu", cfg.tu); n++; }
   if (cfg.wu != lastSaved.wu) { prefs.putInt("wu", cfg.wu); n++; }
   if (cfg.ru != lastSaved.ru) { prefs.putInt("ru", cfg.ru); n++; }
@@ -223,30 +225,28 @@ void lockIcon(int x, int y) {   // padlock, top-left at (x,y), 14x16
 }
 
 // ---------------------------------------------------------------- Settings page (screen 3)
-const Btn B_WIFI{22, 186, 220, 46}, B_LOC{22, 386, 240, 46}, B_DISPSET{288, 15, 176, 42}, B_EMUSET{164, 15, 116, 42};
+const int WIFI_Y = 72, LOC_Y = 230, SET_H = 150;          // the two cards
+const Btn B_WIFI{22, WIFI_Y + 88, 240, 46}, B_LOC{22, LOC_Y + 88, 240, 46}, B_ULOCK{8, 388, 380, 56}, B_DISPSET{288, 15, 176, 42}, B_EMUSET{164, 15, 116, 42};
 const int CARD_W = 380;   // Wi-Fi / Location card width (the brightness slider takes the rest)
 void settingsDrawPage() {
   txt(F_TITLE, MUT, 16, 34, "SETTINGS");   // same title style as the other screens (no clock: the button sits there)
   button(B_DISPSET, "Display setup", false);   // name, role, screens on this display
   button(B_EMUSET, "Emulator", false);         // the boat emulator on the Pi (simulator.ino)
 
-  // Wi-Fi card (narrowed to leave room for the brightness slider)
-  card(8, 72, CARD_W, 172, 16); label(8, 72, "WI-FI");
-  bool on = WiFi.status() == WL_CONNECTED;
-  txt(F_ROW, TXT, 22, 72 + 62, fitText(F_ROW, cfg.ssid.length() ? cfg.ssid : String("No network saved"), CARD_W - 74));
-  String st = on ? "Connected \xC2\xB7 " + WiFi.localIP().toString() : (cfg.ssid.length() ? String("Not connected") : String("Choose a network"));
-  txt(F_SUB, on ? 0x7bd56f : 0xffb347, 22, 72 + 92, fitText(F_SUB, st, CARD_W - 30));
-  if (on) signalBars(8 + CARD_W - 44, 72 + 62, WiFi.RSSI());
+  // Wi-Fi and Location: two equal cards (narrowed to leave room for the brightness slider), each a name and a button
+  card(8, WIFI_Y, CARD_W, SET_H, 16); label(8, WIFI_Y, "WI-FI");
+  bool on = WiFi.status() == WL_CONNECTED, saved = cfg.ssid.length() > 0;
+  String st = on ? WiFi.localIP().toString() : saved ? String("Not connected") : String();   // after the name: address in green, or amber (item 226)
+  int stW = st.length() ? textW(F_SUB, st) + 14 : 0;
+  int e = txt(F_ROW, TXT, 22, WIFI_Y + 64, fitText(F_ROW, saved ? cfg.ssid : String("No network saved"), CARD_W - 28 - stW));
+  if (stW) txt(F_SUB, on ? 0x7bd56f : 0xffb347, e + 14, WIFI_Y + 64, st);
+  if (on) signalBars(8 + CARD_W - 40, WIFI_Y + 38, WiFi.RSSI());   // level with the sun on the slider
   button(B_WIFI, "Change Wi-Fi", true);
 
-  // Location card
-  card(8, 252, CARD_W, 192, 16); label(8, 252, "LOCATION");
-  txt(F_ROW, TXT, 22, 252 + 62, fitText(F_ROW, cfg.place, CARD_W - 30));
-  char ll[48]; snprintf(ll, sizeof ll, "%.3f\xC2\xB0%c, %.3f\xC2\xB0%c", fabsf(cfg.lat), cfg.lat >= 0 ? 'N' : 'S', fabsf(cfg.lon), cfg.lon >= 0 ? 'E' : 'W');
-  txt(F_SUB, SUBT, 22, 252 + 92, ll);
-  int off = cfg.tzoff; char tz[24]; snprintf(tz, sizeof tz, "Time zone UTC%+d%s", off / 3600, off % 3600 ? ":30" : "");
-  txt(F_SUB, SUBT, 22, 252 + 118, tz);
+  card(8, LOC_Y, CARD_W, SET_H, 16); label(8, LOC_Y, "LOCATION");
+  txt(F_ROW, TXT, 22, LOC_Y + 64, fitText(F_ROW, cfg.place, CARD_W - 28));
   button(B_LOC, "Change location", true);
+  checkTile(B_ULOCK, "Units locked", cfg.uLock, true);   // taps on the screens then leave the units alone (item 224)
 
   drawBrightness();
 }
@@ -287,6 +287,7 @@ void settingsPageTap(int x, int y) {
   if (B_EMUSET.hit(x, y)) { emuOpen(); return; }
   if (B_WIFI.hit(x, y)) wifiScan();
   else if (B_LOC.hit(x, y)) openKeyboard(1, "");
+  else if (B_ULOCK.hit(x, y)) { cfg.uLock ^= 1; Serial.printf("Units %s\n", cfg.uLock ? "locked" : "unlocked"); saveConfig(); render(); }
 }
 
 // ---------------------------------------------------------------- busy overlay (blocking work)

@@ -670,7 +670,7 @@ void anchorTap(int x, int y) {
     return;
   }
   if (anchorHoldTarget(x, y)) { toast(cfg.anchorOn ? "Hold the anchor to raise it" : "Hold the anchor to drop it"); return; }
-  if (y >= CB_LBL_Y - 40 && (x < 160 || x >= 320)) { cfg.hu ^= 1; render(); saveConfig(); return; }   // RODE / DEPTH: m <-> ft
+  if (!cfg.uLock && y >= CB_LBL_Y - 40 && (x < 160 || x >= 320)) { cfg.hu ^= 1; render(); saveConfig(); return; }   // RODE / DEPTH: m <-> ft
   if (y >= CB_LBL_Y - 40) return;   // SCOPE: nothing to switch
   if (y >= 84) {   // the plot: radius / rode / auto pop-up
     anPop = true; anPopRad = cfg.aRad; anPopAhead = rodeMToUnit(cfg.aAhead > 0 ? cfg.aAhead : 30); anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }

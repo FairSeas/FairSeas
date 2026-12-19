@@ -39,7 +39,12 @@ kind of value.
 | Visibility | km, nm | Visibility on Weather |
 | Position | 48° 28.779', then 48° 28' 46.7", then 48.47965° | The position |
 
-Each display has its own units, so the helm can show feet while the saloon shows meters.
+All displays share the same units: change one, and the others follow. They need to be on the same Wi-Fi network and have this
+version or newer.
+
+**Done choosing? Lock them.** Tap **Units locked** on the [Settings](#settings) screen, so a stray tap can't turn meters into
+feet. The lock also holds the position format, and applies to all displays. Wind views, logs and alarm settings still work by
+tapping. Tap **Units locked** again to change a unit.
 
 ### How numbers are shown
 
@@ -385,6 +390,7 @@ Settings is always the last screen.
 |---|---|
 | Change Wi-Fi | Choose a network and type its password |
 | Change location | Search for the place used for weather, or pick a previous one |
+| Units locked | Keeps taps on the screens from changing [units](#units). Off at first |
 | Slider on the right | Brightness |
 | Display setup | Name, direction, roles and screens |
 | Emulator | Simulated boat data from the [boat emulator](../pi/emulator/README.md) on the Raspberry Pi |
@@ -412,10 +418,11 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 ## What the displays share
 | The same on all displays | Separate on each display |
 |---|---|
-| Anchor: dropped or raised, position, circle, rode | Units, colors and brightness |
+| Anchor: dropped or raised, position, circle, rode | Colors and brightness |
 | Shallow alarm: on or off, depth | Wind view, and log on or off |
 | Sail plan, and reef alarm on or off | Name, roles, screens and start screen |
 | Silence for the reef alarm | Silence for other alarms |
+| Units, position format, and units locked or not | |
 
 They must be on the same Wi-Fi network.
 

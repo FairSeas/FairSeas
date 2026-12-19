@@ -204,6 +204,17 @@ These addresses give the same readings as JSON:
 | `http://<box-address>/compass` | Heading, heel, pitch, raw sensor values and calibration |
 | `http://<box-address>/info` | Firmware date, Wi-Fi strength and which sensors answer |
 
+These do the same as the buttons on the [status page](#status-and-calibration-page). They **change the compass**, and need no
+login, so keep the box on your own network:
+
+| Address | Does |
+|---|---|
+| `/cal?do=start`, `start3d`, `finish`, `cancel` | Circle or 3D calibration: start, finish or cancel |
+| `/mount?heading=123` | Sets the mounting offset, so the box shows this magnetic heading now |
+| `/mount?deg=5` | Sets the mounting offset itself, in degrees |
+| `/dev?heading=90` | Records the real magnetic heading you are steering now in the deviation card |
+| `/dev?do=clear` | Clears the deviation card |
+
 ## If something is wrong
 
 | You see | Try |

@@ -5,13 +5,16 @@
 //   (the anchor fields came later; displays with older firmware ignore them)
 // <from> = this display's id (end of its MAC), so a display ignores its own messages. A display sends when one of
 // these changes on it (tap), and at start-up asks the others with $PFSRQ,<from>*cs; any display answers with its
-// state. The newest message wins. Units, screens and role stay per display.
+// state. The newest message wins. Screens, role, colors and brightness stay per display.
+//   $PFSUN,<from>,<seq>,<locked 0/1>,<temp>,<wind>,<rain>,<visibility>,<depth>,<speed>,<position format>*cs
+//   Units and the units lock (items 224, 225), sent the same way. Displays with older firmware ignore it.
 const int SYNC_PORT = 1458;
 WiFiUDP syncUdp; bool syncUp = false;
 char syncId[8] = "";
 uint32_t syncSeq = 0, syncSig = 0, syncAskAt = 0;
 bool syncAsked = false;
 uint32_t syncResendAt = 0; char syncResend[160] = "";
+uint32_t unitSig = 0, unitResendAt = 0; char unitResend[64] = "";
 
 uint32_t syncSignature() {   // changes whenever any synced value changes
   uint32_t mute = reefMuted ? (reefMuteUntil | 1) : 0;   // the mute's end time: fixed while it runs, so the countdown isn't a change
@@ -63,6 +66,28 @@ void syncPiWatch(char **f, int n) {
     if (millis() - piAwMisSince > 4000 && (!piAwFixAt || millis() - piAwFixAt > 5000)) { piAwFixAt = millis() | 1; syncSendPiFix(); }
   }
 }
+uint32_t unitSignature() { return cfg.uLock | cfg.tu << 1 | cfg.wu << 2 | cfg.ru << 4 | cfg.vu << 5 | cfg.hu << 6 | cfg.su << 7 | cfg.posFmt << 9; }
+void unitSend(const char *why) {
+  snprintf(unitResend, sizeof unitResend, "PFSUN,%s,%lu,%d,%d,%d,%d,%d,%d,%d,%d", syncId, (unsigned long)++syncSeq, cfg.uLock, cfg.tu, cfg.wu, cfg.ru, cfg.vu, cfg.hu, cfg.su, cfg.posFmt);
+  syncSendLine(unitResend); unitResendAt = (millis() + 200) | 1;   // UDP can drop: send twice
+  Serial.printf("Units sent (%s): %s\n", why, unitResend);
+}
+void unitApply(char **f, int n) {
+  static uint32_t lastSeq = 0; static char lastFrom[8] = "";
+  if (n < 11) return;
+  uint32_t seq = strtoul(f[2], nullptr, 10);
+  if (!strcmp(f[1], lastFrom) && seq == lastSeq) return;   // the repeat of a message already applied
+  int v[8]; const int top[8] = {1, 1, 3, 1, 1, 1, 2, 2};
+  for (int i = 0; i < 8; i++) { v[i] = atoi(f[3 + i]); if (!isdigit((unsigned char)f[3 + i][0]) || v[i] > top[i]) return; }   // not valid: ignore all of it
+  strncpy(lastFrom, f[1], sizeof lastFrom - 1); lastSeq = seq;
+  if (v[5] != cfg.hu) anchorPopClose();   // the rode being set there is in the old unit
+  cfg.uLock = v[0]; cfg.tu = v[1]; cfg.wu = v[2]; cfg.ru = v[3]; cfg.vu = v[4]; cfg.hu = v[5]; cfg.su = v[6]; cfg.posFmt = v[7];
+  unitResendAt = 0;                       // an older message of ours must not undo this
+  uint32_t s = unitSignature(); if (s == unitSig) return;
+  unitSig = s;                            // came from another display: don't send it back
+  Serial.printf("Units from %s: %s, %s, %s, %s%s\n", f[1], wuName(), suName(), huName(), tuLabel().c_str(), cfg.uLock ? ", locked" : "");
+  saveConfig(); render();
+}
 uint32_t syncLastSeqFrom = 0; char syncLastFrom[8] = "";
 void syncApply(char **f, int n) {   // $PFSSY, from, seq, sail, reef, mute s, shallow alarm, shallow cm
   if (n < 8) return;
@@ -93,11 +118,12 @@ void syncPoll() {
   if (!syncUp) {
     if (WiFi.status() != WL_CONNECTED) return;
     uint8_t mac[6]; WiFi.macAddress(mac); snprintf(syncId, sizeof syncId, "%02X%02X%02X", mac[3], mac[4], mac[5]);
-    syncUdp.begin(SYNC_PORT); syncUp = true; syncSig = syncSignature(); syncAskAt = millis() + 3000;
+    syncUdp.begin(SYNC_PORT); syncUp = true; syncSig = syncSignature(); unitSig = unitSignature(); syncAskAt = millis() + 3000;
     Serial.printf("Display sync on UDP %d, id %s\n", SYNC_PORT, syncId);
   }
   if (!syncAsked && (int32_t)(millis() - syncAskAt) >= 0) { syncAsked = true; syncSendLine(String("PFSRQ,") + syncId); }
   if (syncResendAt && (int32_t)(millis() - syncResendAt) >= 0) { syncResendAt = 0; syncSendLine(syncResend); }
+  if (unitResendAt && (int32_t)(millis() - unitResendAt) >= 0) { unitResendAt = 0; syncSendLine(unitResend); }
   for (int k = 0; k < 4; k++) {   // a few packets per loop
     int len = syncUdp.parsePacket(); if (len <= 0) break;
     char buf[192]; len = syncUdp.read(buf, sizeof buf - 1); if (len <= 0) continue; buf[len] = 0;
@@ -109,9 +135,12 @@ void syncPoll() {
     while (n < 16) { f[n++] = p; char *c = strchr(p, ','); if (!c) break; *c = 0; p = c + 1; }
     if (n < 2 || !strcmp(f[1], syncId)) continue;   // our own broadcast
     if (!strcmp(f[0], "$PFSSY")) syncApply(f, n);
-    else if (!strcmp(f[0], "$PFSRQ")) syncSendState("asked");
+    else if (!strcmp(f[0], "$PFSRQ")) { syncSendState("asked"); unitSend("asked"); }
+    else if (!strcmp(f[0], "$PFSUN")) unitApply(f, n);
     else if (!strcmp(f[0], "$PFSAW")) syncPiWatch(f, n);
   }
   uint32_t s = syncSignature();
   if (s != syncSig) { syncSig = s; syncSendState("changed here"); }
+  s = unitSignature();
+  if (s != unitSig) { unitSig = s; unitSend("changed here"); }
 }

@@ -100,6 +100,7 @@ const int   DEF_TZOFF = 3600;   // seconds east of UTC; updated from the weather
 
 struct Config {
   String ssid, pass, place; float lat, lon; int tzoff; int bright;
+  int uLock;                // 1 = units locked: taps don't change units or the position format (item 224)
   int tu, wu, ru, vu, hu;   // units: temp C/F, wind kts/km/h/mph/m/s, rain mm/in, visibility km/nm, waves+tides m/ft
   int su;                   // boat speed unit: 0 kts, 1 mph, 2 km/h (tap the Speed screen)
   int startPage;            // screen shown at power-on (press and hold a screen to choose it)
@@ -804,6 +805,7 @@ void tileSunMoon(int x, int y) {
 void weatherTap(int x, int y) {
   if (x < 320 && y < HY + 64) { page = P_SETTINGS; openKeyboard(1, ""); return; }
   if (!W.ok && WiFi.status() != WL_CONNECTED && y >= HY + HH) { page = P_SETTINGS; render(); return; }   // "No Wi-Fi connection": go to Settings
+  if (cfg.uLock && (y < HY + HH || x < tX(1) || y < tY(1))) return;   // units locked; Sun & Moon still refreshes
   if (y < HY + HH) cfg.tu ^= 1;
   else {
     bool right = x >= tX(1), lower = y >= tY(1);
@@ -1516,7 +1518,7 @@ void loop() {
     else if (page == P_SETTINGS) settingsPageTap(T.sx, T.sy);
     else if (page == P_NOTIF) alListTap(T.sx, T.sy, true);                                 // tabs, Hide / Silence, paging (zalerts.ino)
     else if (page == P_WEATHER) weatherTap(T.sx, T.sy);
-    else if (page == P_SEA) { cfg.hu ^= 1; saveConfig(); render(); }                       // waves + tides: m <-> ft
+    else if (page == P_SEA) { if (!cfg.uLock) { cfg.hu ^= 1; saveConfig(); render(); } }                       // waves + tides: m <-> ft
     else if (page == P_ENGROOM) engineRoomTap(T.sx, T.sy);                                 // next sensor box, C / F
     else if (page == P_ANCHOR) anchorTap(T.sx, T.sy);                                     // radius / nudge pop-up
     else if (page == P_FORECAST) { Serial.println("Tap: refreshing"); refresh(); }
