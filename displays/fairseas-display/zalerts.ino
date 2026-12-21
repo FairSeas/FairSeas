@@ -62,6 +62,7 @@ const uint32_t AL_FLAP_MS = 120000UL;
 String alEndWords(const AlMem &m) {
   if (m.src == AS_LINK) return !strcmp(m.key, "local.anchorpi") ? "Anchor watch: Pi back" : "Data from the Pi again";
   if (m.src == AS_ANCHOR) return !strcmp(m.key, "local.anchorgps") ? "Anchor watch: GPS back" : "Anchor: back inside the circle";
+  if (m.src == AS_BOAT) return !strcmp(m.key, "local.boat") ? "No boat coming closer any more" : !strcmp(m.key, "local.boatais") ? "Boats close by: followed again" : "Boat note over";
   if (m.src == AS_SHALLOW) return "Depth back to normal";
   if (m.src == AS_REEF) return "Reef advice over";
   String t = m.title; int s1 = t.indexOf(' '), s2 = s1 > 0 ? t.indexOf(' ', s1 + 1) : -1;
@@ -81,17 +82,17 @@ AlMem *alMem(const char *key, bool create) {
 // alarm sounds at once, a silenced alarm that drops to a watch shows in the lane again.
 bool alSilenced(const Alert &a) {
   if (a.src == AS_REEF && a.lvl >= AL_ALARM) return reefMuteLeftMs() > 0;   // reef alarm mute is shared (sync.ino)
-  if (a.src == AS_ANCHOR) return anMuteUntil && (int32_t)(millis() - anMuteUntil) < 0;
+  if (a.src == AS_ANCHOR || (a.src == AS_BOAT && a.lvl >= AL_ALARM)) return anMuteUntil && (int32_t)(millis() - anMuteUntil) < 0;   // one Silence for both, shared (sync.ino)
   AlMem *m = alMem(a.key, false); return m && m->silUntil && (int32_t)(millis() - m->silUntil) < 0 && a.lvl == m->silLvl;
 }
 uint32_t alSilenceLeft(const Alert &a) {
   if (a.src == AS_REEF && a.lvl >= AL_ALARM) return reefMuteLeftMs();
-  if (a.src == AS_ANCHOR) return anMuteUntil ? (uint32_t)max((int32_t)0, (int32_t)(anMuteUntil - millis())) : 0;
+  if (a.src == AS_ANCHOR || (a.src == AS_BOAT && a.lvl >= AL_ALARM)) return anMuteUntil ? (uint32_t)max((int32_t)0, (int32_t)(anMuteUntil - millis())) : 0;
   AlMem *m = alMem(a.key, false); return m && m->silUntil ? (uint32_t)max((int32_t)0, (int32_t)(m->silUntil - millis())) : 0;
 }
 void alSilence(const Alert &a) {
   if (a.src == AS_REEF) reefMute();                                  // 10 min, shared with the other displays
-  else if (a.src == AS_ANCHOR) anMuteUntil = (millis() + AN_MUTE) | 1;   // 2 min
+  else if (a.src == AS_ANCHOR || a.src == AS_BOAT) { anMuteUntil = (millis() + AN_MUTE) | 1; syncSendSilence(); }   // 2 min, on the Pi and the other displays too
   else { AlMem *m = alMem(a.key, true); m->silUntil = (millis() + (a.src == AS_SHALLOW ? 120000UL : 300000UL)) | 1; m->silLvl = a.lvl; }
   Serial.printf("Alert silenced: %s\n", a.title); msgLog(0, String("Silenced: ") + a.title);
 }
@@ -103,7 +104,7 @@ int alRank(const Alert &a) {   // a silenced watch / forecast is hidden (ALERTS 
 }
 int alCls(const Alert &a) {   // importance of the kind of alert within one level
   if (a.src == AS_REEF) return 1;
-  if (a.src == AS_LINK) return 2;
+  if (a.src == AS_LINK || a.src == AS_BOAT) return 2;   // the own anchor alarm goes before another boat
   if (a.src == AS_SK && strstr(a.key, "twin")) return 0;   // port vs starboard comparisons: context, not the cause
   return 3;
 }
@@ -125,9 +126,10 @@ void alertsCollect() {
   if (skWanted) nAL = skNotesCopy(AL, NAL - 4);
   static uint32_t skDownSince = 0;
   if (skWanted && skState != 2) { if (!skDownSince) skDownSince = millis() | 1; } else skDownSince = 0;
-  if (skDownSince && millis() - skDownSince > 20000) {
+  int32_t downMs = skDownSince ? (int32_t)(millis() - skDownSince) : 0;   // signed: "| 1" can put the start 1 ms after now (71582 min, 20 Dec 2026)
+  if (downMs > 20000) {
     Alert &a = alNew("local.link", AS_LINK, AL_WATCH);
-    uint32_t m = (millis() - skDownSince) / 60000;
+    uint32_t m = downMs / 60000;
     strlcpy(a.cause, "No data from the Pi", sizeof a.cause);
     if (m) snprintf(a.title, sizeof a.title, "No data from the Pi \xC2\xB7 %lu min", (unsigned long)m); else strlcpy(a.title, "No data from the Pi", sizeof a.title);
     strlcpy(a.detail, "Engine alerts may be out of date", sizeof a.detail);
@@ -166,6 +168,21 @@ void alertsCollect() {
     strlcpy(a.title, "Anchor watch: Pi not responding", sizeof a.title);
     strlcpy(a.cause, "Pi not responding", sizeof a.cause);
     strlcpy(a.detail, "This display watches the anchor; no phone alerts", sizeof a.detail);
+  }
+  // another boat comes closer, or something about the boats close by is worth knowing (the Pi follows them, sync.ino)
+  if (boatAlarmOn() && wantsMonitor()) {
+    Alert &a = alNew("local.boat", AS_BOAT, AL_ALARM); String d = radTxt(ax.alGap) + " " + huName();
+    bool in = ax.alMin <= 0;   // minutes 0: inside its limit (stays on while it is there, 20 Dec 2026)
+    snprintf(a.title, sizeof a.title, in ? "Boat inside the limit, %s %s" : "Boat closing from %s, %s", in ? d.c_str() : dir8(ax.alBrg).c_str(), in ? dir8(ax.alBrg).c_str() : d.c_str());
+    strlcpy(a.cause, in ? "Boat inside limit" : "Boat closing", sizeof a.cause); strlcpy(a.big, d.c_str(), sizeof a.big);
+    if (in) snprintf(a.detail, sizeof a.detail, "to the %s, inside the limit", dir8(ax.alBrg).c_str());
+    else snprintf(a.detail, sizeof a.detail, "from %s, here in about %d min", dir8(ax.alBrg).c_str(), ax.alMin);
+  }
+  if (cfg.anchorOn && ax.note > 0 && ax.note < 6 && axOk(20000) && wantsMonitor()) {
+    char key[20]; if (ax.note >= 3 && ax.note < 5) strlcpy(key, "local.boatais", sizeof key); else snprintf(key, sizeof key, "local.boatn%d", ax.noteNo);   // a new one isn't hidden by the last one's Hide
+    Alert &a = alNew(key, AS_BOAT, AL_WATCH); String d = radTxt(ax.noteGap) + " " + huName() + " " + dir8(ax.noteBrg);
+    snprintf(a.title, sizeof a.title, "%s", ax.note == 1 ? ("Boat close: " + d).c_str() : ax.note == 2 ? ("Neighbor moving: " + d).c_str() : ax.note == 3 ? "No boats on AIS any more" : ax.note == 4 ? "Not following other boats" : ("Boat off AIS, last " + d).c_str());
+    strlcpy(a.cause, a.title, sizeof a.cause); strlcpy(a.detail, "AIS", sizeof a.detail);
   }
   // shallow alarm (instruments.ino), with hysteresis: clears 0.3 m deeper than the limit for 10 s
   static bool shOn = false; static uint32_t shOkSince = 0;
@@ -206,7 +223,7 @@ void alertsCollect() {
     bool still = false; for (int i = 0; i < nAL; i++) if (!strcmp(AL[i].key, m.key)) { still = true; break; }
     if (still) continue;
     String g = alEndWords(m);
-    if (m.lvl >= AL_WATCH && m.src != AS_REEF) alGreenSet(g);   // reef: "Done" gives its own confirmation
+    if (m.lvl >= AL_WATCH && m.src != AS_REEF && !(m.src == AS_BOAT && m.lvl < AL_ALARM)) alGreenSet(g);   // reef: "Done" gives its own confirmation; a note about a boat just ends
     m.clearAt = millis() | 1; m.endLvl = m.lvl; m.endT = time(nullptr);   // logged later, with this time (item 198)
     if (m.lvl >= AL_WATCH && m.src != AS_LINK) {   // history for the list
       memmove(&alHist[1], &alHist[0], sizeof(AlHist) * (NHIST - 1));
@@ -230,13 +247,14 @@ int alSplitIdx() { for (int i = 0; i < nAL; i++) if (AL[i].lvl == AL_ALARM && !a
 int alFullIdx() {
   int s = alSplitIdx(); if (s < 0) return -1;
   const Alert &a = AL[s];
-  if (a.src == AS_ANCHOR && pageAllowed(P_ANCHOR)) return s;
+  if ((a.src == AS_ANCHOR || a.src == AS_BOAT) && pageAllowed(P_ANCHOR)) return s;
   if (a.src == AS_SHALLOW && pageAllowed(P_DEPTH)) return s;
   return -1;
 }
-int alFullPage(const Alert &a) { return a.src == AS_ANCHOR ? P_ANCHOR : P_DEPTH; }
+int alFullPage(const Alert &a) { return a.src == AS_ANCHOR || a.src == AS_BOAT ? P_ANCHOR : P_DEPTH; }
 bool alFullHere() { int f = alFullIdx(); return f >= 0 && page == alFullPage(AL[f]); }
 const Btn B_FULL_SIL{344, 418, 116, 46};
+const Btn B_FULL_DIS{222, 418, 116, 46};   // boat alarm only
 int alEmergIdx() { for (int i = 0; i < nAL; i++) if (AL[i].lvl == AL_EMERG && !alSilenced(AL[i])) return i; return -1; }
 // the lane: the first alert that isn't taking the whole screen; -2 = green confirmation; -1 = nothing (page dots)
 int alLaneIdx() {
@@ -286,6 +304,7 @@ void alertsPoll() {
   }
   // full-screen alarm: its own screen comes up (pop-ups and the ALERTS list close), whatever screen was showing
   int f = alFullIdx();
+  if (f >= 0 && alFullPage(AL[f]) == P_ANCHOR) anchorPopClose();   // a question or pop-up never covers the alarm
   if (f >= 0 && !settingsModal() && !bootHold && page != alFullPage(AL[f])) {
     speedCancelConfirm(); alListOpen = false; page = alFullPage(AL[f]);
     Serial.printf("Alarm: %s screen\n", page == P_ANCHOR ? "ANCHOR" : "DEPTH"); h ^= 0x1234;
@@ -301,7 +320,7 @@ void alGoOwner(const Alert &a) {
     p = pageAllowed(P_ENGINES) ? P_ENGINES : pageAllowed(P_ENGROOM) ? P_ENGROOM : -1;
     if (p == P_ENGINES && a.side) engDetail = a.side < 0 ? 0 : 1;
   }
-  else if (a.src == AS_ANCHOR) p = pageAllowed(P_ANCHOR) ? P_ANCHOR : -1;
+  else if (a.src == AS_ANCHOR || a.src == AS_BOAT) p = pageAllowed(P_ANCHOR) ? P_ANCHOR : -1;
   else if (a.src == AS_SHALLOW) p = pageAllowed(P_DEPTH) ? P_DEPTH : pageAllowed(P_COMBINED) ? P_COMBINED : -1;
   else if (a.src == AS_REEF) {
     if (!isInstrumentPage(page)) p = pageAllowed(P_WIND) ? P_WIND : pageAllowed(P_COMBINED) ? P_COMBINED : -1;
@@ -361,13 +380,18 @@ void alDrawFullStrip(const Alert &a) {
     l1.setCharAt(0, toupper(l1[0]));
   } else if (a.src == AS_ANCHOR) {
     l1 = "Outside " + radTxt(cfg.aRad) + " " + huName() + " circle \xC2\xB7 " + mmss(since);
-    l2 = anchorDriftTxt();
+    l2 = ax.note == 6 && axOk(20000) ? "Toward a boat, " + radTxt(ax.noteGap) + " " + huName() + " " + dir8(ax.noteBrg) : anchorDriftTxt();
+  } else if (a.src == AS_BOAT) {
+    l1 = (ax.alMin <= 0 ? "Boat inside limit, " : "Boat closing from ") + dir8(ax.alBrg) + " \xC2\xB7 " + mmss(since);
+    l2 = ax.alMin <= 0 ? String("Dismiss: until 10 m closer") : "Here in about " + String(ax.alMin) + " min";
   } else {   // shallow
     l1 = "Below " + depthTxt(cfg.shallow) + " " + huName() + " limit \xC2\xB7 " + mmss(since);
     l2 = depthRateTxt();
   }
-  txt(F_SUB, 0xffffff, 26, 437, fitText(F_SUB, l1, 310));
-  txt(F_SUB, A_RED_P, 26, 460, fitText(F_SUB, l2, 310));
+  int tw = a.src == AS_BOAT ? 186 : 310;   // the boat alarm has Dismiss too
+  txt(F_SUB, 0xffffff, 26, 437, fitText(F_SUB, l1, tw));
+  txt(F_SUB, A_RED_P, 26, 460, fitText(F_SUB, l2, tw));
+  if (a.src == AS_BOAT) { alRRect(B_FULL_DIS.x, B_FULL_DIS.y, B_FULL_DIS.w, B_FULL_DIS.h, 8, A_RED_L, 2); txt(F_PRES, 0xffffff, B_FULL_DIS.x + B_FULL_DIS.w / 2, B_FULL_DIS.y + 31, "Dismiss", 1); }
   alRRect(B_FULL_SIL.x, B_FULL_SIL.y, B_FULL_SIL.w, B_FULL_SIL.h, 8, 0xffffff, 2);
   txt(F_PRES, 0xffffff, B_FULL_SIL.x + B_FULL_SIL.w / 2, B_FULL_SIL.y + 31, "Silence", 1);
 }
@@ -378,7 +402,7 @@ void alDrawFrame(bool loud) {
 }
 // the red label top left, over the screen's title
 void alDrawFullLabel(const Alert &a, int others) {
-  String s = !strcmp(a.key, "local.anchorgps") ? String("NO GPS") : a.src == AS_ANCHOR ? "DRAGGING " + String(a.big) : "SHALLOW " + String(a.big);
+  String s = !strcmp(a.key, "local.anchorgps") ? String("NO GPS") : a.src == AS_ANCHOR ? "DRAGGING " + String(a.big) : a.src == AS_BOAT ? "BOAT " + String(a.big) : "SHALLOW " + String(a.big);
   int w = max(textW(F_PRES, s) + 36, textW(F_ITXT, page == P_ANCHOR ? "ANCHOR" : "DEPTH (ft)") + 8);   // covers the title
   cv->fillRoundRect(12, 8, w + 4, 46, 23, C(A_RED));   // covers the title; no clearing round it: a wind label next to it stays whole
   txt(F_PRES, 0xffffff, 14 + w / 2, 40, s, 1);
@@ -516,7 +540,7 @@ void alDrawSplit(const Alert &a, int others) {
   else txt(F_PRES, MUT, cx, 56, "ALARM", 1);
   cv->fillRect(px, 0, 240, 480, C(blinkOn() ? A_RED_BG : A_RED_BG2));
   int x = px + 22;
-  String hdr = a.src == AS_REEF ? "REEF" : a.src == AS_ANCHOR ? "ANCHOR" : a.src == AS_SHALLOW ? "DEPTH" :
+  String hdr = a.src == AS_REEF ? "REEF" : a.src == AS_BOAT ? "OTHER BOAT" : a.src == AS_ANCHOR ? "ANCHOR" : a.src == AS_SHALLOW ? "DEPTH" :
                a.side ? String(a.side < 0 ? "PORT" : "STBD") + " ENGINE" : String("ALARM");
   if (a.emu) hdr += " \xC2\xB7 SIM";
   txt(F_PRES, A_RED_L, x, 50, hdr);
@@ -537,8 +561,14 @@ void alDrawSplit(const Alert &a, int others) {
     // advice lines (act1 / act2, e.g. "Check position / Start engine if needed") no longer drawn: too much text
     // (item 68, 9 Dec 2026); the alerts still carry them
   }
-  alRRect(x, 400, 130, 50, 8, A_RED_L, 2); txt(F_PRES, 0xffffff, x + 65, 432, "Silence", 1);
+  if (a.src == AS_BOAT) {   // Silence and Dismiss side by side
+    alRRect(x, 400, 96, 50, 8, A_RED_L, 2); txt(F_PRES, 0xffffff, x + 48, 432, "Silence", 1);
+    alRRect(x + 102, 400, 96, 50, 8, A_RED_L, 2); txt(F_PRES, 0xffffff, x + 150, 432, "Dismiss", 1);
+  } else { alRRect(x, 400, 130, 50, 8, A_RED_L, 2); txt(F_PRES, 0xffffff, x + 65, 432, "Silence", 1); }
 }
+// Dismiss a boat alarm: the Pi ends it, and it comes back only if that boat gets 10 m closer. Quiet here until the Pi answers;
+// no shared Silence, so a drag alarm in the next minutes still sounds
+void alDismissBoat() { anMuteUntil = (millis() + 10000) | 1; syncSendDismiss(); }
 void alDrawEmergency(const Alert &a) {
   cv->fillScreen(C(blinkOn() ? 0x7a1010 : 0x8a1414));
   alRRect(6, 6, 468, 468, 12, 0xffffff, 3);
@@ -620,7 +650,7 @@ void alertsDrawOverlay() {
   for (int i = 0; i < nAL; i++) {
     const Alert &a = AL[i];
     if (a.lvl < AL_ALARM || !alSilenced(a)) continue;
-    if ((a.src == AS_ANCHOR && page == P_ANCHOR) || (a.src == AS_SHALLOW && page == P_DEPTH)) { alDrawFrame(false); break; }
+    if (((a.src == AS_ANCHOR || a.src == AS_BOAT) && page == P_ANCHOR) || (a.src == AS_SHALLOW && page == P_DEPTH)) { alDrawFrame(false); break; }
   }
 }
 void alertsOverlayTap(int x, int y) {
@@ -628,12 +658,14 @@ void alertsOverlayTap(int x, int y) {
   int s = alSplitIdx();
   if (s >= 0 && alFullHere()) {   // full-screen alarm: only Silence (the screen underneath stays as it is)
     if (B_FULL_SIL.hit(x, y)) { Alert a = AL[s]; alSilence(a); alertsCollect(); render(); }
+    else if (AL[s].src == AS_BOAT && B_FULL_DIS.hit(x, y)) { alDismissBoat(); alertsCollect(); render(); }
     return;
   }
   if (s >= 0) {
     Alert a = AL[s]; int px = a.side < 0 ? 0 : 240, bx = px + 22;
     if (x < px || x >= px + 240) return;   // the other half: nothing
-    if (Btn{bx, 400, 130, 50}.hit(x, y)) { alSilence(a); alertsCollect(); render(); return; }
+    if (a.src == AS_BOAT && Btn{bx + 102, 400, 96, 50}.hit(x, y)) { alDismissBoat(); alertsCollect(); render(); return; }
+    if (Btn{bx, 400, a.src == AS_BOAT ? 96 : 130, 50}.hit(x, y)) { alSilence(a); alertsCollect(); render(); return; }
     if (a.src == AS_REEF && Btn{bx, 318, 196, 50}.hit(x, y)) {
       reefDone(); alGreenSet(String("Sail plan saved: ") + SAIL_NAME[cfg.sail] + " \xC2\xB7 genoa " + GENOA_TXT[cfg.sail]);
       alertsCollect(); render(); return;

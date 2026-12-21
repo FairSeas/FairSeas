@@ -123,7 +123,10 @@ struct Config {
   int anchorOn;            // anchor watch (ANCHOR screen): 1 = anchor down, alarm armed (shared with the other displays)
   double aLat, aLon;       // where the anchor was dropped (GPS fix when the icon was held), decimal degrees
   float aRad;              // alarm radius (m; float so 5 ft steps stay exact)
-  int aAhead;              // last rode length entered in the pop-up (m)
+  int aAhead;              // rode out, whole metres (the older sync field)
+  float aRode;             // the same, exact (m): 80 ft stays 80 ft
+  float aBow, aGps, aMarg; // bow above the water, GPS behind the bow, extra margin (m): set on the anchor page, sent by the Pi
+  int aFrom;               // 1 = the alarm distance follows the rode
   int aZoom;               // ANCHOR plot zoom, % bigger circle (test; 0..25)
   float aHdg;              // heading at the drop (NAN = none known: no nudge)
   String skHost;           // Signal K server (host name or IP) for live instrument data; "" = off, NMEA 0183 UDP only (signalk.ino)
@@ -1137,7 +1140,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.18";
+const char *FW_VERSION = "2026.12.20c";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1344,8 +1347,8 @@ void handleSetup() {
   if (web.hasArg("aradius")) cfg.aRad = constrain(web.arg("aradius").toFloat(), 10.0f, 150.0f);
   if (web.hasArg("azoom")) cfg.aZoom = web.arg("azoom").toInt() ? 35 : 0;
   if (web.hasArg("anchor")) { if (web.arg("anchor") == "drop") anchorDrop(); else if (web.arg("anchor") == "up" && cfg.anchorOn) anchorRaise(); }
-  // rode=N: anchor N m ahead of the boat (pop-up "Rode"); anchor=auto: centre of the swing track (pop-up "Auto")
-  if (web.hasArg("rode")) anchorSetRode(web.arg("rode").toInt());
+  // rode=N: N m of rode out, which sets the alarm distance (pop-up "Rode"); anchor=auto: centre of the swing track (pop-up "Auto")
+  if (web.hasArg("rode")) anchorSetRode(web.arg("rode").toFloat());
   if (web.hasArg("anchor") && web.arg("anchor") == "auto") anchorAutoCentre();
   // the saved start screen is kept even if this role hides it (start-up then opens the first visible screen)
   if (!pageAllowed(page)) page = firstPage();

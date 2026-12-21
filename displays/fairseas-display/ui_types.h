@@ -40,7 +40,9 @@ struct EngData {
 
 // unified alerts (zalerts.ino): one entry per active alert, from Signal K notifications or from the display itself
 enum { AL_NONE = 0, AL_FORECAST = 1, AL_WATCH = 2, AL_ALARM = 3, AL_EMERG = 4 };
-enum { AS_SK = 0, AS_REEF = 1, AS_ANCHOR = 2, AS_SHALLOW = 3, AS_LINK = 4 };   // AS_LINK: no data from the Pi
+enum { AS_SK = 0, AS_REEF = 1, AS_ANCHOR = 2, AS_SHALLOW = 3, AS_LINK = 4, AS_BOAT = 5 };   // AS_LINK: no data from the Pi; AS_BOAT: another boat close by
+// boats close by, from the Pi ($PFSAB, sync.ino). st 0 at its place, 1 moving, 2 closing in, 3 no AIS report any more, 4 ignored
+struct NearBoat { double la, lo; float hdg, len, gap; uint8_t st; char name[16]; };
 struct Alert {
   char key[40]; uint8_t lvl = 0, src = 0, kind = 0; int8_t side = 0;   // side -1 port, +1 starboard, 0 none; kind 1 temp 2 vib 3 bilge
   bool emu = false; uint32_t since = 0, seen = 0;                       // seen: last time Signal K sent it (signalk.ino)

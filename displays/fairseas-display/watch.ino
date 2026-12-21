@@ -1,9 +1,10 @@
 // ===================================================================================
 //  Anchor watch: the ANCHOR screen (Monitor role) and the anchor alarm.
-//  Hold the anchor icon ~1 s: drop the anchor at the GPS position (or raise it). Tap the plot or the bottom row:
-//  pop-up with the alarm radius (slider) and "anchor ahead" (the anchor lies ahead of the GPS antenna by roughly
-//  the boat's length plus the chain; nudge it along the heading at the drop). The anchor state is saved, so it
-//  survives a restart, and shared with the other displays (sync.ino).
+//  Hold the anchor icon about 1 s: drop the anchor at the bow (the GPS position, and from there ahead to the bow when a
+//  heading is known), or raise it. Then "How much rode is out?": the rode sets the alarm distance and never moves the
+//  mark (20 Dec 2026). Tap the plot: pop-up with the alarm distance (slider), the rode and Auto. The anchor state is
+//  saved, so it survives a restart, and shared with the other displays (sync.ino).
+//  Boats close by come from the Pi (sync.ino): drawn on the plot, the closing one with its distance.
 //  Alarm: the boat more than the radius from the anchor for 5 s in a row; it clears after 10 s back inside.
 //  It covers any screen on displays with the Monitor role; "Mute 2 min" hides it for 2 minutes (it comes back while
 //  the boat is still outside). GPS comes from NMEA RMC/GLL on UDP 1456 (at home: nmea-emulator.ps1 -Anchor [-Drag 20]).
@@ -24,7 +25,18 @@ float anDist = NAN, anBrg = NAN;                            // boat -> anchor, m
 
 void anchorTrackReset() { anTrkHead = anTrkN = 0; }
 void anchorAlarmClear() { anAlarm = false; anOutSince = anInSince = 0; anGpsLost = false; anNoGpsSince = 0; }
-void anchorPopClose() { anPop = false; }
+bool anAsk = false; int anAskRode = 0; uint32_t anAskAt = 0; float anLastRode = 24.384f;   // "How much rode is out?" after a drop, in the shown unit
+void anchorPopClose() { anPop = anAsk = false; }
+// Chain as a straight, tight line from the anchor up to the bow: the farthest the boat can get. Same sums as the plugin
+// on the Pi (geometry.js). Depth from the waterline; without any depth the water counts as 0 m: the longest reach
+float anchorDepth() { return axOk(10000) && !isnan(ax.depth) ? ax.depth : inst.depth.ok() ? inst.depth.v : NAN; }
+float anchorReach(float rode) {   // GPS to anchor; NAN = the rode can't reach the bottom
+  float d = anchorDepth(), h = (isnan(d) ? 0 : d) + cfg.aBow;
+  return rode > h ? sqrtf(rode * rode - h * h) + cfg.aGps : NAN;
+}
+float anchorAlarmAt(float rode) { float r = anchorReach(rode); return isnan(r) ? NAN : constrain(roundf(r + cfg.aMarg), 10.0f, 150.0f); }
+bool boatAlarmOn() { return cfg.anchorOn && ax.alNo && axOk(20000); }
+String dir8(float b) { const char *P8[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}; return P8[(int)lroundf(fmodf(b + 360, 360) / 45) % 8]; }
 bool gpsOk() { return inst.lat.ok(AN_GPS_MAX) && inst.lon.ok(AN_GPS_MAX); }
 
 // the anchor itself (cfg.aAhead is now only the last rode length entered in the pop-up; the rode and the track
@@ -112,15 +124,17 @@ int anchorFitCentre(double &la, double &lo) {
   }
   float b = twdNow(); if (isnan(b)) b = rodeBearing(); if (isnan(b)) return 0;
   double mLa = aLa + my / 110540.0, mLo = aLo + mx / (111320.0 * cos(aLa * DEG_TO_RAD));
-  offsetPos(mLa, mLo, cfg.aAhead > 0 ? cfg.aAhead : 30, b, la, lo); return 2;
+  { float r = anchorReach(cfg.aRode); offsetPos(mLa, mLo, cfg.aRode > 0 && !isnan(r) ? r : 30, b, la, lo); }; return 2;
 }
-// pop-up "Rode" (and /setup?rode=N): the anchor m metres ahead of the boat's GPS
+// the rode out (pop-ups, /setup?rode=N): it sets the alarm distance, the mark stays where the anchor went down
 bool anchorSetRode(float m) {
-  if (!anchorRodeOk()) return false;
-  m = constrain(m, 0.0f, 100.0f); cfg.aAhead = lroundf(m);   // the exact length places the anchor; whole metres are kept
-  double la, lo; offsetPos(gpsLa, gpsLo, m, rodeBearing(), la, lo); anchorMoveTo(la, lo); return true;
+  if (!cfg.anchorOn) return false;
+  m = constrain(m, 0.0f, 100.6f); float r = anchorAlarmAt(m);
+  if (m > 0 && cfg.aFrom) { if (isnan(r)) return false; cfg.aRad = r; }
+  cfg.aRode = m; cfg.aAhead = min(100, (int)lroundf(m)); if (m > 0) anLastRode = m;
+  Serial.printf("Rode %.1f m, alarm at %.0f m\n", cfg.aRode, cfg.aRad); saveConfig(); return true;
 }
-// the pop-up steps the rode by 5 in the shown unit (m or ft)
+// the pop-ups step the rode by 5 in the shown unit (m or ft)
 float rodeUnitToM(int u) { return cfg.hu ? u / 3.28084f : (float)u; }
 int rodeMToUnit(float m) { return 5 * (int)lroundf(hgtV(m) / 5); }
 // pop-up "Auto" (and /setup?anchor=auto): 0 = not possible, 1 = circle centre, 2 = rode upwind of the track middle
@@ -261,8 +275,7 @@ bool anchorDrift(float &kn, float &brg) {
 String anchorDriftTxt() {
   float kn, b; if (!anchorDrift(kn, b)) return gpsOk() ? String("Track starting") : String("No GPS now");
   if (kn < 0.1f) return "Not moving now";
-  const char *P8[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-  return String("Drifting ") + P8[(int)lroundf(b / 45) % 8] + ", " + String(kn, 1) + " kn";
+  return String("Drifting ") + dir8(b) + ", " + String(kn, 1) + " kn";
 }
 bool anchorAlarmShowing() {
   return anDragOn() && wantsMonitor() && !settingsModal() && !(anMuteUntil && (int32_t)(millis() - anMuteUntil) < 0);
@@ -284,7 +297,7 @@ void anchorIcon(int cx, int cy, uint32_t col, float k) {   // ~44 px at k = ICON
   tri(cx + S(12), cy + S(1), cx + S(13), cy + S(6), cx + S(8), cy + S(4), col);
 }
 int anchorHoldTarget(int x, int y) { return (x >= 396 && y < 106) ? 1 : 0; }   // the icon and its "Hold / to engage"
-bool anchorHoldShowing() { return page == P_ANCHOR && !anPop && T.down && !T.held && anchorHoldTarget(T.sx, T.sy) &&
+bool anchorHoldShowing() { return page == P_ANCHOR && !anPop && !anAsk && T.down && !T.held && anchorHoldTarget(T.sx, T.sy) &&
                                   abs(T.lx - T.sx) < 15 && abs(T.ly - T.sy) < 15; }
 String mTxt(float m) { return isnan(m) ? String("--") : String((int)lroundf(m)); }
 
@@ -295,6 +308,14 @@ void anchorBoat(float bx, float by, float hdg, uint32_t col) {   // boat at scre
   auto P = [&](int i, float &x, float &y) { x = bx + h[i][0] * c - h[i][1] * s; y = by + h[i][0] * s + h[i][1] * c; };
   float x0, y0; P(0, x0, y0);
   for (int i = 1; i < 6; i++) { float x1, y1, x2, y2; P(i, x1, y1); P(i + 1, x2, y2); tri(x0, y0, x1, y1, x2, y2, col); }
+}
+void nearHull(float px, float py, float hdg, float k, uint32_t col, bool hollow) {   // another boat: k = size against the own boat's symbol
+  if (isnan(hdg)) { if (hollow) cv->drawCircle(lroundf(px), lroundf(py), max(4, (int)(8 * k)), C(col)); else cv->fillCircle(lroundf(px), lroundf(py), max(4, (int)(8 * k)), C(col)); return; }
+  const float h[][2] = {{0, -18}, {6, -8}, {7.5f, 3}, {6, 15}, {-6, 15}, {-7.5f, 3}, {-6, -8}};
+  float a = hdg * DEG_TO_RAD, c = cosf(a) * k, s = sinf(a) * k, X[7], Y[7];
+  for (int i = 0; i < 7; i++) { X[i] = px + h[i][0] * c - h[i][1] * s; Y[i] = py + h[i][0] * s + h[i][1] * c; }
+  if (hollow) { for (int i = 0; i < 7; i++) tline(X[i], Y[i], X[(i + 1) % 7], Y[(i + 1) % 7], 1.5f, col); return; }
+  for (int i = 1; i < 6; i++) tri(X[0], Y[0], X[i], Y[i], X[i + 1], Y[i + 1], col);
 }
 String radTxt(float m) { return String((int)lroundf(hgtV(m))); }   // alarm radius / distances in the depth unit (m or ft)
 void drawAnchorPopup();
@@ -307,9 +328,7 @@ void drawAnchorPopup();
 // the wind, a wind shift), the plot turns once so the recent swing (last 5 minutes) lies straight below the anchor again;
 // the wind arrow then floats round the ring. It only turns on such a drift, not with every yaw, so the track stays still.
 float anRot = NAN; double anRotLa = NAN, anRotLo = NAN;
-// scope = rode / (depth + this). 0 = plain rode / depth as shown (2 Dec 2026, as asked). A stricter scope adds the
-// depth reading's offset to the waterline and the bow roller's height (on the Lucia 40 about 2 m in all).
-const float ANCHOR_SCOPE_ADD_M = 0.0f;
+// scope = rode / (depth + bow height), since 20 Dec 2026 (was rode / depth); the bow height comes from the Pi's setup
 const int AN_COL_W = 112;           // widest number in each of the three bottom columns (160 px wide), clear of the dividers
 const float AN_NUM_SCALE = 0.8f / 1.15f;   // bottom-row digits as big as on POSITION (74 px; Combined: 106 px)
 const float AN_SCOPE_SCALE = 0.85f; // scope a bit smaller again (its column is under the alarm circle)
@@ -394,6 +413,8 @@ void drawAnchorPage() {
     if (lastI > si && lastI < NS && want > ST[si] * 0.9f) si = lastI;
     lastI = si; rng = ST[si];
   }
+  // boats close by, from the Pi. One that comes closer: zoom out until it fits, as for a drag
+  const int nNear = on && gps ? nearCount() : 0; bool boatFit = false;
   // drag alarm (item 78): zoom out so the anchor, the circle, the boat and its whole track fit (the alarm circle is then
   // drawn smaller inside); otherwise the circle keeps its size and anything beyond it is squeezed into a band outside
   const bool dragFit = on && anDragOn();
@@ -402,6 +423,7 @@ void drawAnchorPage() {
     for (int j = 0; j < nTrk; j++) { int i = (anTrkHead - nTrk + j + AN_TRK) % AN_TRK; float x, y; XY(anTrkLa[i], anTrkLo[i], x, y); m = max(m, hypotf(x, y)); }
     if (m * 1.15f > rng) rng = m * 1.15f;
   }
+  for (int i = 0; i < nNear; i++) if (nearB[i].st == 2 && boatAlarmOn()) { float x, y; XY(nearB[i].la, nearB[i].lo, x, y); float m = hypotf(x, y) * 1.1f; if (m > rng) { rng = m; boatFit = true; } }
   const float k = (float)R2 / rng;   // px per metre inside the circle
   auto SP = [&](float x, float y, float &px, float &py) {   // metres (wind-up) -> screen
     float d = hypotf(x, y), r = d * k;
@@ -409,7 +431,7 @@ void drawAnchorPage() {
     float f = d > 0.01f ? r / d : 0; px = cx + x * f; py = ay - y * f;
   };
   int rr = R2;
-  const int ringR = dragFit ? max(12, (int)lroundf(cfg.aRad * k)) : R2;   // the dashed alarm circle (smaller when zoomed out)
+  const int ringR = dragFit || boatFit ? max(12, (int)lroundf(cfg.aRad * k)) : R2;   // the dashed alarm circle (smaller when zoomed out)
   uint32_t ringC = on ? th().alarm : th().off;
   for (int a = 0; a < 360; a += 8) { float x0, y0, x1, y1; polarPt(cx, ay, a, ringR, x0, y0); polarPt(cx, ay, a + 5, ringR, x1, y1); tline(x0, y0, x1, y1, 2.5f, ringC); }
   // drop hint: "Hold to" / "engage" under the anchor icon (3 Dec 2026, same as AUTO's wheel; nothing to raise)
@@ -538,6 +560,19 @@ void drawAnchorPage() {
       txt(F_ILAB, th().num, mx, my + 7, s, 1);
     }
   }
+  for (int i = nNear - 1; i >= 0; i--) {   // boats close by, the nearest last; beyond the circle in the band outside it, like the own boat
+    const NearBoat &b = nearB[i]; float x, y, px, py; XY(b.la, b.lo, x, y); SP(x, y, px, py);
+    bool in = hypotf(x, y) <= rng, close_ = b.st == 2; uint32_t c = close_ ? th().alarm : b.st == 1 ? th().trendWind : b.st >= 3 ? th().nodata : th().ok;
+    if (close_ && !isnan(bx)) {   // a dotted line from it to the own boat
+      float ox, oy; SP(bx, by, ox, oy); float l = hypotf(ox - px, oy - py);
+      for (float d = 20; d < l - 20; d += 12) cv->fillCircle(lroundf(px + (ox - px) * d / l), lroundf(py + (oy - py) * d / l), 2, C(c));
+    }
+    nearHull(px, py, isnan(b.hdg) ? NAN : b.hdg - rot, in ? constrain(b.len * k / 33.0f, close_ ? 0.8f : 0.5f, 2.0f) : 0.5f, c, b.st >= 3);
+    if ((close_ || b.st == 1) && in) {
+      String s = radTxt(b.gap) + " " + huName(); int w = textW(F_ILAB, s) + 14; float lx = px + (px > 240 ? -1 : 1) * (w / 2 + 16);
+      cv->fillRoundRect(lroundf(lx) - w / 2, lroundf(py) - 14, w, 28, 14, C(th().bg)); txt(F_ILAB, c, lroundf(lx), lroundf(py) + 7, s, 1);
+    }
+  }
   // the boat: drawn last (below), on top of everything else on the screen
   // drop / raise hold: the same wide ring as engaging AUTO (track circle + 14 px band filling clockwise)
   if (anchorHoldShowing()) {
@@ -567,12 +602,12 @@ void drawAnchorPage() {
   const int dv0 = AN_LBL_Y + 8;
   cv->drawFastVLine(160, dv0, cbNumY() - 6 - dv0, C(th().ring)); cv->drawFastVLine(320, dv0, cbNumY() - 6 - dv0, C(th().ring));
   // RODE left, DEPTH right: reads like the scope between them (rode 6 : depth 1)
-  float rode = on && cfg.aAhead > 0 ? (float)cfg.aAhead : NAN;   // metres; no chain counter: what was entered
+  float rode = on && cfg.aRode > 0 ? cfg.aRode : NAN, aDep = anchorDepth();   // metres; no chain counter: what was entered
   bool dOk = inst.depth.ok(), al = shallowAlarm();
   txt(F_ILAB, th().title, 80, AN_LBL_Y, String("RODE (") + huName() + ")", 1);
   cbNum(isnan(rode) ? th().nodata : th().num, 80, isnan(rode) ? String("--") : String((int)lroundf(hgtV(rode))), AN_COL_W, AN_NUM_SCALE);
   txt(F_ILAB, th().title, 240, AN_LBL_Y + AN_SCOPE_LBL_DY, "SCOPE", 1);
-  { float sc = !isnan(rode) && dOk ? rode / (inst.depth.v + ANCHOR_SCOPE_ADD_M) : NAN;
+  { float sc = !isnan(rode) && !isnan(aDep) ? rode / (aDep + cfg.aBow) : NAN;
     uint32_t c = isnan(sc) ? th().nodata : sc < 3 ? th().alarm : th().num;   // under 3:1: red, too short for most holding
     scopeNum(c, 240, sc); }
   String dl = String("DEPTH (") + huName() + ")";
@@ -596,13 +631,41 @@ void drawAnchorPage() {
     }
     else if (!on && gps) anchorBoat(cx, ay, bh, th().trend); }   // not anchored: the boat in the middle
   if (anPop) drawAnchorPopup();
+  if (anAsk) drawAnchorAsk();
+}
+
+// ---------------------------------------------------------------- after the drop: how much rode is out? (20 Dec 2026)
+const Btn B_QM{76, 150, 84, 84}, B_QP{320, 150, 84, 84}, B_QLATER{76, 344, 156, 52}, B_QOK{248, 344, 156, 52};
+int rodeMax() { return cfg.hu ? 330 : 100; }
+void drawAnchorAsk() {
+  cv->fillRoundRect(52, 52, 376, 364, 22, C(BLU)); cv->fillRoundRect(54, 54, 372, 360, 20, C(0x10202b));
+  txt(F_ITXT, TXT, 240, 94, "Anchor down", 1); txt(F_SUB, SUBT, 240, 126, "How much rode is out?", 1);
+  button(B_QM, "-5", false); button(B_QP, "+5", false);
+  txt(u8g2_font_logisoso58_tf, TXT, 240, 222, String(anAskRode), 1);
+  txt(F_SUB, SUBT, 240, 258, String(huName()) + ", from bow to anchor", 1);
+  float m = rodeUnitToM(anAskRode), r = anchorAlarmAt(m), d = anchorDepth();
+  if (isnan(r)) txt(F_PRES, 0xff8a80, 240, 294, "Shorter than the depth", 1);   // red only for this: the alarm distance below is plain information
+  else txt(F_PRES, TXT, 240, 294, "Alarm at " + radTxt(cfg.aFrom ? r : cfg.aRad) + " " + huName(), 1);
+  txt(F_SUB, SUBT, 240, 324, isnan(d) ? String("No depth now") : "Depth " + depthTxt(d) + " " + huName() + (isnan(r) ? String("") : ", scope " + String((int)floorf(m / (d + cfg.aBow))) + ":1"), 1);
+  button(B_QLATER, "Later", false); button(B_QOK, "OK", true);
+}
+void anchorAskOpen() { anAsk = true; anPop = false; anAskRode = constrain(rodeMToUnit(anLastRode), 5, rodeMax()); anAskAt = millis(); }
+void anchorAskTap(int x, int y) {
+  if (B_QM.hit(x, y)) anAskRode = max(5, anAskRode - 5);
+  else if (B_QP.hit(x, y)) anAskRode = min(rodeMax(), anAskRode + 5);
+  else if (B_QLATER.hit(x, y)) anAsk = false;
+  else if (B_QOK.hit(x, y)) {
+    if (!anchorSetRode(rodeUnitToM(anAskRode))) { toast("Shorter than the depth"); return; }
+    anAsk = false; toast("Rode " + String(anAskRode) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
+  } else return;
+  render();
 }
 
 // ---------------------------------------------------------------- radius / nudge pop-up (same look as the shallow alarm)
 const int AS_X0 = 76, AS_X1 = 404, AS_Y = 206, AP_Y0 = 60, AP_Y1 = 420;
 // rows: radius (slider, 5 m or 5 ft steps) / [Zoom] (on = blue: 35% bigger circle) / Rode [-5] 35 m [+5] [Auto] / Cancel OK.
-// Rode: put the anchor this far ahead of the boat (along the bow, else into the wind) on OK; Auto: from the swing
-// track (after 10 min at anchor)
+// Rode: the alarm distance above follows it (20 Dec 2026; it no longer moves the anchor); Auto: the anchor from the
+// swing track (after 10 min at anchor)
 const Btn B_ZOOM{116, 232, 198, 44};
 const Btn B_ANM{116, 288, 52, 44}, B_ANP{262, 288, 52, 44}, B_AAUTO{326, 288, 98, 44}, B_ACANCEL{64, 352, 168, 44}, B_ASAVE{248, 352, 168, 44};
 bool anPopRodeSet = false; int anPopZoom = 0;
@@ -620,11 +683,11 @@ void drawAnchorPopup() {
   cv->fillCircle(kx, AS_Y, 17, C(0x0b111c)); cv->fillCircle(kx, AS_Y, 15, C(0xffffff));
   txt(F_SUB, TXT, 56, 262, "View");
   button(B_ZOOM, anPopZoom ? "Zoom on" : "Zoom", anPopZoom != 0);
-  bool nOk = anchorRodeOk(), fOk = anchorFitOk();
+  bool nOk = cfg.anchorOn, fOk = anchorFitOk();
   uint32_t nc = nOk ? (anPopRodeSet ? 0xff8a80 : TXT) : MUT;
   txt(F_SUB, nOk ? TXT : MUT, 56, 318, "Rode");
   button(B_ANM, "-5", false); button(B_ANP, "+5", false);
-  txt(F_PRES, nc, (B_ANM.x + B_ANM.w + B_ANP.x) / 2, 318, nOk ? String(anPopAhead) + " " + huName() : String("--"), 1);
+  txt(F_PRES, nc, (B_ANM.x + B_ANM.w + B_ANP.x) / 2, 318, nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), 1);
   if (fOk) button(B_AAUTO, "Auto", false);
   else {   // greyed until there are 10 minutes of track: shows the minutes still to go
     cv->drawRoundRect(B_AAUTO.x, B_AAUTO.y, B_AAUTO.w, B_AAUTO.h, 10, C(0x2a3448));
@@ -643,13 +706,15 @@ void anchorSliderTouch(bool down, int x) {
   if (fabsf(v - anPopRad) > 0.01f) { anPopRad = v; anPopAt = millis(); if (millis() - last > 60) { last = millis(); render(); } }
 }
 void anchorTap(int x, int y) {
+  if (anAsk) { anchorAskTap(x, y); return; }
   if (anPop) {
     anPopAt = millis();
     if (B_ASAVE.hit(x, y)) {
       bool ch = fabsf(anPopRad - cfg.aRad) > 0.01f || anPopRodeSet || anPopZoom != cfg.aZoom;
-      cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = false;
-      if (anPopRodeSet && anchorSetRode(rodeUnitToM(anPopAhead))) toast("Anchor set " + String(anPopAhead) + " " + huName() + " ahead of the boat");
-      else if (ch) saveConfig();
+      if (anPopRodeSet && !anchorSetRode(rodeUnitToM(anPopAhead))) { toast("Shorter than the depth"); return; }
+      cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = false;   // what the slider shows counts, also when it was moved after the rode
+      if (anPopRodeSet) toast("Rode " + String(anPopAhead) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
+      if (ch) saveConfig();
       if (ch) Serial.printf("Anchor alarm %.1f m, rode %d m, zoom %d%%\n", cfg.aRad, cfg.aAhead, cfg.aZoom);
       render(); return;
     }
@@ -663,9 +728,12 @@ void anchorTap(int x, int y) {
       render(); return;
     }
     if (B_ZOOM.hit(x, y)) { anPopZoom = anPopZoom ? 0 : 35; render(); return; }
-    if (anchorRodeOk() && B_ANM.hit(x, y)) { anPopAhead = max(0, anPopAhead - 5); anPopRodeSet = true; render(); return; }
-    if (anchorRodeOk() && B_ANP.hit(x, y)) { anPopAhead = min(cfg.hu ? 330 : 100, anPopAhead + 5); anPopRodeSet = true; render(); return; }
-    if (!anchorRodeOk() && (B_ANM.hit(x, y) || B_ANP.hit(x, y))) { toast(cfg.anchorOn ? "Needs GPS and a heading or wind" : "Drop the anchor first"); return; }
+    if (B_ANM.hit(x, y) || B_ANP.hit(x, y)) {
+      if (!cfg.anchorOn) { toast("Drop the anchor first"); return; }
+      anPopAhead = constrain((anPopAhead ? anPopAhead : rodeMToUnit(anLastRode)) + (B_ANM.hit(x, y) ? -5 : 5), 5, rodeMax()); anPopRodeSet = true;
+      float r = anchorAlarmAt(rodeUnitToM(anPopAhead)); if (cfg.aFrom && !isnan(r)) anPopRad = r;   // the alarm distance follows
+      render(); return;
+    }
     if (B_ACANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1)) { anPop = false; render(); }
     return;
   }
@@ -673,24 +741,27 @@ void anchorTap(int x, int y) {
   if (!cfg.uLock && y >= CB_LBL_Y - 40 && (x < 160 || x >= 320)) { cfg.hu ^= 1; render(); saveConfig(); return; }   // RODE / DEPTH: m <-> ft
   if (y >= CB_LBL_Y - 40) return;   // SCOPE: nothing to switch
   if (y >= 84) {   // the plot: radius / rode / auto pop-up
-    anPop = true; anPopRad = cfg.aRad; anPopAhead = rodeMToUnit(cfg.aAhead > 0 ? cfg.aAhead : 30); anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
+    anPop = true; anPopRad = cfg.aRad; anPopAhead = cfg.aRode > 0 ? rodeMToUnit(cfg.aRode) : 0; anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
 }
 // drop / raise (from a hold on the icon, or /setup?anchor=drop|up)
 bool anchorDrop() {
   if (!gpsOk()) { toast("No GPS position"); return false; }
-  cfg.aLat = gpsLa; cfg.aLon = gpsLo; cfg.aHdg = bestHeading(); cfg.anchorOn = 1;   // aAhead: the last rode is kept
+  cfg.aLat = gpsLa; cfg.aLon = gpsLo; cfg.aHdg = bestHeading(); cfg.anchorOn = 1;
+  if (inst.hdg.ok() && cfg.aGps > 0) offsetPos(gpsLa, gpsLo, cfg.aGps, inst.hdg.v, cfg.aLat, cfg.aLon);   // the anchor goes down at the bow
+  if (cfg.aRode > 0) anLastRode = cfg.aRode;
+  cfg.aRode = 0; cfg.aAhead = 0;   // not known yet: the question below. The alarm distance stays as it was until then
   anchorTrackReset(); anchorAlarmClear();
-  Serial.printf("Anchor down, alarm %.0f m%s\n", cfg.aRad, isnan(cfg.aHdg) ? " (no heading: no nudge)" : "");
+  Serial.printf("Anchor down, alarm %.0f m%s\n", cfg.aRad, inst.hdg.ok() ? "" : " (no heading: mark at the GPS)");
   toast("Anchor down \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName()); saveConfig(); return true;
 }
 void anchorRaise() {
-  cfg.anchorOn = 0; anchorAlarmClear();   // the track goes on (sailing track on this screen)
+  cfg.anchorOn = 0; anchorAlarmClear(); anchorPopClose();   // the track goes on (sailing track on this screen)
   Serial.println("Anchor up"); toast("Anchor up"); saveConfig();
 }
 bool anchorHold(int x, int y) {
-  if (anPop) return true;   // no "start screen" from a long press in the pop-up
+  if (anPop || anAsk) return true;   // no "start screen" from a long press in the pop-up
   if (!anchorHoldTarget(x, y)) return false;
-  if (cfg.anchorOn) anchorRaise(); else anchorDrop();
+  if (cfg.anchorOn) anchorRaise(); else if (anchorDrop()) anchorAskOpen();
   render(); return true;
 }
 

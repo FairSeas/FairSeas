@@ -1,6 +1,7 @@
 // ===================================================================================
 //  COMPASS screen (13 Dec 2026, item 123), after the GPS box's web page (fairseas-gnss, port 3011):
-//  heading-up compass card that turns smoothly under a fixed boat, the magnetic heading at the bow, the rate of turn
+//  heading-up compass card that turns smoothly under a fixed boat, the true heading at the bow (20 Dec 2026, item 269:
+//  true as on Wind, Combo, Auto and Anchor; magnetic small under the title; magnetic only while no variation is known), the rate of turn
 //  (YAW) under the stern; the bottom of the ring is cut off and holds two gauges: HEEL (boat seen from astern) and
 //  PITCH (boat seen from the side, bow right), each scaled to +-15 degrees (5x), the reading at the masthead.
 //  Data: navigation.headingMagnetic, navigation.attitude (roll / pitch) and navigation.rateOfTurn from Signal K
@@ -16,6 +17,7 @@ const float GG_X5 = 5.0f;                                // each degree of heel 
 static float ccH = NAN, ccRoll = NAN, ccPitch = NAN;    // shown values, easing towards the readings (smooth turn)
 static float w180(float d) { return fmodf(fmodf(d, 360) + 540, 360) - 180; }
 static bool ccHdgOk() { return inst.hdgM.ok(5000); }
+float ccVar() { return isnan(skVar) ? 0 : skVar; }   // magnetic -> true; 0 while no variation is known (then all is magnetic)
 // still turning / swinging: the loop redraws COMPASS 10x a second while this is true
 bool compassMoving() {
   if (ccHdgOk() && (isnan(ccH) || fabsf(w180(inst.hdgM.v - ccH)) > 0.3f)) return true;
@@ -84,12 +86,12 @@ static void ccGauge(int gx, int gy, bool heel, float deg, bool ok, const char *l
 // the page in parts, so only the parts that changed are drawn again (item 176)
 void ccTitle() {
   txt(F_ITXT, th().title, 16, 34, "BOAT");   // renamed from COMPASS (item 124)
-  if (ccHdgOk() && !isnan(skVar)) txt(F_TICK, th().tick, 16, 58, "True " + String((int)lroundf(fmodf(inst.hdgM.v + skVar + 720, 360)) % 360) + "\xC2\xB0");
+  if (ccHdgOk()) txt(F_TICK, th().tick, 16, 58, isnan(skVar) ? String("Magnetic") : "Mag " + String((int)lroundf(fmodf(inst.hdgM.v + 720, 360)) % 360) + "\xC2\xB0");
 }
 void ccIcon() { boatIcon(ICON_X, ICON_Y, ccHdgOk() ? th().ok : th().off); }
 // the card: ring, ticks, N / E / S / W outside the ring, 30 / 60 ... inside; clear at the top for the heading number
 void ccCard() {
-  bool hOk = ccHdgOk(); float h = hOk && !isnan(ccH) ? ccH : 0;
+  bool hOk = ccHdgOk(); float h = hOk && !isnan(ccH) ? fmodf(ccH + ccVar() + 720, 360) : 0;   // the card turns with the true heading
   ring2(CC_X, CC_Y, CC_R, th().ring);
   for (int b = 0; b < 360; b += 10) {
     float s = b - h, d = w180(s), px, py; polarPt(CC_X, CC_Y, s, CC_R, px, py);
@@ -106,7 +108,7 @@ void ccCard() {
   // lubber mark over the ring: the heading on the card
   tri(CC_X, CC_Y - CC_R - 2, CC_X - 10, CC_Y - CC_R - 18, CC_X + 10, CC_Y - CC_R - 18, th().trend);
   ccBoat(CC_X, CC_Y - 8, 1.0f, hOk ? th().trend : th().off, hOk ? mix(th().trend, th().num, 0.6f) : th().off);   // 8 px up: equal gaps to the heading and yaw numbers (item 127)
-  ccNum(CC_X, CC_Y - 84, hOk ? String((int)lroundf(inst.hdgM.v) % 360) : String("--"), hOk, hOk ? th().num : th().nodata);   // 3 px lower, digits on the lubber mark (item 125)
+  ccNum(CC_X, CC_Y - 84, hOk ? String((int)lroundf(fmodf(inst.hdgM.v + ccVar() + 720, 360)) % 360) : String("--"), hOk, hOk ? th().num : th().nodata);   // 3 px lower, digits on the lubber mark (item 125)
 }
 void ccYaw() {   // yaw under the stern
   bool rOk = inst.rot.ok(5000); float yaw = rOk ? inst.rot.v : 0;

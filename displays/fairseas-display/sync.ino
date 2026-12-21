@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------- Sync between displays on the boat
 // Settings that must match on every display travel as a UDP broadcast on port 1458:
 //   $PFSSY,<from>,<seq>,<sail 0-5>,<reef alarm 0/1>,<reef mute seconds left>,<shallow alarm 0/1>,<shallow cm>,
-//          <anchor 0/1>,<anchor lat x1e7>,<anchor lon x1e7>,<radius m>,<ahead m>,<drop heading x10 | -1>*cs
-//   (the anchor fields came later; displays with older firmware ignore them)
+//          <anchor 0/1>,<anchor lat x1e7>,<anchor lon x1e7>,<radius m>,<rode m>,<drop heading x10 | -1>,<rode cm>*cs
+//   (the anchor fields came later, the rode in cm on 20 Dec 2026; displays with older firmware ignore them)
 // <from> = this display's id (end of its MAC), so a display ignores its own messages. A display sends when one of
 // these changes on it (tap), and at start-up asks the others with $PFSRQ,<from>*cs; any display answers with its
 // state. The newest message wins. Screens, role, colors and brightness stay per display.
@@ -18,7 +18,7 @@ uint32_t unitSig = 0, unitResendAt = 0; char unitResend[64] = "";
 
 uint32_t syncSignature() {   // changes whenever any synced value changes
   uint32_t mute = reefMuted ? (reefMuteUntil | 1) : 0;   // the mute's end time: fixed while it runs, so the countdown isn't a change
-  uint32_t anc = cfg.anchorOn ? ((uint32_t)llround(cfg.aLat * 1e6) * 31u + (uint32_t)llround(cfg.aLon * 1e6)) * 31u + (uint32_t)lroundf(cfg.aRad) * 131u + cfg.aAhead * 7u + 1 : 0;
+  uint32_t anc = cfg.anchorOn ? ((uint32_t)llround(cfg.aLat * 1e6) * 31u + (uint32_t)llround(cfg.aLon * 1e6)) * 31u + (uint32_t)lroundf(cfg.aRad) * 131u + (uint32_t)lroundf(cfg.aRode * 100) * 7u + 1 : 0;
   return ((cfg.sail | cfg.reefOn << 3 | cfg.alarmOn << 4 | (uint32_t)lroundf(cfg.shallow * 10) << 5) ^ (mute * 2654435761u)) ^ (anc * 40503u);
 }
 void syncSendLine(const String &body) {
@@ -33,8 +33,8 @@ void syncSendState(const char *why) {
   int32_t left = reefMuted ? max((int32_t)0, (int32_t)(reefMuteUntil - millis()) / 1000) : 0;
   char b[160];
   long aLa = cfg.anchorOn ? (long)llround(cfg.aLat * 1e7) : 0, aLo = cfg.anchorOn ? (long)llround(cfg.aLon * 1e7) : 0;
-  snprintf(b, sizeof b, "PFSSY,%s,%lu,%d,%d,%ld,%d,%d,%d,%ld,%ld,%d,%d,%d", syncId, (unsigned long)++syncSeq, cfg.sail, cfg.reefOn, (long)left, cfg.alarmOn,
-           (int)lroundf(cfg.shallow * 100), cfg.anchorOn, aLa, aLo, (int)lroundf(cfg.aRad), cfg.aAhead, isnan(cfg.aHdg) ? -1 : (int)lroundf(cfg.aHdg * 10));
+  snprintf(b, sizeof b, "PFSSY,%s,%lu,%d,%d,%ld,%d,%d,%d,%ld,%ld,%d,%d,%d,%d", syncId, (unsigned long)++syncSeq, cfg.sail, cfg.reefOn, (long)left, cfg.alarmOn,
+           (int)lroundf(cfg.shallow * 100), cfg.anchorOn, aLa, aLo, (int)lroundf(cfg.aRad), cfg.aAhead, isnan(cfg.aHdg) ? -1 : (int)lroundf(cfg.aHdg * 10), (int)lroundf(cfg.aRode * 100));
   syncSendLine(b); syncResendAt = (millis() + 200) | 1; strncpy(syncResend, b, sizeof syncResend - 1);   // UDP can drop: send twice
   Serial.printf("Sync sent (%s): %s\n", why, b);
 }
@@ -65,6 +65,59 @@ void syncPiWatch(char **f, int n) {
     if (!piAwMisSince) piAwMisSince = millis() | 1;
     if (millis() - piAwMisSince > 4000 && (!piAwFixAt || millis() - piAwFixAt > 5000)) { piAwFixAt = millis() | 1; syncSendPiFix(); }
   }
+}
+// ---- from the Pi's anchor service (20 Dec 2026), both ignored by older firmware:
+//   $PFSAX,SKPI00,<seq>,<version>,<silence s left>,<bow cm>,<GPS to bow cm>,<margin cm>,<distance from rode 0/1>,<depth cm | -1>,<rode cm>,
+//          <boat alarm no | 0>,<gap dm>,<bearing>,<minutes>,<note 0..6>,<gap dm>,<bearing>,<AIS 0 none 1 receives 2 sends too>,<note no>   every 2 s
+//   $PFSAB,SKPI00,<seq>,<count>,<index>,<lat x1e7>,<lon x1e7>,<heading | -1>,<length dm>,<state>,<gap dm>,<name>   one per boat, every 6 s
+// Silence is shared: $PFSAS,<from>,<seq>,<seconds>, sent twice by the display it is pressed on. The Pi and the other
+// displays follow it; the Pi also repeats what is left of it in $PFSAX (pressed on the page or in Signal K).
+extern uint32_t anMuteUntil;   // watch.ino: Silence for the anchor alarm and for a boat coming closer
+struct { uint32_t at = 0; float depth = NAN; int alNo = 0; float alGap = 0; int alBrg = 0, alMin = 0, note = 0; float noteGap = 0; int noteBrg = 0, mode = 0, noteNo = 0; } ax;
+NearBoat nearB[8], nearNew[8]; int nearN = 0, nearGot = 0; uint32_t nearAt = 0, nearSeq = 0;
+uint32_t silResendAt = 0; char silResend[40] = "";
+uint32_t disResendAt = 0; char disResend[40] = "";   // Dismiss of a boat alarm: $PFSAD,<from>,<seq>,<alarm no>, twice. The Pi decides
+bool axOk(uint32_t maxAge) { return ax.at && millis() - ax.at < maxAge; }
+void syncExtra(char **f, int n) {
+  if (n < 20 || atoi(f[3]) < 1) return;
+  float bow = constrain(atoi(f[5]) / 100.0f, 0.0f, 10.0f), gps = constrain(atoi(f[6]) / 100.0f, 0.0f, 40.0f), mar = constrain(atoi(f[7]) / 100.0f, 0.0f, 50.0f); int from = atoi(f[8]) ? 1 : 0;
+  if (fabsf(bow - cfg.aBow) > 0.006f || fabsf(gps - cfg.aGps) > 0.006f || fabsf(mar - cfg.aMarg) > 0.006f || from != cfg.aFrom) {
+    cfg.aBow = bow; cfg.aGps = gps; cfg.aMarg = mar; cfg.aFrom = from; saveConfig();
+    Serial.printf("Anchor setup from the Pi: bow %.2f m, GPS %.2f m behind it, margin %.2f m%s\n", bow, gps, mar, from ? "" : ", fixed distance");
+  }
+  int no = atoi(f[11]), left = constrain(atoi(f[4]), 0, 120); bool rose = no && no != ax.alNo;
+  ax.at = millis() | 1; ax.depth = atoi(f[9]) >= 0 ? atoi(f[9]) / 100.0f : NAN;
+  ax.alNo = no; ax.alGap = atoi(f[12]) / 10.0f; ax.alBrg = atoi(f[13]); ax.alMin = atoi(f[14]);
+  ax.note = atoi(f[15]); ax.noteGap = atoi(f[16]) / 10.0f; ax.noteBrg = atoi(f[17]); ax.mode = atoi(f[18]); ax.noteNo = atoi(f[19]);
+  if (rose && !left) { anMuteUntil = 0; Serial.printf("BOAT ALARM from the Pi: %.0f m, bearing %d, %d min\n", ax.alGap, ax.alBrg, ax.alMin); render(); }
+  else if (left > 2 && (!anMuteUntil || (int32_t)(anMuteUntil - millis()) < (left - 3) * 1000)) { anMuteUntil = (millis() + left * 1000UL) | 1; render(); }   // silenced elsewhere
+}
+void syncBoat(char **f, int n) {
+  if (n < 5) return;
+  uint32_t seq = strtoul(f[2], nullptr, 10); int cnt = atoi(f[3]), i = atoi(f[4]);
+  if (cnt <= 0) { nearN = 0; nearAt = millis() | 1; return; }
+  if (n < 11 || cnt > 8 || i < 0 || i >= cnt) return;
+  if (seq != nearSeq) { nearSeq = seq; nearGot = 0; }
+  NearBoat &b = nearNew[i]; b.la = atol(f[5]) / 1e7; b.lo = atol(f[6]) / 1e7; b.hdg = atoi(f[7]) < 0 ? NAN : atoi(f[7]); b.len = constrain(atoi(f[8]) / 10.0f, 3.0f, 400.0f);
+  b.st = constrain(atoi(f[9]), 0, 4); b.gap = atoi(f[10]) / 10.0f; strlcpy(b.name, n > 11 ? f[11] : "", sizeof b.name);
+  nearGot |= 1 << i;
+  if (nearGot == (1 << cnt) - 1) { memcpy(nearB, nearNew, sizeof nearB); nearN = cnt; nearAt = millis() | 1; }   // all there: show them
+}
+int nearCount() { return nearAt && millis() - nearAt < 20000 ? nearN : 0; }
+void syncSendSilence() {
+  snprintf(silResend, sizeof silResend, "PFSAS,%s,%lu,120", syncId, (unsigned long)++syncSeq);
+  syncSendLine(silResend); silResendAt = (millis() + 200) | 1; Serial.println("Silence sent to the Pi and the other displays");
+}
+void syncSendDismiss() {
+  snprintf(disResend, sizeof disResend, "PFSAD,%s,%lu,%d", syncId, (unsigned long)++syncSeq, ax.alNo);
+  syncSendLine(disResend); disResendAt = (millis() + 200) | 1; Serial.println("Boat alarm dismiss sent to the Pi");
+}
+void syncSilence(char **f, int n) {   // pressed on another display: only for an alarm that is on here too
+  static char last[24] = ""; char id[24]; if (n < 4) return;
+  snprintf(id, sizeof id, "%s %s", f[1], f[2]); if (!strcmp(id, last)) return;
+  strlcpy(last, id, sizeof last);
+  if (!cfg.anchorOn || !(anDragOn() || anNoGpsOn() || boatAlarmOn())) return;
+  anMuteUntil = (millis() + constrain(atoi(f[3]), 10, 120) * 1000UL) | 1; Serial.printf("Silenced on display %s\n", f[1]); render();
 }
 uint32_t unitSignature() { return cfg.uLock | cfg.tu << 1 | cfg.wu << 2 | cfg.ru << 4 | cfg.vu << 5 | cfg.hu << 6 | cfg.su << 7 | cfg.posFmt << 9; }
 void unitSend(const char *why) {
@@ -105,7 +158,10 @@ void syncApply(char **f, int n) {   // $PFSSY, from, seq, sail, reef, mute s, sh
     cfg.anchorOn = on;
     if (on) { cfg.aLat = la; cfg.aLon = lo; cfg.aHdg = h10 < 0 ? NAN : h10 / 10.0f; }
     { int r = constrain(atoi(f[11]), 10, 150); if (lroundf(cfg.aRad) != r) cfg.aRad = r; }   // sent in whole metres
+    float was = cfg.aRode;
     cfg.aAhead = constrain(atoi(f[12]), 0, 100);   // the rode (item 70: this line had slipped into the comment above)
+    cfg.aRode = n >= 15 && f[14][0] ? constrain(atoi(f[14]) / 100.0f, 0.0f, 101.0f) : fabsf(cfg.aRode - cfg.aAhead) <= 0.51f ? cfg.aRode : (float)cfg.aAhead;   // exact, or as it was when it still fits the whole metres
+    if (!on || moved || fabsf(cfg.aRode - was) > 0.01f) anchorPopClose();   // answered on another display or the page
     if (moved) anchorTrackReset();
     if (!on) anchorAlarmClear();
   }
@@ -124,6 +180,8 @@ void syncPoll() {
   if (!syncAsked && (int32_t)(millis() - syncAskAt) >= 0) { syncAsked = true; syncSendLine(String("PFSRQ,") + syncId); }
   if (syncResendAt && (int32_t)(millis() - syncResendAt) >= 0) { syncResendAt = 0; syncSendLine(syncResend); }
   if (unitResendAt && (int32_t)(millis() - unitResendAt) >= 0) { unitResendAt = 0; syncSendLine(unitResend); }
+  if (silResendAt && (int32_t)(millis() - silResendAt) >= 0) { silResendAt = 0; syncSendLine(silResend); }
+  if (disResendAt && (int32_t)(millis() - disResendAt) >= 0) { disResendAt = 0; syncSendLine(disResend); }
   for (int k = 0; k < 4; k++) {   // a few packets per loop
     int len = syncUdp.parsePacket(); if (len <= 0) break;
     char buf[192]; len = syncUdp.read(buf, sizeof buf - 1); if (len <= 0) continue; buf[len] = 0;
@@ -131,13 +189,16 @@ void syncPoll() {
     uint8_t cs = 0; for (char *p = buf + 1; p < star; p++) cs ^= (uint8_t)*p;
     if ((uint8_t)strtol(star + 1, nullptr, 16) != cs) continue;
     *star = 0;
-    char *f[16]; int n = 0; char *p = buf;
-    while (n < 16) { f[n++] = p; char *c = strchr(p, ','); if (!c) break; *c = 0; p = c + 1; }
+    char *f[24]; int n = 0; char *p = buf;
+    while (n < 24) { f[n++] = p; char *c = strchr(p, ','); if (!c) break; *c = 0; p = c + 1; }
     if (n < 2 || !strcmp(f[1], syncId)) continue;   // our own broadcast
     if (!strcmp(f[0], "$PFSSY")) syncApply(f, n);
     else if (!strcmp(f[0], "$PFSRQ")) { syncSendState("asked"); unitSend("asked"); }
     else if (!strcmp(f[0], "$PFSUN")) unitApply(f, n);
     else if (!strcmp(f[0], "$PFSAW")) syncPiWatch(f, n);
+    else if (!strcmp(f[0], "$PFSAX")) syncExtra(f, n);
+    else if (!strcmp(f[0], "$PFSAB")) syncBoat(f, n);
+    else if (!strcmp(f[0], "$PFSAS")) syncSilence(f, n);
   }
   uint32_t s = syncSignature();
   if (s != syncSig) { syncSig = s; syncSendState("changed here"); }

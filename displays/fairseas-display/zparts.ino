@@ -13,8 +13,8 @@ ScrPart PT_SPEED[] = {
   {0, 344, 480, 122, speedTrend, []() { return fkey(fkey(tkey() + histHead * 31 + histCount, histAt(sogHist, 0)), cfg.su * 2 + trendOn()); }},
   {0, 462, 480, 18, pageDots, tkey}};
 ScrPart PT_BOAT[] = {
-  {66, 16, 348, 222, ccCard, []() { return fkey(fkey(tkey(), ccH), lroundf(inst.hdgM.v)); }},
-  {0, 0, 180, 64, ccTitle, []() { return fkey(tkey(), lroundf(inst.hdgM.v + (isnan(skVar) ? 0 : skVar))); }}, {410, 0, 70, 70, ccIcon, tkey},
+  {66, 16, 348, 222, ccCard, []() { return fkey(fkey(tkey(), ccH + ccVar()), lroundf(inst.hdgM.v + ccVar())); }},
+  {0, 0, 180, 64, ccTitle, []() { return fkey(tkey(), lroundf(inst.hdgM.v) + (isnan(skVar) ? 1000 : 0)); }}, {410, 0, 70, 70, ccIcon, tkey},
   {140, 250, 200, 80, ccYaw, []() { return fkey(tkey(), lroundf(fabsf(inst.rot.v))); }},
   {0, 252, 216, 180, ccHeel, []() { return fkey(tkey(), ccRoll); }}, {264, 252, 216, 180, ccPitchG, []() { return fkey(tkey(), ccPitch); }},
   {0, 462, 480, 18, pageDots, tkey}};

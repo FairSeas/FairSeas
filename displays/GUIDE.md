@@ -210,8 +210,10 @@ satellites the GPS uses.
 |---|---|---|
 | <img src="screens/boat-normal.png" width="240" alt="Boat screen, normal colors"> | <img src="screens/boat-day.png" width="240" alt="Boat screen, day colors"> | <img src="screens/boat-night.png" width="240" alt="Boat screen, night colors"> |
 
-Heading at the top, rate of turn (yaw) in the middle, and heel and pitch at the bottom. The heading is magnetic; the true
-heading is shown small under the title. Nothing to tap. The [GPS box](../gps-box) supplies the readings.
+Heading at the top, rate of turn (yaw) in the middle, and heel and pitch at the bottom. The large heading is **true**, as
+on Wind, Combo, Auto and Anchor; the magnetic heading is shown small under the title ("Mag 205°"). True is magnetic
+heading plus variation. While no variation is known, the screen shows magnetic and says "Magnetic" under the title.
+Nothing to tap. The [GPS box](../gps-box) supplies the readings.
 
 ### Auto
 
@@ -298,13 +300,22 @@ weather screens always stay on.
 
 <img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with radius, zoom and rode">
 
-1. **Drop:** hold the **anchor icon (1)** for 1 second as the anchor goes down. The boat's GPS position becomes the
-   anchor position.
-2. **Set the circle:** tap **the plot (2)**, drag the slider to the alarm distance (10 to 150 m) and tap **OK**.
-3. **Move the anchor to where it really is,** in the same pop-up:
-   - **Rode:** set the length with -5 and +5. The anchor is placed that far ahead of the boat.
-   - **Auto:** works out the position from how the boat swings. Available after 10 minutes at anchor.
-4. **Raise:** hold the icon again. This also stops the watch.
+1. **Drop:** hold the **anchor icon (1)** for 1 second as the anchor goes down. The anchor is marked at the bow: the GPS
+   position, moved forward by the distance from the GPS to the bow when the heading is known.
+2. **"How much rode is out?"** comes up at once. Set the rode from the bow to the anchor, bridle included, with -5 and +5,
+   and tap **OK** (or **Later**). It shows the alarm distance this gives, the depth and the scope.
+3. **The alarm distance** is the farthest the boat can get with the chain pulled straight from the anchor to the bow,
+   plus a margin:
+
+   alarm distance = √(rode² − (depth + bow height)²) + GPS to bow + margin
+
+   The defaults are bow height 5 ft (1.5 m), GPS to bow 6 ft (1.8 m) and a margin of 15 ft (4.6 m). With the FairSeas
+   Anchor plugin on the Pi, they are its settings. Depth is from the waterline; without a depth the longest reach is used.
+4. **Change it later:** tap **the plot (2)**. Change the rode with -5 and +5 and the alarm distance follows, or drag the
+   slider to set the alarm distance yourself (10 to 150 m), and tap **OK**. The rode never moves the anchor mark.
+   **Auto** moves the mark to where the anchor really is, worked out from how the boat swings. Available after 10 minutes
+   at anchor.
+5. **Raise:** hold the icon again. This also stops the watch.
 
 Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the pop-up makes the circle larger.
 
@@ -314,10 +325,18 @@ Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the po
 | Blue boat and line | The boat and its track |
 | Yellow arrow | True wind |
 | Teal arrow | Estimated current, shown when the current holds the boat |
-| Scope | Rode divided by depth, rounded down |
+| Scope | Rode divided by (depth + bow height), rounded down |
+| Other boats | Boats close by on AIS, when the Pi follows them: green at their place, yellow on the move, red coming closer, grey when no longer heard |
 
 **It alarms when** the boat is outside the circle for 5 seconds, or the GPS position has been gone for about 15 seconds. It
-clears after 10 seconds back inside. **Silence** lasts 2 minutes.
+clears after 10 seconds back inside. **Silence** lasts 2 minutes. On displays from 2026.12.20 it silences the other
+displays and the Pi too.
+
+**Boats close by** (with the FairSeas Anchor plugin on the Pi, which follows the boats on AIS): when another boat comes
+closer and will soon be within its limit, the display gives a red **OTHER BOAT** alarm with its distance, direction and
+the minutes until it is here. While the boat is inside its limit, the alarm stays on, also when it moves away again; it
+ends once the boat is outside its limit. **Silence** (2 minutes) or **Dismiss** (from 2026.12.20c): Dismiss ends that
+alarm, and it comes back if the boat gets 10 m (33 ft) closer.
 
 Without an anchor down, the screen shows the track of the last 30 minutes and the circle is only a distance ring.
 
@@ -440,7 +459,7 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 | Anchor: dropped or raised, position, circle, rode | Colors and brightness |
 | Shallow alarm: on or off, depth | Wind view, and log on or off |
 | Sail plan, and reef alarm on or off | Name, roles, screens and start screen |
-| Silence for the reef alarm | Silence for other alarms |
+| Silence for the reef alarm, the anchor alarm and the boat alarm | Silence for other alarms |
 | Units, position format, and units locked or not | |
 
 They must be on the same Wi-Fi network.
