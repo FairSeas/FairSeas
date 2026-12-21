@@ -88,6 +88,19 @@ Tap the letters inside the ring on Wind or Combo to change the view.
 Blue is apparent wind, yellow is true wind. If the boat doesn't send true wind, the display works it out from apparent
 wind and speed through the water.
 
+<img src="screens/wind-aws-day.png" width="300" alt="Wind screen in the AWS view, day colors: the wind angle from the bow, red and green sectors, the blue apparent wind arrow at 30 degrees to starboard, the true wind tick at about 45 degrees and the N badge">
+
+In the AWS and TWS views (on Wind and Combo):
+
+- **The ring is the wind angle from the bow**: 0 at the top, 180 at the bottom, 30, 60 ... on each side.
+- **Close-hauled sectors from 20° to 60°**: red to port, green to starboard.
+- **The arrow** on the ring points in from where the wind comes: apparent wind in AWS, true wind in TWS. The other wind
+  is a short tick just inside the ring, yellow for true wind (orange in Day colors) and blue for apparent wind.
+- **The black N badge** on the ring shows where north is. It turns with the boat's heading, and is left out while there is
+  no heading.
+
+The picture shows simulated wind: 19 kts apparent at 30° to starboard, true wind at about 45°.
+
 ## Logs
 
 Wind, Speed and Depth show a log along the bottom: a line with the last 15 minutes.
