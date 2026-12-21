@@ -9,13 +9,13 @@ the network sees them.
 
 The emulator has no login. Anyone on the boat's network can start it, so keep that network private.
 
-<img src="../../displays/screens/emulator.png" width="300" alt="Emulator page in a display's settings: mode, wind, current, engines and fault">
+<img src="../../displays/screens/emulator.png" width="300" alt="Emulate tab in a display's settings: mode, wind, current, engines, fault and anchor">
 
 ## Three ways to control it
 
 | From | How |
 |---|---|
-| A display | **Settings > Emulator** |
+| A display | **Settings > Emulate** |
 | A browser | Open a command address, for example `http://boatpi.local:3010/set?mode=sail` |
 | A command line | `curl "http://boatpi.local:3010/set?mode=sail"` |
 

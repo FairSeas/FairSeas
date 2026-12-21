@@ -16,7 +16,7 @@ struct EmuStatus {
   char engines[6] = "", fault[12] = "", faultEngine[6] = "";   // which engines run (off/port/stbd/both), test fault and its engine
 };
 EmuStatus emuSt; portMUX_TYPE emuMux = portMUX_INITIALIZER_UNLOCKED;
-volatile bool emuFresh = false, emuBusy = false;
+volatile bool emuFresh = false, emuBusy = false, emuLost = false;   // emuLost: a command got no answer (logged from emuPoll)
 char emuReq[96] = "";                 // pending command ("/set?..."), "" = just read the status
 TaskHandle_t emuTask = nullptr;
 uint32_t emuAskedAt = 0;
@@ -47,8 +47,13 @@ void emuTaskFn(void *) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     emuBusy = true;
     char req[96]; strlcpy(req, emuReq, sizeof req); emuReq[0] = 0;
-    EmuStatus st; IPAddress ip;
-    if (skHostC[0] && WiFi.status() == WL_CONNECTED && skResolve(String(skHostC), ip)) {
+    // the Pi's address is remembered: a .local lookup now and then gets no answer, and that lost the command (item 275).
+    // Two tries, the second with a fresh lookup; every command sets a value, so sending it twice does no harm.
+    EmuStatus st; static IPAddress ip; static char ipHost[64] = ""; static int misses = 0;
+    if (strcmp(ipHost, skHostC)) { strlcpy(ipHost, skHostC, sizeof ipHost); ip = IPAddress((uint32_t)0); }
+    for (int att = 0; att < 2 && !st.ok && skHostC[0] && WiFi.status() == WL_CONNECTED; att++) {
+      if (att || ip == IPAddress((uint32_t)0)) { IPAddress fresh; if (skResolve(String(skHostC), fresh)) ip = fresh; }
+      if (ip == IPAddress((uint32_t)0)) continue;
       WiFiClient c; HTTPClient h; h.setTimeout(2500); h.setConnectTimeout(2000);
       if (h.begin(c, ip.toString(), EMU_PORT, req[0] ? req : "/status")) {
         if (h.GET() == 200) {
@@ -70,7 +75,9 @@ void emuTaskFn(void *) {
         h.end();
       }
     }
-    portENTER_CRITICAL(&emuMux); emuSt = st; portEXIT_CRITICAL(&emuMux);
+    misses = st.ok ? 0 : misses + 1;
+    if (!st.ok && req[0]) emuLost = true;
+    if (st.ok || misses >= 3) { portENTER_CRITICAL(&emuMux); emuSt = st; portEXIT_CRITICAL(&emuMux); }   // one missed answer does not grey the tab
     emuBusy = false; emuFresh = true;
   }
 }
@@ -80,112 +87,94 @@ void emuAsk(const char *req) {   // req "" = status only
   emuAskedAt = millis();
   xTaskNotifyGive(emuTask);
 }
-// from loop(): while the EMULATOR page is open, ask for the status every 2 s and redraw on an answer
+// from loop(): on the Settings screen, ask the emulator for its status (every 2 s on the Emulate tab, else every 10 s,
+// so the tab greys out when there is none) and redraw on an answer
 void emuPoll() {
-  if (modal != M_EMU) return;
-  if (emuFresh) { emuFresh = false; render(); }
-  if (!emuBusy && millis() - emuAskedAt > 2000) emuAsk("");
+  if (emuLost) { emuLost = false; Serial.println("Emulator: no answer, command not sent"); }
+  if (page != P_SETTINGS || settingsModal()) return;
+  static bool lastOk = false;
+  if (emuFresh) { emuFresh = false; bool ok = emuReachable(); if (setTab == 5 || ok != lastOk) render(); lastOk = ok; }
+  if (!emuBusy && millis() - emuAskedAt > (setTab == 5 ? 2000u : 10000u)) emuAsk("");
 }
-void emuOpen() { modal = M_EMU; emuAsk(""); render(); }
-void previewEmulator() {   // /screen?emu=1: wait (up to 3 s) for a status answer, then show the page for the capture
+void previewEmulator() {   // /screen?emu=1: wait (up to 3 s) for a status answer, then show the Emulate tab for the capture
   emuFresh = false; emuAsk("");
   for (uint32_t t0 = millis(); !emuFresh && millis() - t0 < 3000; ) delay(20);
-  emuFresh = false; modal = M_EMU;
+  emuFresh = false; settingsSetTab(5);
 }
-
-// ---------------------------------------------------------------- page
-const Btn &B_EMU_BACK = B_RIGHT;
-const Btn &B_EMU_RESTART = B_HDR2;   // header, left of Back (as Rescan on Choose Wi-Fi)
-// rows of 50 px (card) with 42 px buttons: Mode 122, Wind 178, Current 234, Engines 290, Fault 346, anchor tests 404
-Btn emuModeBtn(int i) { return Btn{96 + i * 125, 126, 119, 42}; }   // Off / Sailing / At anchor (as the role buttons)
-const Btn B_EMU_WMINUS{96, 182, 60, 42}, B_EMU_WPLUS{404, 182, 60, 42};
-const Btn B_EMU_CMINUS{96, 238, 60, 42}, B_EMU_CPLUS{404, 238, 60, 42};
-Btn emuEngBtn(int i) { return Btn{96 + i * 93, 294, 88, 42}; }      // Off / Port / Stbd / Both
-const Btn B_EMU_FMINUS{96, 350, 52, 42}, B_EMU_FPLUS{318, 350, 52, 42}, B_EMU_FSIDE{376, 350, 88, 42};
-const Btn B_EMU_DRAG{8, 404, 228, 42}, B_EMU_VEER{244, 404, 228, 42};
+// ---------------------------------------------------------------- Settings > Emulate tab (item 271; was the EMULATOR page)
+// Greyed (rail icon and rows) while no emulator answers on the Signal K host; the weather place at the bottom always
+// works: it is where the weather comes from, and where a new emulator run starts.
 const char *const EMU_MODE[] = {"off", "sail", "anchor"};
 const char *const EMU_MODE_NAME[] = {"Off", "Sailing", "At anchor"};
 const char *const EMU_ENG[] = {"off", "port", "stbd", "both"};
-const char *const EMU_ENG_NAME[] = {"Off", "Port", "Stbd", "Both"};
+const char *const EMU_ENG_NAME[] = {"Off", "Port", "Stbd"};   // "both" can still be set from a laptop: Port and Stbd are then both lit
 const int EMU_NFAULT = 9;   // as FAULTS in emulator.js
 const char *const EMU_FAULT[] = {"none", "impeller", "overheat", "alternator", "bilge", "rope", "misfire", "bearing", "knock"};
 const char *const EMU_FAULT_NAME[] = {"No fault", "Impeller", "Overheat", "Alternator", "Bilge leak", "Rope", "Misfire", "Bearing", "Knock"};
 int emuFaultIdx(const char *f) { for (int i = 0; i < EMU_NFAULT; i++) if (!strcmp(f, EMU_FAULT[i])) return i; return 0; }
+bool emuReachable() { portENTER_CRITICAL(&emuMux); bool ok = emuSt.ok; portEXIT_CRITICAL(&emuMux); return ok; }
 
 void toggleBtn(const Btn &b, const String &label, bool on, bool enabled) {
-  cv->fillRoundRect(b.x, b.y, b.w, b.h, 10, C(on ? BLU : BTN_BG));
+  cv->fillRoundRect(b.x, b.y, b.w, b.h, 10, C(on ? EMU_AMBER : BTN_BG));
   if (!on) cv->drawRoundRect(b.x, b.y, b.w, b.h, 10, C(BTN_LINE));
-  txt(F_PRES, on ? 0x06121f : enabled ? TXT : MUT, b.x + b.w / 2, b.y + b.h / 2 + 7, label, 1);
+  txt(F_PRES, on ? 0x1a1204 : enabled ? TXT : SET_DIM, b.x + b.w / 2, b.y + b.h / 2 + 7, label, 1);
 }
-void drawEmulator() {
+int eTop(int i) { return i == 0 ? 56 : 98 + (i - 1) * 50; }   // 0 status, 1 mode, 2 wind, 3 current, 4 engines, 5 fault, 6 anchor tests
+const int E_PLACE = 402;
+const Btn B_EMU_WMINUS{SET_R - 194, eTop(2) + 8, 44, 34}, B_EMU_WPLUS{SET_R - 44, eTop(2) + 8, 44, 34};
+const Btn B_EMU_CMINUS{SET_R - 194, eTop(3) + 8, 44, 34}, B_EMU_CPLUS{SET_R - 44, eTop(3) + 8, 44, 34};
+const Btn B_EMU_FMINUS{SET_R - 262, eTop(5) + 8, 40, 34}, B_EMU_FPLUS{SET_R - 118, eTop(5) + 8, 40, 34}, B_EMU_FSIDE{SET_R - 70, eTop(5) + 8, 70, 34};
+const Btn B_EMU_DRAG{SET_R - 226, eTop(6) + 8, 110, 34}, B_EMU_VEER{SET_R - 110, eTop(6) + 8, 110, 34};
+// "+8 kts", "+0.9 km/h"; the emulator itself works in knots (steps: wind 4 kn, current 0.5 kn), only the text is converted
+String emuPlus(float v, int dec, const char *unit) { char b[20]; snprintf(b, sizeof b, "+%.*f %s", v < 0.05f ? 0 : dec, v < 0.05f ? 0.0f : v, unit); return b; }
+void emuDrawTab() {
   EmuStatus st; portENTER_CRITICAL(&emuMux); st = emuSt; portEXIT_CRITICAL(&emuMux);
-  txt(F_TITLE, MUT, 16, 34, "EMULATOR");
-  button(B_EMU_BACK, "Back", false);
-  int mi0 = -1; for (int i = 0; i < 3; i++) if (!strcmp(st.mode, EMU_MODE[i])) mi0 = i;
-  toggleBtn(B_EMU_RESTART, "Restart", false, st.ok && mi0 > 0);   // start the sail or anchorage again
-  // status
-  card(8, 72, 464, 44, 12);
   int mi = -1; for (int i = 0; i < 3; i++) if (!strcmp(st.mode, EMU_MODE[i])) mi = i;
-  uint32_t dot = !st.ok ? 0xff8a80 : mi > 0 ? EMU_AMBER : MUT;
-  cv->fillCircle(30, 94, 7, C(dot));
+  bool en = st.ok, run = st.ok && mi > 0, anc = st.ok && mi == 2;
+  // status line (Restart on the right while it runs)
+  disc(SET_L + 10, eTop(0) + 20, 6, !st.ok ? MUT : run ? EMU_AMBER : SET_GREEN);
   String s;
-  if (!st.ok) s = emuBusy || !emuAskedAt ? String("Asking the Pi\xE2\x80\xA6") : String("Emulator not reachable on ") + skHostC;
-  else if (mi <= 0) s = "Off \xC2\xB7 real instrument data only";
-  else { char b[16]; snprintf(b, sizeof b, "%ld:%02ld", st.runS / 60, st.runS % 60); s = String(EMU_MODE_NAME[mi]) + " \xC2\xB7 running " + b + " \xC2\xB7 pilot " + st.pilot; }
-  txt(F_ROW, st.ok ? TXT : 0xff8a80, 46, 102, fitText(F_ROW, s, 410));
-  // mode
-  card(8, 122, 464, 50, 12);
-  txt(F_SUB, SUBT, 22, 153, "Mode");
-  for (int i = 0; i < 3; i++) toggleBtn(emuModeBtn(i), EMU_MODE_NAME[i], i == mi, st.ok);
-  // wind
-  card(8, 178, 464, 50, 12);
-  txt(F_SUB, SUBT, 22, 209, "Wind");
-  button(B_EMU_WMINUS, "-", false); button(B_EMU_WPLUS, "+", false);
-  String w = String("+") + String((int)lroundf(st.windBoost)) + " kn";
-  if (st.ok && mi > 0 && !isnan(st.tws)) w += String(" \xC2\xB7 TWS ") + windS(st.tws) + " " + wuName();   // the emulator reports knots
-  txt(F_ROW, TXT, 280, 210, w, 1);
-  // current (knots, the way it flows)
-  card(8, 234, 464, 50, 12);
-  txt(F_SUB, SUBT, 22, 265, "Current");
-  button(B_EMU_CMINUS, "-", false); button(B_EMU_CPLUS, "+", false);
-  String c = st.current > 0.05f ? String(st.current, 1) + " kn \xC2\xB7 flows " + String(st.currentDir) + "\xC2\xB0" : String("None");
-  txt(F_ROW, TXT, 280, 266, c, 1);
-  // engines (twin D1-30; run only while the emulator runs)
-  bool run = st.ok && mi > 0;
-  card(8, 290, 464, 50, 12);
-  txt(F_SUB, SUBT, 22, 321, "Engines");
+  if (!st.ok) s = emuBusy || !emuAskedAt ? String("Asking the Pi\xE2\x80\xA6") : String("No emulator found on ") + (skHostC[0] ? skHostC : "the Pi");
+  else if (mi <= 0) s = "Emulator off \xC2\xB7 real data only";
+  else { char b[16]; snprintf(b, sizeof b, "%ld:%02ld", st.runS / 60, st.runS % 60); s = String(EMU_MODE_NAME[mi]) + " \xC2\xB7 " + b; }
+  txt(F_PRES, st.ok ? (run ? EMU_AMBER : TXT) : MUT, SET_L + 26, eTop(0) + 26, fitText(F_PRES, s, run ? 230 : 340));
+  if (run) { Btn b{SET_R - 96, eTop(0) + 4, 96, 32}; toggleBtn(b, "Restart", false, true); }
+  rowSep(eTop(1));
+  rowLabel(eTop(1), I_FLASK, "Emulator", "", en); seg(eTop(1) + 25, EMU_MODE_NAME, 3, mi, en, EMU_AMBER, true); rowSep(eTop(2));
+  rowLabel(eTop(2), I_WIND, "Wind", "", en); button(B_EMU_WMINUS, "-", false); button(B_EMU_WPLUS, "+", false);
+  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 97, eTop(2) + 31, emuPlus(st.windBoost * WU_F[cfg.wu], cfg.wu == 3 ? 1 : 0, wuName()), 1); rowSep(eTop(3));
+  rowLabel(eTop(3), I_CURRENT, "Current", "", en); button(B_EMU_CMINUS, "-", false); button(B_EMU_CPLUS, "+", false);
+  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 97, eTop(3) + 31, emuPlus(spdV(st.current), 1, suName()), 1); rowSep(eTop(4));
   int ei = 0; for (int i = 0; i < 4; i++) if (!strcmp(st.engines, EMU_ENG[i])) ei = i;
-  for (int i = 0; i < 4; i++) toggleBtn(emuEngBtn(i), EMU_ENG_NAME[i], run && i == ei, run);
-  // test fault: - / + steps through the faults, the right button picks the engine
-  card(8, 346, 464, 50, 12);
-  txt(F_SUB, SUBT, 22, 377, "Fault");
+  rowLabel(eTop(4), I_ENGINE, "Engines", "", run); seg(eTop(4) + 25, EMU_ENG_NAME, 3, !run ? -1 : ei == 3 ? SEG_REST : ei, run, EMU_AMBER, true); rowSep(eTop(5));
   int fi = emuFaultIdx(st.fault);
-  button(B_EMU_FMINUS, "-", false); button(B_EMU_FPLUS, "+", false);
-  txt(F_ROW, fi ? EMU_AMBER : TXT, 233, 378, EMU_FAULT_NAME[fi], 1);
-  toggleBtn(B_EMU_FSIDE, !strcmp(st.faultEngine, "port") ? "PORT" : "STBD", false, st.ok);
-  // anchor tests (at anchor only)
-  bool anc = st.ok && mi == 2;
-  toggleBtn(B_EMU_DRAG, st.drag > 0 ? "Dragging 20 m/min" : "Drag anchor", st.drag > 0, anc);
-  toggleBtn(B_EMU_VEER, st.veering ? "Wind veering\xE2\x80\xA6" : "Wind veers 90\xC2\xB0", st.veering, anc);
-  String foot = anc && !isnan(st.anchorDist) ? "Boat " + radTxt(st.anchorDist) + " " + huName() + " from the emulator's anchor" +
-                (st.dragged > 0.5f ? ", dragged " + radTxt(st.dragged) + " " + huName() : String(""))
-              : mi == 2 ? String("") : String("Anchor tests work at anchor only");
-  if (foot.length()) txt(F_SUB, SUBT, 22, 470, fitText(F_SUB, foot, 440));
+  rowLabel(eTop(5), I_ALERT, "Fault", "", en); button(B_EMU_FMINUS, "-", false); button(B_EMU_FPLUS, "+", false);
+  txt(F_TICK, !en ? SET_DIM : fi ? EMU_AMBER : TXT, (B_EMU_FMINUS.x + 40 + B_EMU_FPLUS.x) / 2, eTop(5) + 30, EMU_FAULT_NAME[fi], 1);
+  toggleBtn(B_EMU_FSIDE, !strcmp(st.faultEngine, "port") ? "PORT" : "STBD", false, en); rowSep(eTop(6));
+  rowLabel(eTop(6), I_ANCHOR, "Anchor", "", anc);
+  toggleBtn(B_EMU_DRAG, st.drag > 0 ? "Dragging" : "Drag", st.drag > 0, anc);
+  toggleBtn(B_EMU_VEER, st.veering ? "Veering\xE2\x80\xA6" : "Veer 90\xC2\xB0", st.veering, anc);
+  // the weather place: always available
+  cv->fillRect(SET_L - 4, E_PLACE - 1, SET_R - SET_L + 8, 2, C(SET_LINE));
+  rowLabel(E_PLACE, I_PIN, "Weather place", fitText(F_TICK, docPlace(), 210));
+  smallButton(E_PLACE, "Change");
 }
-void emulatorTap(int x, int y) {
-  if (B_EMU_BACK.hit(x, y)) { modal = M_NONE; render(); return; }
+void emuTabTap(int x, int y) {
+  if (smallBtn(E_PLACE).hit(x, y)) { openKeyboard(1, ""); return; }
   EmuStatus st; portENTER_CRITICAL(&emuMux); st = emuSt; portEXIT_CRITICAL(&emuMux);
   if (!st.ok) { emuAsk(""); return; }
   int mi = -1; for (int i = 0; i < 3; i++) if (!strcmp(st.mode, EMU_MODE[i])) mi = i;
   char q[96] = "";
-  // a new run (Sail / Anchor / Restart) starts at the place picked on this display (Settings > Location), 7 Dec 2026
+  // a new run (Sail / Anchor / Restart) starts at the weather place of this display (7 Dec 2026)
   char at[40]; snprintf(at, sizeof at, "&lat=%.4f&lon=%.4f", cfg.lat, cfg.lon);
-  for (int i = 0; i < 3; i++) if (emuModeBtn(i).hit(x, y) && i != mi) snprintf(q, sizeof q, "/set?mode=%s%s", EMU_MODE[i], i > 0 ? at : "");
+  int c = segHit(eTop(1) + 25, EMU_MODE_NAME, 3, x, y, true);
+  if (c >= 0 && c != mi) snprintf(q, sizeof q, "/set?mode=%s%s", EMU_MODE[c], c > 0 ? at : "");
   if (B_EMU_WMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?windBoost=%d", max(0, (int)lroundf(st.windBoost) - 4));
   if (B_EMU_WPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?windBoost=%d", min(20, (int)lroundf(st.windBoost) + 4));
   if (B_EMU_CMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", max(0.0f, st.current - 0.5f));   // 0.5 kn steps, 0..3
   if (B_EMU_CPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", min(3.0f, st.current + 0.5f));
-  for (int i = 0; i < 4; i++) if (mi > 0 && emuEngBtn(i).hit(x, y)) snprintf(q, sizeof q, "/set?engines=%s", EMU_ENG[i]);
+  c = segHit(eTop(4) + 25, EMU_ENG_NAME, 3, x, y, true);
+  if (mi > 0 && c >= 0) snprintf(q, sizeof q, "/set?engines=%s", EMU_ENG[c]);
   int fi = emuFaultIdx(st.fault);
   if (B_EMU_FMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?fault=%s", EMU_FAULT[(fi + EMU_NFAULT - 1) % EMU_NFAULT]);
   if (B_EMU_FPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?fault=%s", EMU_FAULT[(fi + 1) % EMU_NFAULT]);
@@ -193,7 +182,7 @@ void emulatorTap(int x, int y) {
     snprintf(q, sizeof q, "/set?faultEngine=%s&fault=%s", !strcmp(st.faultEngine, "port") ? "stbd" : "port", EMU_FAULT[fi]);
   if (mi == 2 && B_EMU_DRAG.hit(x, y)) snprintf(q, sizeof q, "/set?drag=%d", st.drag > 0 ? 0 : 20);
   if (mi == 2 && B_EMU_VEER.hit(x, y)) strlcpy(q, "/set?veer=90", sizeof q);
-  if (mi > 0 && B_EMU_RESTART.hit(x, y)) snprintf(q, sizeof q, "/restart?%s", at + 1);
+  if (mi > 0 && Btn{SET_R - 96, eTop(0) + 4, 96, 32}.hit(x, y)) snprintf(q, sizeof q, "/restart?%s", at + 1);
   if (!q[0]) return;
   Serial.printf("Emulator: %s\n", q);
   emuAsk(q);

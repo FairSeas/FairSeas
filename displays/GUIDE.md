@@ -20,7 +20,7 @@ the [displays page](README.md). To design your own screen, start from the
 | Swipe down | Change colors: Normal, Day, Night. Not on the weather screens |
 | Swipe up | NOTIFICATIONS over the screen you are on. **Back** returns |
 | Tap | Change a unit or view, or open a pop-up. See the numbered pictures below |
-| Press and hold about 1 second | Make this the start screen, unless you hold a button that has its own use |
+| Press and hold about 1 second | Brightness bar, and a button to make this the [start screen](#settings). Buttons with their own hold keep it |
 
 The numbers in the pictures mark what you can tap. All pictures with an orange **SIM** badge show simulated data.
 
@@ -32,19 +32,21 @@ kind of value.
 | Value | Units, in order | Where to tap |
 |---|---|---|
 | Wind speed | kts, km/h, mph, m/s | Title on Wind or Combo; Wind on Weather |
-| Boat speed | kts, mph, km/h | Title on Speed; the speed on Combo or Position |
+| Boat speed | kts, mph, km/h, m/s | Title on Speed; the speed on Combo or Position |
 | Depth, anchor distances, waves, tides | m, ft | Title on Depth; the depth on Combo, Position or Anchor; anywhere on Sea state |
 | Temperature | °C, °F | The large card on Weather; temperature or probes on Engine room. Engines is always °C |
 | Rain | mm, in | Rain on Weather |
-| Visibility | km, nm | Visibility on Weather |
+| Visibility | km, nm, mi | Visibility on Weather |
 | Position | 48° 28.779', then 48° 28' 46.7", then 48.47965° | The position |
 
 All displays share the same units: change one, and the others follow. They need to be on the same Wi-Fi network and have this
 version or newer.
 
-**Done choosing? Lock them.** Tap **Units locked** on the [Settings](#settings) screen, so a stray tap can't turn meters into
-feet. The lock also holds the position format, and applies to all displays. Wind views, logs and alarm settings still work by
-tapping. Tap **Units locked** again to change a unit.
+You can also choose every unit in one place: [**Settings > Units**](#units-tab).
+
+**Done choosing? Lock them.** In **Settings > Units**, set **Tap to switch units on screens** to **Off**, so a stray tap can't
+turn meters into feet. This also holds the position format, and applies to all displays. Wind views, logs and alarm settings
+still work by tapping, and you can still change units in Settings.
 
 ### How numbers are shown
 
@@ -128,7 +130,7 @@ Pick a screen to see how it looks and works.
 | <a href="#wind"><img src="screens/wind-normal.png" width="170" alt=""></a><br>[Wind](#wind) | <a href="#combo"><img src="screens/combo-normal.png" width="170" alt=""></a><br>[Combo](#combo) | <a href="#speed"><img src="screens/speed-normal.png" width="170" alt=""></a><br>[Speed](#speed) | <a href="#depth"><img src="screens/depth-normal.png" width="170" alt=""></a><br>[Depth](#depth) |
 | <a href="#position"><img src="screens/position-normal.png" width="170" alt=""></a><br>[Position](#position) | <a href="#boat"><img src="screens/boat-normal.png" width="170" alt=""></a><br>[Boat](#boat) | <a href="#auto"><img src="screens/auto-normal.png" width="170" alt=""></a><br>[Auto](#auto) | <a href="#anchor-watch"><img src="screens/anchor-normal.png" width="170" alt=""></a><br>[Anchor](#anchor-watch) |
 | <a href="#engines"><img src="screens/engines-normal.png" width="170" alt=""></a><br>[Engines](#engines) | <a href="#engine-room"><img src="screens/engine-room-normal.png" width="170" alt=""></a><br>[Engine room](#engine-room) | <a href="#weather"><img src="screens/weather.png" width="170" alt=""></a><br>[Weather](#weather) | <a href="#forecast"><img src="screens/forecast.png" width="170" alt=""></a><br>[Forecast](#forecast) |
-| <a href="#sea-state"><img src="screens/sea-state.png" width="170" alt=""></a><br>[Sea state](#sea-state) | <a href="#start-up-and-screensaver"><img src="screens/startup.png" width="170" alt=""></a><br>[Start-up](#start-up-and-screensaver) | <a href="#settings"><img src="screens/setup.png" width="170" alt=""></a><br>[Settings](#settings) | |
+| <a href="#sea-state"><img src="screens/sea-state.png" width="170" alt=""></a><br>[Sea state](#sea-state) | <a href="#start-up-and-screensaver"><img src="screens/startup.png" width="170" alt=""></a><br>[Start-up](#start-up-and-screensaver) | <a href="#settings"><img src="screens/settings.png" width="170" alt=""></a><br>[Settings](#settings) | |
 
 A display shows the screens of its [roles](#settings): Navigate, Monitor and Weather.
 
@@ -406,7 +408,7 @@ Engine and bilge alerts come from Signal K and need the [engine alerts plugin](.
 Short confirmations, such as "Saved", show in a blue box in the same row when no alert is using it.
 
 NOTIFICATIONS is also a screen of its own, just before Settings: swipe sideways to it like any other screen. It is always
-there and is not in the Display setup list.
+there and is not in the list under **Settings > Screens**.
 
 **Today** keeps every alert as it starts, gets worse, eases off or ends, and every confirmation. An alert that ends and
 comes back within 2 minutes counts once. In Today, the **All** / **Alerts** button switches the confirmations on or off, and **Newer** and **Older**
@@ -416,24 +418,33 @@ An alarm puts an open settings dialog aside, with what you typed, and brings it 
 
 ## Settings
 
-Settings is always the last screen.
+Settings is always the last screen. The six tabs on the left stay in place, so everything is one tap away.
 
-| Part | What it does |
-|---|---|
-| Change Wi-Fi | Choose a network and type its password |
-| Change location | Search for the place used for weather, or pick a previous one |
-| Units locked | Keeps taps on the screens from changing [units](#units). Off at first |
-| Slider on the right | Brightness |
-| Display setup | Name, direction, roles and screens |
-| Emulator | Simulated boat data from the [boat emulator](../pi/emulator/README.md) on the Raspberry Pi |
+| | | |
+|---|---|---|
+| <img src="screens/settings.png" width="230" alt="Display tab: name, brightness, colors, rotation, start screen and version"><br>[Display](#display-tab) | <img src="screens/settings-screens.png" width="230" alt="Screens tab: the screens in three groups, with the chosen ones marked"><br>[Screens](#screens-tab) | <img src="screens/settings-units.png" width="230" alt="Units tab: speed, depth, temperature, rain, visibility and position"><br>[Units](#units-tab) |
+| <img src="screens/settings-alarms.png" width="230" alt="Alarms tab: depth, reef and anchor alarm"><br>[Alarms](#alarms-tab) | <img src="screens/settings-connect.png" width="230" alt="Connect tab: Wi-Fi and where the boat data comes from"><br>[Connect](#connect-tab) | <img src="screens/emulator.png" width="230" alt="Emulate tab: mode, wind, current, engines, fault and anchor"><br>[Emulate](#emulate-tab) |
 
-<img src="screens/setup.png" width="300" alt="Display setup with name, turn button, roles and screens">
+### Display tab
 
 - **Name:** for example Helm or Saloon. It is also the display's name on the network after a restart.
-- **Turn:** rotates the picture 90° per tap, for a display mounted on its side. Tap **Keep** within 10 seconds, or it
-  turns back.
-- **Roles:** decide which screens are available.
-- **Screens:** hide the ones you don't need on this display.
+- **Brightness:** slide the bar. It never goes below 5%, so you can always read the screen.
+- **Colors:** Normal, Day or Night, the same as swiping down.
+- **Rotation:** turns the picture 90° per tap, for a display mounted on its side. Tap **Keep** within 10 seconds, or it turns
+  back.
+- **Start screen:** the first screen after a start. Each tap picks the next one.
+- **Version:** see [Which version it runs](#which-version-it-runs).
+
+**Brightness from any screen:** press and hold about 1 second. The bar closes 4 seconds after your last touch.
+
+<img src="screens/brightness.png" width="300" alt="Brightness bar over the Wind screen, with a button for the start screen">
+
+### Screens tab
+
+Tap a screen to show or hide it on this display. **All** and **None** switch a whole group. **Some** lights up when only part
+of a group is on. At least one screen always stays.
+
+The groups are the display's roles. A role is on while any of its screens is on.
 
 | Role | Screens |
 |---|---|
@@ -441,9 +452,38 @@ Settings is always the last screen.
 | Monitor | Anchor, Engines, Engine room |
 | Weather | Weather, Forecast, Sea state |
 
+### Units tab
+
+Changes the [units](#units) on all displays at once. **Speed** sets the wind and the boat speed together. If you gave them
+different units by tapping on the screens, no choice is marked here.
+
+**Tap to switch units on screens:** set it to **Off** when you are done choosing.
+
+### Alarms tab
+
+Shows the alarms in one place. The reef alarm is switched here. The depth alarm is set on the [Depth](#depth) screen and the
+anchor alarm on the [Anchor](#anchor-watch) screen.
+
+### Connect tab
+
+- **Wi-Fi:** the network, with the display's address in green when it is connected. **Change** shows the networks nearby.
+- **Data sources:** where the boat data comes from. The first one that is live is used: Signal K, then NMEA 0183 over UDP.
+  **Change** sets the address of the Signal K server, or `off`.
+- **Sensor boxes:** for example the [engine box](../engine-box).
+- **Password:** see [Password (optional)](#password-optional).
+
+> **Network not in the list?** The display only finds 2.4 GHz networks. Phone hotspots often use 5 GHz: choose 2.4 GHz in the
+> phone's hotspot settings.
+
+### Emulate tab
+
+Controls the [boat emulator](../pi/emulator/README.md) on the Raspberry Pi. The tab is grey when no emulator answers.
+
+**Weather place** at the bottom always works. It is the place for the weather, and where the emulated boat starts.
+
 ### Which version it runs
 
-The version is a date, such as `2026.12.18`. You find it at the bottom of **Display setup**, at the top of the display's
+The version is a date, such as `2026.12.18`. You find it at the bottom of **Settings > Display**, at the top of the display's
 [log page](tools/README.md#all-web-commands) and in the first line of the log after a start. Mention it when you report a
 problem.
 
@@ -460,7 +500,7 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 | Shallow alarm: on or off, depth | Wind view, and log on or off |
 | Sail plan, and reef alarm on or off | Name, roles, screens and start screen |
 | Silence for the reef alarm, the anchor alarm and the boat alarm | Silence for other alarms |
-| Units, position format, and units locked or not | |
+| Units, position format, and whether a tap changes them | |
 
 They must be on the same Wi-Fi network.
 
@@ -476,5 +516,5 @@ They must be on the same Wi-Fi network.
 | Dim FairSeas logo | [Screensaver](#start-up-and-screensaver). Tap to wake the display |
 
 **Activity log:** for troubleshooting, open `http://` followed by the display's address in a browser on the same network.
-The address is on the Settings screen. The log shows connections, updates and errors. Anyone on the network can read it,
+The address is in **Settings > Connect**. The log shows connections, updates and errors. Anyone on the network can read it,
 and it can include the weather position, so look through it before you share it.

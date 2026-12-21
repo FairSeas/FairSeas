@@ -235,8 +235,9 @@ void sensMotionBlock(int i) {
 
 // status icon top right (in place of the clock, like the anchor on ANCHOR and the wheel on AUTO): an engine block,
 // green = the sensor box is reporting, grey = no data from the box
-void engineIcon(int cx, int cy, uint32_t col) {   // designed in a 28 px box (-14..14), drawn at ICON_K
-  const float k = ICON_K;
+void engineIconK(int cx, int cy, uint32_t col, float k, uint32_t bg);
+void engineIcon(int cx, int cy, uint32_t col) { engineIconK(cx, cy, col, ICON_K, BG); }   // header size
+void engineIconK(int cx, int cy, uint32_t col, float k, uint32_t bg) {   // designed in a 28 px box (-14..14), drawn at k
   auto R = [&](float x0, float y0, float x1, float y1) {
     int a = lroundf(cx + x0 * k), b = lroundf(cy + y0 * k);
     cv->fillRect(a, b, lroundf(cx + x1 * k) - a, lroundf(cy + y1 * k) - b, C(col));
@@ -246,8 +247,8 @@ void engineIcon(int cx, int cy, uint32_t col) {   // designed in a 28 px box (-1
   R(-8, -5.5f, 9, 9);                                   // block
   R(-12, -1, -8, 1.5f); R(-14, -3.5f, -11.5f, 6);       // intake side
   R(9, 0, 11, 3); R(11, -3, 14, 8);                     // exhaust / fan side
-  cv->fillRect(lroundf(cx - 4 * k), lroundf(cy - 1 * k), lroundf(9 * k), lroundf(1.5f * k), C(BG));   // two cut lines on the
-  cv->fillRect(lroundf(cx - 4 * k), lroundf(cy + 3 * k), lroundf(9 * k), lroundf(1.5f * k), C(BG));   // block (cylinders)
+  cv->fillRect(lroundf(cx - 4 * k), lroundf(cy - 1 * k), lroundf(9 * k), lroundf(1.5f * k), C(bg));   // two cut lines on the
+  cv->fillRect(lroundf(cx - 4 * k), lroundf(cy + 3 * k), lroundf(9 * k), lroundf(1.5f * k), C(bg));   // block (cylinders)
 }
 // drawn in the Normal theme's colours; Day / Night come from themeFilterScreen() (instruments.ino) after drawing
 const uint32_t ENG_OK = 0x3fb950, ENG_OFF = 0x56637a;

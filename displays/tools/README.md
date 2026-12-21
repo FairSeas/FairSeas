@@ -222,8 +222,11 @@ Add one of these to `/screen`. It shows in that one picture, and the display the
 |---|---|
 | `saver=1` | Screen saver |
 | `splash=1` | Start-up screen |
-| `dispsetup=1` | Display setup |
-| `emu=1` | Emulator page |
+| `tab=0` to `tab=5` | A Settings tab: Display, Screens, Units, Alarms, Connect or Emulate |
+| `dispsetup=1` | The same as `tab=1` |
+| `emu=1` | The Emulate tab, with a fresh answer from the emulator |
+| `brpop=1` | The brightness bar over the screen |
+| `doc=1` | Example names instead of your Wi-Fi name, address and weather place. Add it with `tab=4` or `emu=1` for a picture you want to share |
 | `kb=1`, `kb=2` | Keyboard for a place, or for the display's name |
 | `loclist=1` | Previous locations |
 | `reefpop=1` | Sail plan |
@@ -276,6 +279,9 @@ Settings and Notifications are always there, so `screens` only takes 1 to 13.
 
 Send `otapw:<new password>` (8 to 64 characters) at 115200 baud to change the update password, or
 `otapw:none` to remove it. The display restarts.
+
+Send `wifitest` when the display finds no network. It scans and answers with counts only: how many networks it sees, and whether
+the saved one is among them. It shows no names or passwords.
 
 ## Other files
 

@@ -119,7 +119,7 @@ void syncSilence(char **f, int n) {   // pressed on another display: only for an
   if (!cfg.anchorOn || !(anDragOn() || anNoGpsOn() || boatAlarmOn())) return;
   anMuteUntil = (millis() + constrain(atoi(f[3]), 10, 120) * 1000UL) | 1; Serial.printf("Silenced on display %s\n", f[1]); render();
 }
-uint32_t unitSignature() { return cfg.uLock | cfg.tu << 1 | cfg.wu << 2 | cfg.ru << 4 | cfg.vu << 5 | cfg.hu << 6 | cfg.su << 7 | cfg.posFmt << 9; }
+uint32_t unitSignature() { return cfg.uLock | cfg.tu << 1 | cfg.wu << 2 | cfg.ru << 4 | cfg.vu << 5 | cfg.hu << 7 | cfg.su << 8 | cfg.posFmt << 10; }   // vu 0-2, su 0-3 (item 271)
 void unitSend(const char *why) {
   snprintf(unitResend, sizeof unitResend, "PFSUN,%s,%lu,%d,%d,%d,%d,%d,%d,%d,%d", syncId, (unsigned long)++syncSeq, cfg.uLock, cfg.tu, cfg.wu, cfg.ru, cfg.vu, cfg.hu, cfg.su, cfg.posFmt);
   syncSendLine(unitResend); unitResendAt = (millis() + 200) | 1;   // UDP can drop: send twice
@@ -130,7 +130,7 @@ void unitApply(char **f, int n) {
   if (n < 11) return;
   uint32_t seq = strtoul(f[2], nullptr, 10);
   if (!strcmp(f[1], lastFrom) && seq == lastSeq) return;   // the repeat of a message already applied
-  int v[8]; const int top[8] = {1, 1, 3, 1, 1, 1, 2, 2};
+  int v[8]; const int top[8] = {1, 1, 3, 1, 2, 1, 3, 2};   // visibility mi and speed m/s since 2026.12.20d (older displays ignore those)
   for (int i = 0; i < 8; i++) { v[i] = atoi(f[3 + i]); if (!isdigit((unsigned char)f[3 + i][0]) || v[i] > top[i]) return; }   // not valid: ignore all of it
   strncpy(lastFrom, f[1], sizeof lastFrom - 1); lastSeq = seq;
   if (v[5] != cfg.hu) anchorPopClose();   // the rode being set there is in the old unit

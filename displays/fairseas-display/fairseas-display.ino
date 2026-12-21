@@ -102,7 +102,7 @@ struct Config {
   String ssid, pass, place; float lat, lon; int tzoff; int bright;
   int uLock;                // 1 = units locked: taps don't change units or the position format (item 224)
   int tu, wu, ru, vu, hu;   // units: temp C/F, wind kts/km/h/mph/m/s, rain mm/in, visibility km/nm, waves+tides m/ft
-  int su;                   // boat speed unit: 0 kts, 1 mph, 2 km/h (tap the Speed screen)
+  int su;                   // boat speed unit: 0 kts, 1 mph, 2 km/h, 3 m/s (tap the Speed screen; Settings sets wind and boat speed together)
   int startPage;            // screen shown at power-on (press and hold a screen to choose it)
   float shallow;            // shallow-depth alarm, metres below keel
   int alarmOn;              // shallow alarm switched on (1) / off (0)
@@ -138,7 +138,7 @@ struct Config {
 const char *WU_NAME[] = {"kts", "km/h", "mph", "m/s"}; const float WU_F[] = {1, 1.852, 1.15078, 0.514444};
 const char *wuName() { return WU_NAME[cfg.wu]; }
 const char *ruName() { return cfg.ru ? "in" : "mm"; }
-const char *vuName() { return cfg.vu ? "nm" : "km"; }
+const char *vuName() { return cfg.vu == 2 ? "mi" : cfg.vu ? "nm" : "km"; }   // visibility km / nm / mi (mi item 271)
 const char *huName() { return cfg.hu ? "ft" : "m"; }
 float tConv(float c) { return cfg.tu ? c * 9 / 5 + 32 : c; }
 String windS(float kts) {
@@ -146,7 +146,7 @@ String windS(float kts) {
   float v = kts * WU_F[cfg.wu];
   return (cfg.wu == 3 && v < 9.95f && v >= 0.05f) ? String(v, 1) : String((int)lroundf(v));   // m/s gets a decimal when small; "0" not "0.0" (item 45)
 }
-const char *SU_NAME[] = {"kts", "mph", "km/h"}; const float SU_F[] = {1, 1.15078, 1.852};
+const char *SU_NAME[] = {"kts", "mph", "km/h", "m/s"}; const float SU_F[] = {1, 1.15078, 1.852, 0.514444};   // m/s: one Speed unit in Settings (item 271)
 const char *suName() { return SU_NAME[cfg.su]; }
 float spdV(float kts) { return kts * SU_F[cfg.su]; }   // boat speed in the chosen unit
 String rainS(float mm) { return cfg.ru ? String(mm / 25.4f, 1) : String((int)lroundf(mm)); }   // whole mm, inches to 0.1
@@ -781,8 +781,8 @@ void tileRain(int x, int y) {
 void tileVis(int x, int y) {
   card(x, y, TW, TH, CARD_R); label(x, y, "VISIBILITY", ("(" + String(vuName()) + ")").c_str());
   visBar(x + TW - 110, y + 36, 96, W.vis);
-  float vv = cfg.vu ? W.vis / 1.852f : W.vis;   // the colour scale stays in km
-  String v = isnan(W.vis) ? "-" : W.vis >= 24 ? (cfg.vu ? "13+" : "24+") : vv < 10 ? String(vv, 1) : String((int)lroundf(vv));
+  float vv = cfg.vu == 2 ? W.vis / 1.609344f : cfg.vu ? W.vis / 1.852f : W.vis;   // the colour scale stays in km
+  String v = isnan(W.vis) ? "-" : W.vis >= 24 ? (cfg.vu == 2 ? "15+" : cfg.vu ? "13+" : "24+") : vv < 10 ? String(vv, 1) : String((int)lroundf(vv));
   uint32_t c = isnan(W.vis) ? TXT : visCol(W.vis);
   txt(F_TILE, c, x + 14, y + 92, v);
   txt(F_SUB, isnan(W.vis) ? SUBT : c, x + 14, y + 124, isnan(W.vis) ? "No data" : visWord(W.vis));
@@ -806,15 +806,15 @@ void tileSunMoon(int x, int y) {
 }
 // taps on the Weather screen: place name -> location search, hero -> C/F, tiles -> their unit, Sun & Moon -> refresh
 void weatherTap(int x, int y) {
-  if (x < 320 && y < HY + 64) { page = P_SETTINGS; openKeyboard(1, ""); return; }
-  if (!W.ok && WiFi.status() != WL_CONNECTED && y >= HY + HH) { page = P_SETTINGS; render(); return; }   // "No Wi-Fi connection": go to Settings
+  if (x < 320 && y < HY + 64) { page = P_SETTINGS; settingsSetTab(5); openKeyboard(1, ""); return; }
+  if (!W.ok && WiFi.status() != WL_CONNECTED && y >= HY + HH) { page = P_SETTINGS; settingsSetTab(4); render(); return; }   // "No Wi-Fi connection": go to Settings > Connect
   if (cfg.uLock && (y < HY + HH || x < tX(1) || y < tY(1))) return;   // units locked; Sun & Moon still refreshes
   if (y < HY + HH) cfg.tu ^= 1;
   else {
     bool right = x >= tX(1), lower = y >= tY(1);
     if (!right && !lower) cfg.wu = (cfg.wu + 1) % 4;   // kts -> km/h -> mph -> m/s
     else if (right && !lower) cfg.ru ^= 1;             // mm <-> in
-    else if (!right && lower) cfg.vu ^= 1;             // km <-> nm
+    else if (!right && lower) cfg.vu = (cfg.vu + 1) % 3;   // km -> nm -> mi
     else { Serial.println("Tap: refreshing"); refresh(); return; }
   }
   Serial.printf("Units: %s, %s, %s, %s, %s\n", tuLabel().c_str(), wuName(), ruName(), vuName(), huName());
@@ -1017,6 +1017,7 @@ void drawFrame() {
     if (!benchOn) drawSimBadge();   // amber SIM while the Pi's emulator feeds the data (simulator.ino)
     if (!benchOn || shotAlerts) alertsDrawOverlay();   // alert list, split-screen alarm, full-screen emergency (over any screen)
   }
+  if (brPopShown() && !settingsModal()) brPopDraw();   // brightness bar over the screen (hold any screen)
   if (millis() < toastUntil && !toastLane) {   // Settings and its dialogs (no lane): short message pill near the bottom
     int w = textW(F_PRES, toastMsg) + 40;
     cv->fillRoundRect(240 - w / 2, 404, w, 44, 22, C(BLU));
@@ -1099,7 +1100,15 @@ String hostName() {
   }
   return s;
 }
+// why the last connection failed or dropped (201 = network not found, 2 / 15 / 202 / 204 = password or handshake); logged from loop()
+volatile int wifiWhy = 0;
+void wifiWhyPoll() {
+  static int last = 0; int r = wifiWhy;
+  if (r != last) { last = r; if (r) Serial.printf("Wi-Fi down, reason %d\n", r); }
+}
 void connectWiFi() {
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t i) { wifiWhy = i.wifi_sta_disconnected.reason; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifiWhy = 0; }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
   WiFi.setHostname(hostName().c_str());
   WiFi.persistent(false);   // the network is kept in our own settings; don't let Wi-Fi write it to flash (flash writes shift the panel)
   WiFi.mode(WIFI_STA);
@@ -1140,7 +1149,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.20c";
+const char *FW_VERSION = "2026.12.21d";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1209,6 +1218,10 @@ void handleTouch() {
   Serial.println("Remote touch from the screen mirror");
   web.send(200, "text/plain", "ok\n");
 }
+bool docPic = false;   // /screen?doc=1: example Wi-Fi name, address and weather place in that one picture, so it can be shared
+String docSsid() { return docPic ? String("Boat Wi-Fi") : cfg.ssid; }
+String docIp() { return docPic ? String("192.168.1.50") : WiFi.localIP().toString(); }
+String docPlace() { return docPic ? String("Friday Harbor, Washington") : String(cfg.place); }
 void handleScreen() {
   if (!web.authenticate("fairseas", otaPw.c_str())) { web.requestAuthentication(); return; }
   if (web.hasArg("on")) {
@@ -1220,20 +1233,27 @@ void handleScreen() {
   int keepHdg = cfg.hdgView;
   if (web.hasArg("hdg")) cfg.hdgView = constrain(web.arg("hdg").toInt(), 0, 2);   // ?hdg=0|1|2: preview the HDG / CMP view for this capture only (not saved)
   if (web.hasArg("page")) page = constrain(web.arg("page").toInt() - 1, 0, NPAGES - 1);   // ?page=1..11: show that screen first
+  bool doc = web.hasArg("doc"); docPic = doc;
   bool pop = web.hasArg("reefpop");   // ?reefpop=1: preview the sail-plan pop-up for this capture only
   if (pop) reefPreviewPop();
   bool emu = web.hasArg("emu");        // ?emu=1: preview Settings > Emulator (with a fresh status from the Pi)
   int kb = web.hasArg("kb") ? constrain(web.arg("kb").toInt(), 1, 2) : 0;   // ?kb=1 Search location, ?kb=2 Display name
   bool loc = web.hasArg("loclist");    // ?loclist=1: Previous locations
-  bool ds = web.hasArg("dispsetup") || emu || kb || loc;   // ?dispsetup=1: preview Settings > Display setup
+  int tab = web.hasArg("tab") ? constrain(web.arg("tab").toInt(), 0, 5) : -1;   // ?tab=0..5: Settings tab (Display .. Emulate)
+  bool bp = web.hasArg("brpop");       // ?brpop=1: the brightness bar (hold a screen) over this screen
+  if (bp) brPopOpen();
+  bool ds = web.hasArg("dispsetup") || emu || kb || loc || tab >= 0;   // ?dispsetup=1: preview Settings > Screens
   int keepPage = page;
   if (ds) { page = P_SETTINGS;
     if (emu) previewEmulator();
     else if (kb) openKeyboard(kb, kb == 2 ? cfg.dname : String(""));
     else if (loc) previewPlaceList();
+    else if (tab >= 0) settingsSetTab(tab);
     else previewDisplaySetup(true); }
-  if (web.hasArg("page") || web.hasArg("hdg") || pop || ds) render();
+  if (web.hasArg("page") || web.hasArg("hdg") || pop || ds || bp || doc) render();
+  struct RestoreBp { bool b; ~RestoreBp() { if (b) brPopClose(); } } restoreBp{bp};
   struct RestoreDs { bool d; int p; ~RestoreDs() { if (d) { previewDisplaySetup(false); page = p; render(); } } } restoreDs{ds, keepPage};   // back to the screen it was on
+  struct RestoreDoc { bool d, r; ~RestoreDoc() { docPic = false; if (d && r) render(); } } restoreDoc{doc, !ds};   // runs before restoreDs draws the real screen again
   bool sv = web.hasArg("saver");   // ?saver=1: preview the screen saver (splash=1: the start-up splash) for this capture only
   bool sp = web.hasArg("splash");
   if (sv) drawSaver(); else if (sp) drawSplash();
@@ -1474,6 +1494,14 @@ void usbCommandPoll() {
     char c = Serial0.read();
     if (c == '\r') continue;
     if (c != '\n') { if (line.length() < 80) line += c; continue; }
+    if (line == "wifitest") {   // scan and report counts only: no network names or passwords
+      WiFi.disconnect(); delay(300);
+      int n = WiFi.scanNetworks(), same = 0, ch = 0, rs = 0;
+      for (int i = 0; i < n; i++) if (WiFi.SSID(i) == cfg.ssid) { same++; ch = WiFi.channel(i); rs = WiFi.RSSI(i); }
+      Serial0.printf("WIFITEST scan %d, saved network seen %d times (channel %d, %d dBm), mode %d, internal heap %u, largest %u\n", n, same, ch, rs, (int)WiFi.getMode(),
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+      WiFi.scanDelete(); if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    }
     if (line.startsWith("otapw:")) {
       String pw = line.substring(6); pw.trim();
       if (pw == "none") {   // "otapw:none": forget the owner's password; a new random one is made at the restart, the log is open
@@ -1492,6 +1520,7 @@ void usbCommandPoll() {
 void loop() {
   demoTick();
   usbCommandPoll();
+  wifiWhyPoll();
   if (netUp) { ArduinoOTA.handle(); web.handleClient(); } else startNet();
   if (otaActive && millis() - otaLast > 15000) { otaActive = false; Serial.println("Firmware upload stopped"); render(); }   // aborted upload
   if (otaActive) return;   // an update is running: leave the screen and touch alone
@@ -1521,10 +1550,9 @@ void loop() {
   if (g == 4 && page == P_AUTO && autoHold(T.sx, T.sy)) g = 0;   // autopilot: hold wheel = engage/standby, hold Tack = tack
   if (g == 4 && page == P_ANCHOR && anchorHold(T.sx, T.sy)) g = 0;   // anchor: hold the icon = drop / raise
   if (autoHoldShowing() || anchorHoldShowing()) { static uint32_t lastHoldDraw = 0; if (millis() - lastHoldDraw > 60) { lastHoldDraw = millis(); render(); } }   // hold progress
-  if (g == 4 && !settingsModal() && !(page == P_SETTINGS && brightnessZone(T.sx, T.sy))) {   // press and hold
-    cfg.startPage = page; toast("Start screen set"); saveConfig(); g = 0;
-  }
-  if (!settingsModal() && page == P_SETTINGS && brightnessZone(T.sx, T.sy)) { brightnessTouch(T.down, T.ly); g = 0; }   // slider drag
+  if (brPopShown()) { brPopTouch(T.down, T.sx, T.sy, T.lx, g); g = 0; }   // brightness bar up: its touches only
+  if (g == 4 && !settingsModal() && !brightnessZone(T.sx, T.sy)) { brPopOpen(); g = 0; }   // press and hold: brightness bar + start screen (item 271)
+  if (brightnessZone(T.sx, T.sy)) { brightnessTouch(T.down, T.lx); g = 0; }   // Settings > Display: brightness bar drag
   if (!settingsModal() && page == P_ANCHOR && anchorSliderZone(T.sx, T.sy)) { anchorSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // radius slider drag
   if (!settingsModal() && page == P_DEPTH && depthSliderZone(T.sx, T.sy)) { depthSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // alarm slider drag; no swipes or hold here (a tap is harmless)
   if (settingsModal()) { if (g == 3) settingsTap(T.sx, T.sy); }   // settings dialogs: taps only, no swiping
@@ -1553,7 +1581,8 @@ void loop() {
   }
   // full panel reset shortly after a flash (NVS) write, once the write has settled
   saveConfigPoll();   // settings changed 3 s ago: write them now (one flash write for a burst of taps)
-  dispRotTick();      // Display setup: Turn screen countdown / automatic turn back (settings.ino)
+  dispRotTick();      // Settings > Display: Rotation countdown / automatic turn back (settings.ino)
+  brPopPoll();        // brightness bar: closes 4 s after the last touch
   if (resyncAt[0] && (int32_t)(millis() - resyncAt[0]) >= 0) { resyncAt[0] = 0; resyncAt[1] = 0; panelRebuild(); }   // fresh panel driver after a save
   static uint32_t lastInst = 0; static bool toastShown = false;
   if (!settingsModal() && isInstrumentPage(page) && !saverActive() && millis() - lastInst >= (page == P_COMPASS && compassMoving() ? 100u : 500u)) { lastInst = millis(); render(); }   // live instruments, 2x a second (the saver redraws once a minute); COMPASS 10x while the card turns
