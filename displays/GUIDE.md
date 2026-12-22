@@ -479,6 +479,12 @@ anchor alarm on the [Anchor](#anchor-watch) screen.
 
 Controls the [boat emulator](../pi/emulator/README.md) on the Raspberry Pi. The tab is grey when no emulator answers.
 
+- **Wind:** extra wind on top of about 12 kts, and the direction it comes from.
+- **Current:** the strongest current of the tide, and the direction it flows then. **now** shows the current at this moment.
+  It eases to slack, then runs the other way, every 15 minutes.
+- **Directions:** each tap turns them 30°. The arrows show which way the wind and the water move, with north up. The current
+  arrow turns when the tide does.
+
 **Weather place** at the bottom always works. It is the place for the weather, and where the emulated boat starts.
 
 ### Which version it runs

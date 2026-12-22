@@ -1149,7 +1149,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.21d";
+const char *FW_VERSION = "2026.12.22b";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();

@@ -12,7 +12,8 @@ const uint32_t EMU_AMBER = 0xffb347;
 struct EmuStatus {
   bool ok = false; char mode[8] = ""; long runS = 0; float windBoost = 0; float drag = 0; bool veering = false;
   char pilot[6] = ""; float tws = NAN, depth = NAN, anchorDist = NAN, dragged = NAN; int twd = 0;
-  float current = 0; int currentDir = 0;   // knots, the way it flows (deg true)
+  float current = 0; int currentDir = 0;   // knots at its peak, the way it flows then (deg true)
+  float curNow = NAN; int curNowDir = 0, windNow = 0;   // the tide right now (NAN: not running); average wind direction
   char engines[6] = "", fault[12] = "", faultEngine[6] = "";   // which engines run (off/port/stbd/both), test fault and its engine
 };
 EmuStatus emuSt; portMUX_TYPE emuMux = portMUX_INITIALIZER_UNLOCKED;
@@ -68,6 +69,8 @@ void emuTaskFn(void *) {
             st.anchorDist = d["anchorDist"].is<float>() ? d["anchorDist"].as<float>() : NAN;
             st.dragged = d["dragged"].is<float>() ? d["dragged"].as<float>() : NAN;
             st.current = d["current"] | 0.0f; st.currentDir = d["currentDir"] | 0;
+            st.curNow = d["currentNow"].is<float>() ? d["currentNow"].as<float>() : NAN;
+            st.curNowDir = d["currentNowDir"] | st.currentDir; st.windNow = d["windNow"] | st.twd;
             strlcpy(st.engines, d["engines"] | "", sizeof st.engines); strlcpy(st.fault, d["fault"] | "", sizeof st.fault);
             strlcpy(st.faultEngine, d["faultEngine"] | "", sizeof st.faultEngine);
           }
@@ -121,12 +124,21 @@ void toggleBtn(const Btn &b, const String &label, bool on, bool enabled) {
 }
 int eTop(int i) { return i == 0 ? 56 : 98 + (i - 1) * 50; }   // 0 status, 1 mode, 2 wind, 3 current, 4 engines, 5 fault, 6 anchor tests
 const int E_PLACE = 402;
-const Btn B_EMU_WMINUS{SET_R - 194, eTop(2) + 8, 44, 34}, B_EMU_WPLUS{SET_R - 44, eTop(2) + 8, 44, 34};
-const Btn B_EMU_CMINUS{SET_R - 194, eTop(3) + 8, 44, 34}, B_EMU_CPLUS{SET_R - 44, eTop(3) + 8, 44, 34};
+const Btn B_EMU_WMINUS{SET_R - 252, eTop(2) + 8, 40, 34}, B_EMU_WPLUS{SET_R - 118, eTop(2) + 8, 40, 34}, B_EMU_WDIR{SET_R - 70, eTop(2) + 8, 70, 34};
+const Btn B_EMU_CMINUS{SET_R - 252, eTop(3) + 8, 40, 34}, B_EMU_CPLUS{SET_R - 118, eTop(3) + 8, 40, 34}, B_EMU_CDIR{SET_R - 70, eTop(3) + 8, 70, 34};
 const Btn B_EMU_FMINUS{SET_R - 262, eTop(5) + 8, 40, 34}, B_EMU_FPLUS{SET_R - 118, eTop(5) + 8, 40, 34}, B_EMU_FSIDE{SET_R - 70, eTop(5) + 8, 70, 34};
 const Btn B_EMU_DRAG{SET_R - 226, eTop(6) + 8, 110, 34}, B_EMU_VEER{SET_R - 110, eTop(6) + 8, 110, 34};
 // "+8 kts", "+0.9 km/h"; the emulator itself works in knots (steps: wind 4 kn, current 0.5 kn), only the text is converted
 String emuPlus(float v, int dec, const char *unit) { char b[20]; snprintf(b, sizeof b, "+%.*f %s", v < 0.05f ? 0 : dec, v < 0.05f ? 0.0f : v, unit); return b; }
+// direction button: an arrow the way it moves on a north-up map, and the direction in degrees; each tap turns it 30 deg
+void emuDirBtn(const Btn &b, int deg, float moves, bool en) {
+  toggleBtn(b, "", false, en);
+  uint32_t c = en ? TXT : SET_DIM; float a = moves * DEG_TO_RAD, sx = sinf(a), cy = -cosf(a), ox = b.x + 17, oy = b.y + b.h / 2;
+  tline(ox - sx * 9, oy - cy * 9, ox + sx * 4, oy + cy * 4, 2.2f, c);
+  tri(ox + sx * 10, oy + cy * 10, ox + sx * 2 - cy * 5, oy + cy * 2 + sx * 5, ox + sx * 2 + cy * 5, oy + cy * 2 - sx * 5, c);
+  txt(F_TICK, c, b.x + 47, b.y + b.h / 2 + 5, String(deg) + "\xC2\xB0", 1);
+}
+int emuTurn(int deg) { return (deg / 30 + 1) * 30 % 360; }   // next 30 deg step
 void emuDrawTab() {
   EmuStatus st; portENTER_CRITICAL(&emuMux); st = emuSt; portEXIT_CRITICAL(&emuMux);
   int mi = -1; for (int i = 0; i < 3; i++) if (!strcmp(st.mode, EMU_MODE[i])) mi = i;
@@ -142,9 +154,12 @@ void emuDrawTab() {
   rowSep(eTop(1));
   rowLabel(eTop(1), I_FLASK, "Emulator", "", en); seg(eTop(1) + 25, EMU_MODE_NAME, 3, mi, en, EMU_AMBER, true); rowSep(eTop(2));
   rowLabel(eTop(2), I_WIND, "Wind", "", en); button(B_EMU_WMINUS, "-", false); button(B_EMU_WPLUS, "+", false);
-  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 97, eTop(2) + 31, emuPlus(st.windBoost * WU_F[cfg.wu], cfg.wu == 3 ? 1 : 0, wuName()), 1); rowSep(eTop(3));
-  rowLabel(eTop(3), I_CURRENT, "Current", "", en); button(B_EMU_CMINUS, "-", false); button(B_EMU_CPLUS, "+", false);
-  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 97, eTop(3) + 31, emuPlus(spdV(st.current), 1, suName()), 1); rowSep(eTop(4));
+  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 165, eTop(2) + 31, emuPlus(st.windBoost * WU_F[cfg.wu], cfg.wu == 3 ? 1 : 0, wuName()), 1);
+  emuDirBtn(B_EMU_WDIR, st.windNow, st.windNow + 180, en); rowSep(eTop(3));   // named by where it comes from
+  // Current: the value set is the peak of the tide, "now" is this moment
+  rowLabel(eTop(3), I_CURRENT, "Current", !isnan(st.curNow) && st.current > 0.05f ? "now " + String(spdV(st.curNow), 1) : String(""), en); button(B_EMU_CMINUS, "-", false); button(B_EMU_CPLUS, "+", false);
+  txt(F_PRES, en ? TXT : SET_DIM, SET_R - 165, eTop(3) + 31, st.current > 0.05f ? emuPlus(spdV(st.current), 1, suName()).substring(1) : String("None"), 1);
+  emuDirBtn(B_EMU_CDIR, st.currentDir, isnan(st.curNow) ? st.currentDir : st.curNowDir, en); rowSep(eTop(4));   // named by where it goes; the arrow turns with the tide
   int ei = 0; for (int i = 0; i < 4; i++) if (!strcmp(st.engines, EMU_ENG[i])) ei = i;
   rowLabel(eTop(4), I_ENGINE, "Engines", "", run); seg(eTop(4) + 25, EMU_ENG_NAME, 3, !run ? -1 : ei == 3 ? SEG_REST : ei, run, EMU_AMBER, true); rowSep(eTop(5));
   int fi = emuFaultIdx(st.fault);
@@ -171,8 +186,10 @@ void emuTabTap(int x, int y) {
   if (c >= 0 && c != mi) snprintf(q, sizeof q, "/set?mode=%s%s", EMU_MODE[c], c > 0 ? at : "");
   if (B_EMU_WMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?windBoost=%d", max(0, (int)lroundf(st.windBoost) - 4));
   if (B_EMU_WPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?windBoost=%d", min(20, (int)lroundf(st.windBoost) + 4));
-  if (B_EMU_CMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", max(0.0f, st.current - 0.5f));   // 0.5 kn steps, 0..3
-  if (B_EMU_CPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", min(3.0f, st.current + 0.5f));
+  if (B_EMU_CMINUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", max(0.0f, st.current > 3.01f ? ceilf(st.current - 1.01f) : ceilf(st.current * 2 - 1.01f) / 2));   // 0.5 kn steps to 3, then 1 kn, to 9
+  if (B_EMU_CPLUS.hit(x, y)) snprintf(q, sizeof q, "/set?current=%.1f", min(9.0f, st.current > 2.99f ? floorf(st.current + 1.01f) : floorf(st.current * 2 + 1.01f) / 2));
+  if (B_EMU_WDIR.hit(x, y)) snprintf(q, sizeof q, "/set?windDir=%d", emuTurn(st.windNow));
+  if (B_EMU_CDIR.hit(x, y)) snprintf(q, sizeof q, "/set?currentDir=%d", emuTurn(st.currentDir));
   c = segHit(eTop(4) + 25, EMU_ENG_NAME, 3, x, y, true);
   if (mi > 0 && c >= 0) snprintf(q, sizeof q, "/set?engines=%s", EMU_ENG[c]);
   int fi = emuFaultIdx(st.fault);

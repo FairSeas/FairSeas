@@ -39,10 +39,12 @@ ignored, so check the answer.
 |---|---|---|
 | `mode` | `off`, `sail`, `anchor` | A new mode starts a new run |
 | `windBoost` | 0 to 20 | Extra knots on top of about 12 knots of true wind |
-| `windDir` | 0 to 359 | Average true wind direction |
+| `windDir` | 0 to 359 | Average true wind direction. Changes at once and ends a `veer` |
 | `veer` | -180 to 180 | Turns the wind this many degrees over 2 minutes, from now. Negative turns it the other way |
-| `current` | 0 to 3 | Tidal current in knots |
-| `currentDir` | 0 to 359 | The direction the current flows towards |
+| `current` | 0 to 9 | Tidal current in knots, at its peak |
+| `currentDir` | 0 to 359 | The direction the current flows towards at first. If you switch the current on without it, the current runs across the wind |
+| `tide` | `1` or `0` | `1`: the current starts at its peak, eases to slack, then runs the other way, and so on. `0`: steady at the peak. Normally `1` |
+| `tideMin` | 1 to 400 | Minutes the tide runs each way. Normally 15, so a test shows a full turn. In real life it is often about 373 |
 | `lat` and `lon` | degrees | Start position. Give both; used from the next run |
 
 ### At anchor
@@ -84,6 +86,8 @@ ignored, so check the answer.
 | Anchor watch | `/set?mode=anchor&chainOut=0`, then drop the anchor on the Anchor screen |
 | Dragging anchor | `/set?drag=20` while the anchor watch is on |
 | Wind shift at anchor | `/set?veer=90` |
+| Tide turning at anchor | `/set?mode=anchor&current=3&currentDir=180&tideMin=5`: the boat swings round after about 2 to 3 minutes |
+| Strong current under sail | `/set?mode=sail&current=8&tide=0`: compare speed through the water with speed over ground |
 | Engine screens | `/set?mode=sail&engines=both&rpm=1800` |
 | Engine alarm | `/set?faultEngine=port&fault=impeller` while the engines run |
 | Back to the real boat | `/set?mode=off&engines=off&fault=none&windBoost=0&current=0` |
@@ -94,7 +98,9 @@ which first has to learn what is normal.
 ## What it simulates
 
 - **Sailing:** close-hauled, tacking every 4 minutes, with gusts. Boat speed follows the wind.
-- **At anchor:** the boat swings with wind and current.
+- **At anchor:** the boat swings with wind and current. When the tide turns, it takes a minute or two to swing round.
+- **Tidal current:** builds, eases to slack and turns. For comparison: about 8 to 9 kts at Deception Pass and 5.5 kts in the Tacoma
+  Narrows (Puget Sound), and often 3 kts in Elliott Cut on the Intracoastal Waterway.
 - **Autopilot:** the display's Auto screen controls a simulated pilot. It never reaches a real autopilot.
 - **Engines:** two engines with rpm, gear, temperatures, bilge water and vibration.
 

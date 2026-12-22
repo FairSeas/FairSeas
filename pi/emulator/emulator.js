@@ -20,9 +20,12 @@
           &chainOut=1                     at anchor with the chain already out (no pay-out minute)
           &drag=20                        anchor drags this many metres a minute, from now (0 = stops)
           &veer=90                        wind veers this many degrees over 2 minutes, from now (negative: backs)
-          &current=1.0                    tidal current in knots (0..3); sailing: set and drift, at anchor: the boat
-                                          lies between head-to-wind and head-to-current, weighted by strength
-          &currentDir=340                 the way the current flows (deg true). Without it, a current switched on
+          &current=1.0                    tidal current at its peak, in knots (0..9); sailing: set and drift, at anchor:
+                                          the boat lies between head-to-wind and head-to-current, weighted by strength
+          &tide=1|0                       1 (default): the current starts at its peak, eases to slack, then runs the
+                                          other way, and so on; 0: steady at the peak value
+          &tideMin=15                     minutes the tide runs each way (1..400; about 373 in real life)
+          &currentDir=340                 the way it flows at first (deg true). Without it, a current switched on
                                           from 0 flows 90 deg to the right of the wind's direction of travel
           &lat=56.20&lon=11.60            start position of the next run
           &engines=off|port|stbd|both     which of the two Volvo D1-30s run (only while the emulator runs)
@@ -54,7 +57,7 @@ const STATE_FILE = path.join(__dirname, 'state.json')
 const AUTO_TURN = 90   // Raymarine Auto Turn angle
 
 const DEFAULTS = { mode: 'off', windBoost: 0, windDir: 250, rode: 30, chainOut: false, lat: 56.20, lon: 11.60, variation: 4.5,
-                   current: 0, currentDir: 160, engines: 'off', rpm: 1800, gear: 'forward', fault: 'none', faultEngine: 'stbd' }
+                   current: 0, currentDir: 160, tide: true, tideMin: 15, engines: 'off', rpm: 1800, gear: 'forward', fault: 'none', faultEngine: 'stbd' }
 const FAULTS = ['none', 'impeller', 'overheat', 'alternator', 'bilge', 'rope', 'misfire', 'bearing', 'knock']
 const CUR_VS_WIND = 14   // 1 kn of current turns the boat about as hard as 14 kn of wind (hull vs windage)
 let cfg = Object.assign({}, DEFAULTS)
@@ -73,13 +76,19 @@ function newRun () {
     t0: Date.now(), lat: cfg.lat, lon: cfg.lon, aLat: cfg.lat, aLon: cfg.lon,
     stw: cfg.mode === 'anchor' ? 0 : 5.5, hdgT: null, awa: 0, aws: 0, tws: 0, twd: cfg.windDir, depth: NaN,
     windBase: cfg.windDir, veer: 0, veerAt: 0, veerSecs: 120,   // wind veer: folded into windBase when a new one starts
-    drag: 0, dragged: 0, dragN: 0, dragE: 0,
+    drag: 0, dragged: 0, dragN: 0, dragE: 0, tideAt: Date.now(),   // tideAt: when the current was at its peak in currentDir
     apMode: 'S', apLock: 0, apLockW: 0, apSeq: 0
   }
   console.log(`run: ${cfg.mode}` + (cfg.mode === 'off' ? '' : ` (wind ${cfg.windDir} deg +${cfg.windBoost} kn${cfg.mode === 'anchor' ? `, rode ${cfg.rode} m` : ''})`))
 }
 const runT = () => (Date.now() - s.t0) / 1000
 function veerNow (t) { return s.veer ? s.veer * Math.min(1, (t - s.veerAt) / Math.max(1, s.veerSecs)) : 0 }
+
+// the current now: { kn, dir }. With the tide on it follows a cosine: peak, slack, peak the other way
+function currentNow () {
+  const x = cfg.tide ? cfg.current * Math.cos(Math.PI * (Date.now() - s.tideAt) / (cfg.tideMin * 60000)) : cfg.current
+  return { kn: Math.abs(x), dir: wrap360(cfg.currentDir + (x < 0 ? 180 : 0)) }
+}
 
 // ---------------------------------------------------------------- network
 const out = dgram.createSocket('udp4')
@@ -143,7 +152,7 @@ function tick () {
   const twd = s.windBase + 15 * Math.sin(t / 300) + veerNow(t)
   const tws = Math.max(2, 12 + cfg.windBoost + 3 * Math.sin(t / 47) + (R() - 0.5) * 2.5)
   let sog, cog, twa, keel = 1.8
-  const cur = cfg.current, curDir = cfg.currentDir   // current: knots, the way it flows (deg true)
+  const { kn: cur, dir: curDir } = currentNow()   // knots, the way it flows (deg true)
   if (anchor) {
     // the bow points between the wind (twd) and up-current (curDir + 180), weighted by wind and current strength,
     // swinging up to +-25 deg about every 90 s (less when the current holds the boat); the chain goes out over the first minute
@@ -152,8 +161,10 @@ function tick () {
     const ww = twsMean * twsMean, wc = (cur * CUR_VS_WIND) ** 2, upCur = curDir + 180
     const lieTo = Math.atan2(ww * Math.sin(twd * rad) + wc * Math.sin(upCur * rad), ww * Math.cos(twd * rad) + wc * Math.cos(upCur * rad)) / rad
     const want = wrap360(lieTo + 25 * (ww / (ww + wc)) * Math.sin(t / 14))
-    s.hdgT = s.hdgT === null ? want : wrap360(s.hdgT + wrap180(want - s.hdgT) * 0.2 + (R() - 0.5) * 0.4)
     const rodeNow = cfg.chainOut ? cfg.rode : cfg.rode * Math.min(1, t / 60)
+    // it swings round the anchor at 1 m/s at most: a turning tide takes a minute or two to bring it to the other side
+    const swing = 1.0 / Math.max(10, rodeNow) / rad
+    s.hdgT = s.hdgT === null ? want : wrap360(s.hdgT + Math.max(-swing, Math.min(swing, wrap180(want - s.hdgT) * 0.2)) + (R() - 0.5) * 0.4)
     const down = wrap360(s.hdgT + 180)   // a dragging anchor goes the way the boat is pushed
     if (s.drag > 0) { const st = s.drag / 60; s.dragged += st; s.dragN += st * Math.cos(down * rad); s.dragE += st * Math.sin(down * rad) }
     const mN = s.dragN + rodeNow * Math.cos((s.hdgT + 180) * rad), mE = s.dragE + rodeNow * Math.sin((s.hdgT + 180) * rad)
@@ -277,7 +288,9 @@ function status () {
     drag: s.drag, veer: s.veer, veering: s.veer !== 0 && t - s.veerAt < s.veerSecs,
     pilot: { S: 'STBY', A: 'AUTO', W: 'WIND' }[s.apMode],
     tws: +f(s.tws || 0, 1), twd: Math.round(s.twd || 0), depth: isNaN(s.depth) ? null : +f(s.depth, 1),
-    current: cfg.current, currentDir: Math.round(cfg.currentDir),
+    windNow: Math.round(wrap360(s.windBase + (cfg.mode === 'off' ? 0 : veerNow(runT())))) % 360,   // average direction, a veer included
+    current: cfg.current, currentDir: Math.round(cfg.currentDir), tide: cfg.tide, tideMin: cfg.tideMin,
+    currentNow: cfg.mode === 'off' ? null : +f(currentNow().kn, 1), currentNowDir: Math.round(currentNow().dir) % 360,
     engines: cfg.engines, rpm: cfg.rpm, gear: cfg.gear, fault: cfg.fault, faultEngine: cfg.faultEngine,
     engine: Object.fromEntries(ENG_IDS.map((id) => [id, { rpm: Math.round(eng[id].rpm), coolant: +f(eng[id].coolant, 1),
       exhaust: +f(eng[id].exhaust, 1), drive: +f(eng[id].drive, 1), alt: +f(eng[id].alt, 1), bilge_cm: +f(eng[id].bilge * 100, 1) }]))
@@ -296,10 +309,13 @@ http.createServer((req, res) => {
     const m = q.get('mode')
     if (m && ['off', 'sail', 'anchor'].includes(m) && m !== cfg.mode) { cfg.mode = m; fresh = true }
     const wb = num(q.get('windBoost'), 0, 20); if (wb !== null) cfg.windBoost = wb
-    const wd = num(q.get('windDir'), 0, 359); if (wd !== null) { cfg.windDir = wd; if (!fresh) s.windBase = wd }
+    const wd = num(q.get('windDir'), 0, 359); if (wd !== null) { cfg.windDir = wd; if (!fresh) { s.windBase = wd; s.veer = 0 } }   // a new direction ends an earlier veer
     const ro = num(q.get('rode'), 5, 100); if (ro !== null) cfg.rode = ro
     if (q.has('chainOut')) cfg.chainOut = q.get('chainOut') === '1'
-    const cu = num(q.get('current'), 0, 3), cd = num(q.get('currentDir'), 0, 359)
+    const cu = num(q.get('current'), 0, 9), cd = num(q.get('currentDir'), 0, 359)
+    if (cd !== null || (cu !== null && !(cfg.current > 0)) || q.has('tide')) s.tideAt = Date.now()   // starts at its peak
+    if (q.has('tide')) cfg.tide = q.get('tide') === '1'
+    const tm = num(q.get('tideMin'), 1, 400); if (tm !== null) { cfg.tideMin = tm; s.tideAt = Date.now() }
     if (cd !== null) cfg.currentDir = cd
     else if (cu !== null && cu > 0 && !(cfg.current > 0)) cfg.currentDir = wrap360((s.twd || cfg.windDir) + 180 + 90)   // across the wind
     if (cu !== null) cfg.current = cu
