@@ -51,8 +51,9 @@ Volvo D1-30 with a 130S saildrive. For another engine, check its manual and chan
   without it.
 - An alert goes down a level after 60 seconds below its limit. Coolant, exhaust and vibration are only judged while the
   engine runs.
-- It needs the engine speed for those. The engine box doesn't measure rpm, so without another source of rpm in Signal K only
-  saildrive, alternator and bilge alerts work.
+- **Without rpm:** the engine box doesn't measure rpm, but it reports whether the engine runs. That is enough for the coolant,
+  exhaust and knocking alerts. Vibration compared with normal, sudden jumps and the comparison of two engines need rpm from
+  another source in Signal K.
 
 ## Weather station
 

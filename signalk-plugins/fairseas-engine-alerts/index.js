@@ -17,7 +17,8 @@
   Rules (see pending-changes.md #7): temperature limits + rate of rise + forecast, twin comparison, bilge level and
   rise; vibration learned per engine per 100 rpm step and gear, frozen after the learning period; sudden jump vs the
   last minute, vs own normal (+6 dB 3 min = watch, +12 dB 30 s = alarm), port vs starboard at the same rpm, crest
-  factor. An alert drops a level only after 60 s below it. Emulator data learns into its own baseline (short period).
+  factor. Without rpm (engine box only) the box's running state is used for coolant, exhaust and knocking; the other
+  vibration rules and the twin comparison need rpm (item 279). An alert drops a level only after 60 s below it. Emulator data learns into its own baseline (short period).
   Re-learn: GET /plugins/fairseas-engine-alerts/relearn?engine=port|starboard&emu=0|1 (or delete the baseline files).
 */
 const fs = require('fs')
@@ -54,7 +55,7 @@ module.exports = function (app) {
 
   let opts = {}, unsubs = [], timer = null, dataDir = '', dirty = false, lastSave = 0
   const E = {}, base = { real: {}, emu: {} }, sent = {}, twinHist = []
-  const newEng = () => ({ rpm: [], state: '', gear: 'neutral', startedAt: 0, emu: false,
+  const newEng = () => ({ rpm: [], state: '', stateAt: 0, on: false, gear: 'neutral', startedAt: 0, emu: false,
     temp: { coolant: [], exhaust: [], drive: [], alt: [] }, bilge: [], vib: [], pend: null, pendT: 0, scores: {} })
 
   // ---------------------------------------------------------------- helpers
@@ -74,7 +75,10 @@ module.exports = function (app) {
   const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN }
   const dB = (v, ref) => 20 * Math.log10(Math.max(v, 1e-6) / Math.max(ref, 1e-6))
   const rpmNow = (e) => (fresh(e.rpm, 10000) ? lastV(e.rpm) : 0)
-  const running = (e) => rpmNow(e) > 300
+  const hasRpm = (e) => rpmNow(e) > 300
+  // running: from rpm, or without an rpm source from the engine box's state (item 279). A fresh 0 rpm means stopped.
+  const running = (e) => fresh(e.rpm, 10000) ? hasRpm(e) : e.state === 'started' && now() - e.stateAt < 30000
+  const trackRun = (e) => { const r = running(e); if (r && !e.on) e.startedAt = now(); e.on = r }
   const runSecs = (e) => (running(e) && e.startedAt ? (now() - e.startedAt) / 1000 : 0)
   const rnd = (v) => Math.round(v)
   const times = (r) => (r >= 10 ? rnd(r) : Math.round(r * 10) / 10) + '×'
@@ -86,9 +90,8 @@ module.exports = function (app) {
       const e = E[m[1]], k = m[2]; e.emu = emu
       if (k === 'revolutions' && typeof v === 'number') {
         const r = v * 60
-        if (r > 300 && !(rpmNow(e) > 300)) e.startedAt = now()
-        e.rpm.push([now(), r]); prune(e.rpm, 120000)
-      } else if (k === 'state') e.state = v
+        e.rpm.push([now(), r]); prune(e.rpm, 120000); trackRun(e)
+      } else if (k === 'state') { e.state = v; e.stateAt = now(); trackRun(e) }
       else if (k === 'transmission.gear') e.gear = String(v).toLowerCase()
       else if (k === 'coolantTemperature') tpush(e, 'coolant', v)
       else if (k === 'exhaustTemperature') tpush(e, 'exhaust', v)
@@ -173,7 +176,7 @@ module.exports = function (app) {
   }
   function twinTemp (out) {
     const a = E.port, b = E.starboard
-    if (!running(a) || !running(b) || runSecs(a) < 600 || runSecs(b) < 600) return
+    if (!hasRpm(a) || !hasRpm(b) || runSecs(a) < 600 || runSecs(b) < 600) return
     if (Math.abs(rpmNow(a) - rpmNow(b)) > 200 || !fresh(a.temp.coolant) || !fresh(b.temp.coolant)) return
     const ta = lastV(a.temp.coolant), tb = lastV(b.temp.coolant)
     if (ta < 70 || tb < 70 || Math.abs(ta - tb) < 8) return
@@ -189,10 +192,10 @@ module.exports = function (app) {
   function vibReading (id) {
     const e = E[id], f = e.pend; e.pend = null
     if (!f || !(f.rms > 0)) return
-    const r = { t: now(), rpm: rpmNow(e), gear: e.gear, f }
+    const r = { t: now(), rpm: rpmNow(e), run: running(e), gear: e.gear, f }
     e.vib.push(r); if (e.vib.length > 60) e.vib.shift()
     const bl = B(e, id), n3 = e.vib.slice(-3)
-    const steady = running(e) && runSecs(e) >= 120 && n3.length === 3 && n3.every((x) => Math.abs(x.rpm - r.rpm) <= 50)
+    const steady = hasRpm(e) && runSecs(e) >= 120 && n3.length === 3 && n3.every((x) => Math.abs(x.rpm - r.rpm) <= 50)
     r.steady = steady
     const binKey = `${Math.round(r.rpm / 100) * 100}${r.gear === 'forward' ? 'F' : 'N'}`
     const bin = bl.bins[binKey] || (bl.bins[binKey] = { n: 0, m: {} })
@@ -219,7 +222,7 @@ module.exports = function (app) {
       // sudden jump against the readings of the minute before (similar rpm), in 3 of the last 4 readings
       const prev = v.slice(0, -4).filter((x) => r.t - x.t <= 120000 && Math.abs(x.rpm - r.rpm) <= 100)
       let jumpLvl = 'none', ratio = 1   // ratio: the highest of the jumped readings (the newest can be a low one)
-      if (prev.length >= 4 && runSecs(e) >= 120) {
+      if (hasRpm(e) && prev.length >= 4 && runSecs(e) >= 120) {   // without rpm, more throttle would look like a jump
         const ref = median(prev.map((x) => x.f[k])), last4 = v.slice(-4)
         const hi = last4.filter((x) => dB(x.f[k], ref) >= 12)
         if (hi.length >= 3) { jumpLvl = 'alarm'; ratio = Math.max(...hi.map((x) => x.f[k])) / ref }
@@ -241,8 +244,9 @@ module.exports = function (app) {
       }
     }
     // knocks: crest factor (peak / rms) of 8 or more in 3 of the last 4 readings
+    // (all 4 with the engine running; without rpm only after a minute, so work in the engine room is not a knock)
     const k4 = v.slice(-4)
-    if (k4.length === 4 && k4.filter((x) => x.f.peak / x.f.rms >= 8).length >= 3) {
+    if (k4.length === 4 && k4.every((x) => x.run) && (hasRpm(e) || runSecs(e) >= 60) && k4.filter((x) => x.f.peak / x.f.rms >= 8).length >= 3) {
       want(out, id, 'knock', 'alarm', { kind: 'vib', title: `${S} knocking`, cause: 'Knocking or loose part?', big: times(r.f.peak / r.f.rms),
         detail: 'peak vs average', act1: `Stop ${S} engine`, act2: 'Look for loose parts' })
     }
@@ -268,6 +272,7 @@ module.exports = function (app) {
     try {
       for (const id of IDS) if (E[id].pend && now() - E[id].pendT > 700) vibReading(id)
       const out = {}
+      for (const id of IDS) trackRun(E[id])
       for (const id of IDS) { tempRules(out, id); vibRules(out, id) }
       twinTemp(out); twinVib(out)
       settle(out)
