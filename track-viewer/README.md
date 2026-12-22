@@ -62,13 +62,21 @@ so trip and day numbers can differ.
 
 Trip names come from the GPX file. A trip without a name shows its date.
 
-### Anchor watches
+### Anchor watches and night stops
 
-A recording that ran while the boat lay in one spot gets a dark blue marker with an anchor. Tap the marker to see when it
-started and ended. Zoomed far out it is only a small dot, so the tracks stay in front. The logbook shows **Anchor watch**
-beside those days.
+| Zoomed out | Zoomed in | Meaning |
+|---|---|---|
+| Dark blue dot | Anchor | Anchor watch: the recorder kept running while the boat lay in one spot |
+| Turquoise dot | Moon | Night stop: the boat lay still overnight, without an anchor watch |
 
-The viewer goes by the positions only, so a night on a berth or a mooring gets the same marker.
+Tap an anchor or a moon to see when the stay started and ended. Stays close together share one marker, so zoom in to
+separate them.
+
+In the logbook, only days without sailing (less than 1 NM) are labeled **Anchor watch**. If you sailed and anchored on the
+same day, tap the track icon: the day window shows the times of the anchor watch.
+
+The viewer goes by the positions only, so a night on a berth or a mooring with the recorder running also counts as an
+anchor watch.
 
 ## Logbook
 
@@ -194,6 +202,7 @@ A logbook file holds your positions and personal details. Share it only with peo
   [What counts as a day](#what-counts-as-a-day).
 - **Anchor watch:** a recording of 1 hour or more that stayed within 0.1 NM of one spot for at least 85% of the time. The
   marker does not change any totals.
+- **Night stop:** the boat was between two trips at 3 in the morning, local time, and no anchor watch covers that stay.
 - **Local time:** worked out from the longitude, so it can differ from the clock ashore, for example in summer time.
 
 ## If something looks wrong

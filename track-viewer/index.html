@@ -650,10 +650,10 @@ function buildTrips(){
   if(R&&R.i&&R.i.length){ let r=0; const cnt=trips.map(()=>new Map());
     for(let i=0;i<n;i++){ while(r+1<R.i.length&&R.i[r+1]<=i) r++; const e=tIdx[i]; if(e<0||i<R.i[0]) continue; const c=cnt[e]; c.set(r,(c.get(r)||0)+1); }
     trips.forEach((T,e)=>{ let best=0; for(const [r,c] of cnt[e]){ const nmS=(R.n[r]||'').trim(); if(nmS&&!DATEISH.test(nmS)&&c>best){ best=c; T.name=nmS; } } }); }
-  S.trips=trips; S.tIdx=tIdx; S.tOrd=O; S.trip=-1; }
+  S.trips=trips; S.tIdx=tIdx; S.tOrd=O; S.trip=-1; findNights(); }
 function tripClock(ms,off){ const dt=new Date(ms+off); return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${hhmm(ms+off)}`; }
 function tripTitle(T){ return T.name || 'Trip on '+dayLabel({ms:T.t0+T.off0}); }
-function countTrips(){ const p=S.pass, ti=S.tIdx; if(S.watch) for(const w of S.watch) w.vis=watchSeen(w,i=>p[i]); for(const T of S.trips) T.vis=0; for(let i=0;i<S.n;i++) if(p[i]&&ti[i]>=0) S.trips[ti[i]].vis++;
+function countTrips(){ const p=S.pass, ti=S.tIdx; for(const w of [...(S.watch||[]),...(S.nights||[])]) w.vis=watchSeen(w,i=>p[i]); for(const T of S.trips) T.vis=0; for(let i=0;i<S.n;i++) if(p[i]&&ti[i]>=0) S.trips[ti[i]].vis++;
   if(S.trip>=0&&!S.trips[S.trip].vis) S.trip=-1; renderTripBar(); }
 function renderTripBar(){ const bar=$('tripbar'); if(!S.n||!S.trips){ bar.style.display='none'; return; } bar.style.display='flex';
   const list=[]; S.trips.forEach((T,i)=>{ if(T.vis) list.push(i); }); S.tripList=list; const at=list.indexOf(S.trip);
@@ -981,23 +981,37 @@ function findWatches(){
     if(T<WATCH.minMs||inT<T*WATCH.share) return;
     wIdx.fill(W.length,i0,i1+1); W.push({i0,i1,la,lo,x:lonToX(lo),y:latToY(la),t0:t[i0],t1:t[i1],off:Math.round(lo/15)*3600000,vis:false}); });
   S.watch=W; S.wIdx=wIdx; }
-function watchSeen(w,show){ for(let i=w.i0;i<=w.i1;i++) if(show(i)) return true; return false; }
-function watchTime(w){ const h=(w.t1-w.t0)/3600000; return `${tripClock(w.t0,w.off)} – ${tripClock(w.t1,w.off)} ${new Date(w.t1+w.off).getUTCFullYear()} · ${h.toFixed(h<10?1:0)} h`; }
+// Night stops: the boat lay still at 3 in the morning between two trips, and no anchor watch shows that stay
+const NIGHTC='#00a3b4', MOON='M2.6-5.4A5.6 5.6 0 1 0 5.4 2.6 4.6 4.6 0 0 1 2.6-5.4Z';
+function findNights(){ const d=S.data, L=[], DAY=86400000, T=S.trips;
+  T.forEach((A,k)=>{ const B=T[k+1]; if(!B) return; const la=d.lat[A.i1], lo=d.lon[A.i1], a=A.t1+A.off1, b=B.t0+B.off0;
+    if(Math.ceil((a-3*3600000)/DAY)*DAY+3*3600000>b) return;
+    if(S.watch.some(w=>w.t0<B.t0&&w.t1>A.t1&&gcNM([w.la,w.lo],[la,lo])<.5)) return;
+    const same=gcNM([la,lo],[d.lat[B.i0],d.lon[B.i0]])<1; // starting somewhere else: when the boat left is not known
+    L.push({night:true,ia:A.i1,ib:same?B.i0:-1,la,lo,x:lonToX(lo),y:latToY(la),t0:A.t1,t1:same?B.t0:NaN,off:A.off1,vis:false}); });
+  S.nights=L; }
+function watchSeen(w,show){ if(w.night) return show(w.ia)||(w.ib>=0&&show(w.ib)); for(let i=w.i0;i<=w.i1;i++) if(show(i)) return true; return false; }
+function watchTime(w){ const h=(w.t1-w.t0)/3600000; if(isNaN(h)) return `Arrived ${tripClock(w.t0,w.off)} ${new Date(w.t0+w.off).getUTCFullYear()}`; if(h>=96) return `${tripClock(w.t0,w.off)} ${new Date(w.t0+w.off).getUTCFullYear()} – ${tripClock(w.t1,w.off)} ${new Date(w.t1+w.off).getUTCFullYear()} · ${Math.round(h/24)} days`; return `${tripClock(w.t0,w.off)} – ${tripClock(w.t1,w.off)} ${new Date(w.t1+w.off).getUTCFullYear()} · ${h.toFixed(h<10?1:0)} h`; }
 function entWatch(ei){ if(!S.entW) return false; return S.entW.has(ei); }
-function watchTag(ei){ return entWatch(ei)?`<span class="atag" title="The recorder ran while the boat lay in one spot">${anchSvg()}Anchor watch</span>`:''; }
+// the label names the whole day, so only a day without sailing (less than 1 NM) gets it
+function watchTag(ei,m){ return entWatch(ei)&&m<NM?`<span class="atag" title="No sailing this day: the boat lay in one spot with the recorder running">${anchSvg()}Anchor watch</span>`:''; }
+function watchInDay(ei){ if(!entWatch(ei)) return ''; const t=S.data.t, L=[], off=S.ent[ei].off; // times of the watches in one day, overlapping ones joined
+  for(const w of S.watch){ let a=Infinity,b=-Infinity; for(let i=w.i0;i<=w.i1;i++) if(S.eIdx[i]===ei){ if(t[i]<a) a=t[i]; if(t[i]>b) b=t[i]; } if(b>a) L.push([a,b]); }
+  L.sort((p,q)=>p[0]-q[0]); const J=[]; for(const p of L){ const l=J[J.length-1]; if(l&&p[0]<=l[1]) l[1]=Math.max(l[1],p[1]); else J.push(p.slice()); }
+  return J.length?`<span>Anchor watch <b>${J.map(p=>hhmm(p[0]+off)+'–'+hhmm(p[1]+off)).join(', ')}</b></span>`:''; }
 function drawWatches(ctx,V,W,H,show,main){
   const s=V.scale, hit=[];
   // far out only a small dot, so the tracks stay in front; then a small anchor; full size close in (pixels per nautical mile)
   const ppn=s/(21600*Math.max(.2,Math.cos(yToLat((V.oy+H/2)/s)*Math.PI/180))), z= ppn<2.5?0 : ppn<14?.68 : 1, up=z?24*z:0, near=z?26*z:9;
-  if(S.watch) for(const w of S.watch){ const x=w.x*s-V.ox, y=w.y*s-V.oy; if(x<-20||x>W+20||y<-10||y>H+40) continue; if(!(main?w.vis:watchSeen(w,show))) continue;
+  for(const w of [...(S.watch||[]),...(S.nights||[])]){ const x=w.x*s-V.ox, y=w.y*s-V.oy; if(x<-20||x>W+20||y<-10||y>H+40) continue; if(!(main?w.vis:watchSeen(w,show))) continue;
     const h=hit.find(h=>Math.hypot(h.x-x,h.y-(y-up))<near); if(h) h.w.push(w); else hit.push({x,y:y-up,w:[w]}); }
-  ctx.save(); ctx.lineCap='round'; ctx.globalAlpha= main&&S.trip>=0 ? .45 : 1; const P=new Path2D(ANCH);
-  for(const h of hit){ ctx.save(); ctx.translate(h.x,h.y); if(!z){ ctx.beginPath(); ctx.arc(0,0,2.6,0,7); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.fill(); ctx.restore(); continue; }
-    ctx.scale(z,z); ctx.beginPath(); ctx.arc(0,0,11,Math.PI*.7,Math.PI*.3); ctx.lineTo(0,19); ctx.closePath(); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fill(); ctx.stroke(); ctx.lineWidth=1.7; ctx.stroke(P); ctx.restore(); }
+  ctx.save(); ctx.lineCap='round'; ctx.globalAlpha= main&&S.trip>=0 ? .45 : 1; const P=new Path2D(ANCH), M=new Path2D(MOON);
+  for(const h of hit.reverse()){ const nt=h.w[0].night, col=nt?NIGHTC:'#0b3a53'; /* reversed: anchors on top */ ctx.save(); ctx.translate(h.x,h.y); if(!z){ ctx.beginPath(); ctx.arc(0,0,2.6,0,7); ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.fill(); ctx.restore(); continue; }
+    ctx.scale(z,z); ctx.beginPath(); ctx.arc(0,0,11,Math.PI*.7,Math.PI*.3); ctx.lineTo(0,19); ctx.closePath(); ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fill(); ctx.stroke(); if(nt){ ctx.fillStyle='#fff'; ctx.fill(M); } else { ctx.lineWidth=1.7; ctx.stroke(P); } ctx.restore(); }
   ctx.restore(); if(main) S.wHit= z?hit:[]; } // the dots cannot be tapped: a tap there picks the track
 function watchAt(px,py){ return (S.wHit||[]).find(h=>Math.hypot(h.x-px,h.y-py)<14)||null; }
 function showWatchTip(h,px,py){ const L=h.w.slice().sort((a,b)=>a.t0-b.t0), tip=$('tip');
-  tip.innerHTML=`<div><b>${L.length===1?'Anchor watch':L.length+' anchor watches here'}</b></div>`+L.slice(0,6).map(w=>`<div>${watchTime(w)}</div>`).join('')+(L.length>6?`<div class="muted">…and ${L.length-6} more. Zoom in to separate them.</div>`:'');
+  tip.innerHTML=`<div><b>${(n=>L.length===1?(n?'Night stop':'Anchor watch'):n===L.length?n+' night stops here':n?L.length+' stays here':L.length+' anchor watches here')(L.filter(w=>w.night).length)}</b></div>`+L.slice(0,6).map(w=>`<div>${watchTime(w)}${w.night&&L.some(q=>!q.night)?' <span class="muted">no anchor watch</span>':''}</div>`).join('')+(L.length>6?`<div class="muted">…and ${L.length-6} more. Zoom in to separate them.</div>`:'');
   tip.style.display='block'; tip.style.left=Math.min(W-tip.offsetWidth-8,Math.max(8,px+14))+'px'; tip.style.top=(py+14+tip.offsetHeight>H?Math.max(8,py-tip.offsetHeight-14):py+14)+'px'; }
 
 // ---------------- Double recordings: two recordings of the same time (two devices). The person decides which one counts ----------------
@@ -1103,8 +1117,8 @@ $('btnCsv').onclick=async()=>{ if(!(await needDL())) return; const {by,tot}=seaD
   L.push('',`"Day = calendar day (ship local time) with at least ${MINH} h underway (1 kn or more)"`);
   try{ const how=await saveFile(`sea-service-${vb?vb.name.replace(/[^\w-]+/g,'_'):'all-boats'}-${MINH}h.csv`, L.join('\n')); toast(savedMsg(how,'CSV')); }catch(err){ if(err&&err.code==='nosave'){ toast(err.message); return; } toast(err&&err.code==='declined'?'Save cancelled':'Save failed'); } };
 function renderLegend(){ const lg=$('legend'); if(!S.n){ lg.style.display='none'; return; }
-  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); let dp=false; if(S.dupE) for(const [e,L] of S.dupE) if(S.ent[e].n>0&&!S.offArr[e]&&L.some(x=>!x.st)){ dp=true; break; } const aw=!!S.watch&&S.watch.some(w=>w.vis); if(ys.length<2&&!dp&&!aw){ lg.style.display='none'; return; }
-  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join('')+(dp?'<span><i class="dupk"></i>Recorded twice</span>':'')+(aw?`<span><b class="ak">${anchSvg()}</b>Anchor watch</span>`:''); lg.style.display='flex'; }
+  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); let dp=false; if(S.dupE) for(const [e,L] of S.dupE) if(S.ent[e].n>0&&!S.offArr[e]&&L.some(x=>!x.st)){ dp=true; break; } const aw=!!S.watch&&S.watch.some(w=>w.vis); const ns=!!S.nights&&S.nights.some(w=>w.vis); if(ys.length<2&&!dp&&!aw&&!ns){ lg.style.display='none'; return; }
+  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join('')+(dp?'<span><i class="dupk"></i>Recorded twice</span>':'')+(aw?`<span><b class="ak">${anchSvg()}</b>Anchor watch</span>`:'')+(ns?`<span><b class="ak" style="background:${NIGHTC}"><svg width="15" height="15" viewBox="-7.5 -7.5 15 15" aria-hidden="true"><path d="${MOON}" fill="currentColor"/></svg></b>Night stop</span>`:''); lg.style.display='flex'; }
 function isoWeekStr(k){ const iw=isoWeek(k*86400000); return iw.y+'-W'+String(iw.w).padStart(2,'0'); }
 function niceMax(v){ const p=10**Math.floor(Math.log10(v)); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function renderTable(){
@@ -1116,7 +1130,7 @@ function renderTable(){
     th.title = on ? (dir<0?'High to low — tap for low to high':'Low to high — tap for high to low') : 'Tap to sort'; th.setAttribute('aria-sort', on?(dir<0?'descending':'ascending'):'none'); }
   const tb=$('tbl').tBodies[0]; const lim=600;
   const f1=v=>v.toFixed(1);
-  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.ei!=null&&dupPending(r.ei)?' dupday':''}${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+watchTag(r.ei)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>${r.ei!=null&&!r.off?dupRows(r.ei,r.x):''}`).join('')
+  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.ei!=null&&dupPending(r.ei)?' dupday':''}${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+watchTag(r.ei,r.dist)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>${r.ei!=null&&!r.off?dupRows(r.ei,r.x):''}`).join('')
     + (rows.length>lim?`<tr><td colspan="6" class="muted">…${rows.length-lim} more — narrow the filters to see them</td></tr>`:'');
   const inc=rows.filter(r=>!r.off); const nd=inc.length; let tD=0,tU=0,tN=0; for(const r of inc){ tD+=r.dist; tU+=r.dur; tN+=r.n; }
   const fx=v=>v.toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1});
@@ -1627,10 +1641,10 @@ function openTrackView(x){
     TV.opt={ent:ei};
     if(o&&o.route) P=o.route; else { const d=S.data, eI=S.eIdx; let pts=0; for(let i=0;i<S.n;i++) if(eI[i]===ei){ pts++; if(pts%20===1) P.push([d.lat[i],d.lon[i]]); } }
     let npts=0; for(let i=0;i<S.n;i++) if(S.eIdx[i]===ei) npts++;
-    title=entLabel(en)+watchTag(ei)+ovNote(en);
+    title=entLabel(en)+watchTag(ei,en.dist||en.tD)+ovNote(en);
     info=`<span>Distance <b>${(en.dist/NM||en.tD/NM).toFixed(1)} NM</b></span><span>Underway <b>${((en.dur||en.tU)/3600).toFixed(1)} h</b></span><span>Boat <b>${entBoat(en)}</b></span>`
       +(o&&o.route?`<span>Imported route <b>${o.route.length} points</b> (replaces ${npts.toLocaleString()} tracked)</span>`:`<span>Track points <b>${npts.toLocaleString()}</b></span>`)
-      +(isFinite(en.t0)?`<span>Logged <b>${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</b> local</span>`:'');
+      +(isFinite(en.t0)?`<span>Logged <b>${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</b> local</span>`:'')+watchInDay(ei);
   }
   $('tvTitle').innerHTML=title; $('tvInfo').innerHTML=info;
   $('tvDup').innerHTML= TV.opt.ent!=null&&!S.offArr[TV.opt.ent] ? dupPanel(TV.opt.ent,S.ent[TV.opt.ent]) : ''; $('dlgTrack').classList.add('show'); tvResize(); tvFit(P); tvDraw();
