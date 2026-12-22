@@ -26,7 +26,7 @@ See every screen in the **[display guide](displays/GUIDE.md)**, or design your o
 | Raspberry Pi extras | [Boat emulator](pi/emulator/README.md), Grafana dashboards, Signal K health check | [pi](pi) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Weather app | Forecast, sea state and tides for phone and tablet. Runs in the browser, nothing to install: **[open the Weather app](https://fairseas.github.io/FairSeas/weather-app/)** | [weather-app](weather-app) |
-| Track Viewer | Shows GPX tracks on a map, keeps a logbook and counts sea service days. Runs in the browser, nothing to install: **[open the Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)** | [track-viewer](track-viewer) |
+| Track Viewer | Shows GPX tracks on a map, keeps a logbook, counts sea service days and fills in the US Coast Guard's CG-719S form. Runs in the browser, nothing to install: **[open the Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)** | [track-viewer](track-viewer) |
 
 ## How it fits together
 

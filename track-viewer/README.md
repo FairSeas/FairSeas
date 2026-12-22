@@ -1,8 +1,8 @@
 # Track Viewer
 
 See where you have sailed. Track Viewer opens the GPX track file from a plotter, tracker or phone, shows every trip on a
-detailed map and turns the tracks into a logbook. It also counts sea service days and fills in the US Coast Guard's Small
-Vessel Sea Service Form (CG-719S).
+detailed map and turns the tracks into a logbook. It also counts sea service days and [fills in the US Coast
+Guard's CG-719S](#sea-service-and-cg-719s), the Small Vessel Sea Service Form.
 
 **[Open Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)**: it runs in the browser, nothing to install.
 
@@ -101,22 +101,71 @@ Nothing changes in the totals until you choose, and no track is deleted.
 
 ## Sea service and CG-719S
 
-The **Sea service** table counts the days with enough hours underway, per month and year. Choose 4 hours, 8 hours or any
-time underway, and all boats or one.
+Track Viewer fills in the US Coast Guard's **Small Vessel Sea Service Form (Optional CG-719S)** from your tracks. The
+Coast Guard uses it to see whether an applicant meets the requirements for a Merchant Mariner Credential (MMC), for
+example a captain's license.
 
-1. Decide the days marked **Recorded twice**, or hours can be counted double.
-2. Choose **Add boat** and fill in the vessel details. Make one boat the default for days you haven't tagged.
-3. Choose **Applicant…** for your name and the owner or master who signs.
-4. Choose **CG-719S** beside the boat to make the form as a PDF.
+<img src="screens/cg-719s.png" width="600" alt="First page of a CG-719S filled in for an invented boat, marked EXAMPLE">
 
-Before you send the form:
+### Is it the right form?
 
-- Check every number. **Estimate from tracks** gives estimates for distance offshore and boundary lines, not official
-  figures.
-- Sign it by hand. The form leaves the signatures blank, and the owner or master must sign too.
-- A Social Security number goes only into the PDF. It is not stored in the browser or the logbook. Don't fill it in on a
-  shared computer.
-- The Coast Guard can change the form. Compare it with the current version on the Coast Guard's website.
+- It is only for service on vessels of less than 200 gross register tons.
+- Complete one form per vessel.
+- It is optional. The Coast Guard also accepts other evidence, such as sea service letters.
+- Track Viewer uses edition 12/25 of the form, which expires on 09/30/2028. Compare it with the current one on the
+  [National Maritime Center's forms page](https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/National-Maritime-Center-NMC/forms/).
+
+### Make the form
+
+1. Decide the days marked [Recorded twice](#days-recorded-twice), or hours can be counted double.
+2. Under **Sea service**, choose how many hours make a day. See [What counts as a day](#what-counts-as-a-day).
+3. Choose **Add boat** and fill in the vessel. Set the boat for each day in the logbook, or make it the default boat.
+4. In the boat, choose **Estimate from tracks** for the distance offshore and the kinds of water. Check the numbers, then
+   choose **Save**.
+5. Choose **Applicant…** and enter your name, and the owner, operator or master who attests to your service.
+6. Choose **CG-719S** beside the boat, check the totals, then choose **Create PDF**.
+
+All days on that boat count, unless you tick **Use the current filters**. The form has room for five years under each
+month. With more, you get several forms in one zip file.
+
+### What it fills in
+
+| Section of the form | From Track Viewer |
+|---|---|
+| **I: Applicant Information** | Your name and reference number, and the vessel's name, official number, gross tons, size, propulsion, what you served as, and the bodies of water |
+| **II: Record of Underway Service** | Days served per month and year, total days on this vessel, average hours underway per day and average distance offshore |
+| **II**, kinds of water | Days on the Great Lakes, and shoreward and seaward of the boundary line as defined in 46 CFR Part 7 |
+| **III: Signature and Verification** | Name, address, phone and email of the owner, operator or master. Signatures stay blank |
+
+### What counts as a day
+
+The rule is in [46 CFR 10.232](https://www.ecfr.gov/current/title-46/section-10.232):
+
+- A day is normally 8 hours.
+- On vessels of less than 100 gross register tons the Coast Guard may accept a shorter day, but never less than 4 hours.
+
+Track Viewer starts at 4 hours. Choose 8 hours to see only the longer days. **Any time underway** also counts days under
+4 hours, so don't use it for this form. The Coast Guard decides what it accepts.
+
+### Who signs
+
+| You are | You need |
+|---|---|
+| The owner of the vessel | You may attest to your own experience. Include proof of ownership |
+| Not the owner | Letters or other evidence from licensed personnel or the owner of the vessel |
+
+Sign and date the form by hand, both as the applicant and as, or by, the person attesting. Whoever signs certifies that
+the service is as stated. A false statement can mean a fine or up to five years in prison (18 U.S.C. 1001).
+
+### Before you send it
+
+- **You are responsible for the numbers.** Compare them with your own logbook, and correct them with **Edit** on the boat.
+- **Estimates are not official.** Distance offshore and boundary line days are worked out from a simple coastline, not from
+  the lines in 46 CFR Part 7. Outside US waters, open water counts as seaward.
+- **Social Security number:** it goes only into the PDF and is not stored in the browser or the logbook. Don't fill it in
+  on a shared computer, and keep the PDF safe.
+
+Track Viewer is not connected with the Coast Guard, and this page is not legal advice.
 
 ## Saving
 
@@ -132,7 +181,8 @@ A logbook file holds your positions and personal details. Share it only with peo
 
 - **Distance:** movements of 25 meters or more, so a GPS wandering at anchor adds almost nothing.
 - **Underway:** time moving at 1 knot or more.
-- **Sea service day:** 4 hours or more underway, unless you choose another limit.
+- **Sea service day:** 4 hours or more underway, unless you choose another limit. See
+  [What counts as a day](#what-counts-as-a-day).
 - **Local time:** worked out from the longitude, so it can differ from the clock ashore, for example in summer time.
 
 ## If something looks wrong
@@ -154,7 +204,7 @@ No build step: copy the folder to a web server, or open `index.html` from the fo
 |---|---|
 | `index.html` | The whole app |
 | `data/land.topo.js` | Land, islands and lakes from [Natural Earth](https://www.naturalearthdata.com/), public domain |
-| `data/cg719s.js` | The blank form, a US government document |
+| `data/cg719s.js` | The blank CG-719S, edition 12/25, a US government document |
 | `lib/` | fflate, pdf-lib and topojson-client. [Licenses](lib/LICENSES.md) |
 
 The detailed maps are loaded from these services. Keep their credits visible on the map:
