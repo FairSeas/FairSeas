@@ -47,6 +47,9 @@ ignored, so check the answer.
 | `tideMin` | 1 to 400 | Minutes the tide runs each way. Normally 15, so a test shows a full turn. In real life it is often about 373 |
 | `lat` and `lon` | degrees | Start position. Give both; used from the next run |
 
+Before you change anything: `windBoost` 0, `windDir` 250, `current` 0 towards 160, `rode` 30, `chainOut` 0, engines `off`,
+`rpm` 1800, `gear` `forward` and `faultEngine` `stbd`. After that it remembers your last settings.
+
 ### At anchor
 
 | Setting | Values | Meaning |
@@ -92,8 +95,12 @@ ignored, so check the answer.
 | Engine alarm | `/set?faultEngine=port&fault=impeller` while the engines run |
 | Back to the real boat | `/set?mode=off&engines=off&fault=none&windBoost=0&current=0` |
 
-Alarms from the emulator sound on the displays like real ones. Vibration faults need the `fairseas-engine-alerts` plugin,
-which first has to learn what is normal.
+Alarms from the emulator look like real ones on the displays. Engine alarms need the
+[engine alerts plugin](../../signalk-plugins/README.md#engine-alerts):
+
+- Temperatures, `bilge` and `knock` need no preparation. For `rope`, let the engine run for a few minutes first.
+- `misfire` and `bearing` grow slowly. The plugin finds them by comparing with normal, so let the engine run for 15 minutes at
+  a steady speed before you start the fault.
 
 ## What it simulates
 

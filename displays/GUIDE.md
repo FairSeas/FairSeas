@@ -290,7 +290,7 @@ Tap anywhere for meters or feet.
 Start-up shows the [FairSeas logo](../brand) in the display's colors: Day, Normal or Night, with the display's name
 below. The screensaver shows it dim on black, or dark red in Night. To change the logo, see [brand](../brand).
 
-The screensaver starts after 5 minutes without data or touch. The first tap only wakes the display, and an alert wakes it
+The screensaver starts after 5 minutes without data or touch, or 2 minutes after a start if no data has come at all. The first tap only wakes the display, and an alert wakes it
 too. The Anchor screen stays on while the anchor is down, Engines and Engine room stay on while an engine runs, and the
 weather screens always stay on.
 
@@ -311,8 +311,8 @@ weather screens always stay on.
 
    alarm distance = √(rode² − (depth + bow height)²) + GPS to bow + margin
 
-   The defaults are bow height 5 ft (1.5 m), GPS to bow 6 ft (1.8 m) and a margin of 15 ft (4.6 m). With the FairSeas
-   Anchor plugin on the Pi, they are its settings. Depth is from the waterline; without a depth the longest reach is used.
+   The defaults are bow height 5 ft (1.5 m), GPS to bow 6 ft (1.8 m) and a margin of 15 ft (4.6 m). Depth is from the
+   waterline; without a depth the longest reach is used.
 4. **Change it later:** tap **the plot (2)**. Change the rode with -5 and +5 and the alarm distance follows, or drag the
    slider to set the alarm distance yourself (10 to 150 m), and tap **OK**. The rode never moves the anchor mark.
    **Auto** moves the mark to where the anchor really is, worked out from how the boat swings. Available after 10 minutes
@@ -334,7 +334,8 @@ Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the po
 clears after 10 seconds back inside. **Silence** lasts 2 minutes. On displays from 2026.12.20 it silences the other
 displays and the Pi too.
 
-**Boats close by** (with the FairSeas Anchor plugin on the Pi, which follows the boats on AIS): when another boat comes
+**Boats close by** need the FairSeas Anchor plugin on the Pi, which follows the boats on AIS. The plugin is still being
+tested and is not published yet; everything else on this page works without it. With it: when another boat comes
 closer and will soon be within its limit, the display gives a red **OTHER BOAT** alarm with its distance, direction and
 the minutes until it is here. While the boat is inside its limit, the alarm stays on, also when it moves away again; it
 ends once the boat is outside its limit. **Silence** (2 minutes) or **Dismiss** (from 2026.12.20c): Dismiss ends that
@@ -403,7 +404,8 @@ Alerts from every source look the same and use the row at the bottom of the scre
 | Tap Silence | Anchor and shallow: 2 minutes. Engine: 5 minutes. Reef: 10 minutes |
 | Hold the screen | Silences an emergency, which fills the whole screen |
 
-Engine and bilge alerts come from Signal K and need the [engine alerts plugin](../signalk-plugins).
+Engine and bilge alerts come from Signal K and need the [engine alerts plugin](../signalk-plugins/README.md#engine-alerts).
+That page has the limits.
 
 Short confirmations, such as "Saved", show in a blue box in the same row when no alert is using it.
 
@@ -419,6 +421,9 @@ An alarm puts an open settings dialog aside, with what you typed, and brings it 
 ## Settings
 
 Settings is always the last screen. The six tabs on the left stay in place, so everything is one tap away.
+
+**New display?** Go through it in this order: **Connect** (Wi-Fi, then the Signal K address), **Display** (name), **Screens**,
+**Units**, and **Weather place** on the Emulate tab.
 
 | | | |
 |---|---|---|
@@ -469,7 +474,8 @@ anchor alarm on the [Anchor](#anchor-watch) screen.
 - **Wi-Fi:** the network, with the display's address in green when it is connected. **Change** shows the networks nearby.
 - **Data sources:** where the boat data comes from. The first one that is live is used: Signal K, then NMEA 0183 over UDP.
   **Change** sets the address of the Signal K server, or `off`.
-- **Sensor boxes:** for example the [engine box](../engine-box).
+- **Sensor boxes:** for example the [engine box](../engine-box). They need no setting: a box on the same network shows up by
+  itself.
 - **Password:** see [Password (optional)](#password-optional).
 
 > **Network not in the list?** The display only finds 2.4 GHz networks. Phone hotspots often use 5 GHz: choose 2.4 GHz in the
@@ -500,6 +506,7 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 [How to set it, log in and remove it](tools/README.md#your-own-password-optional).
 
 ## What the displays share
+
 | The same on all displays | Separate on each display |
 |---|---|
 | Anchor: dropped or raised, position, circle, rode | Colors and brightness |

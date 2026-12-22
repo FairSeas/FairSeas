@@ -7,8 +7,8 @@ Firmware for the Guition ESP32-4848S040: ESP32-S3, 4" touch screen, 480x480.
 **[LVGL or Arduino GFX: a benchmark](benchmark/README.md):** old drawing, new smooth drawing and LVGL compared: look, speed,
 refresh rate and the mirror on a laptop
 
-**Screens:** Auto, Combo, Wind, Speed, Depth, Position, Forecast, Weather, Sea state, Engine room, Anchor, Engines, Boat
-and Settings. Each display has one or more roles (Navigate, Weather, Monitor) that decide which screens it offers.
+**Screens:** Auto, Combo, Wind, Speed, Depth, Position, Forecast, Weather, Sea state, Engine room, Anchor, Engines, Boat,
+Notifications and Settings. Each display has one or more roles (Navigate, Weather, Monitor) that decide which screens it offers.
 
 <img src="screens/wind-normal.png" width="230" alt="Wind screen, normal colors"> <img src="screens/depth-day.png" width="230" alt="Depth screen, day colors"> <img src="screens/anchor-night.png" width="230" alt="Anchor screen, night colors">
 
@@ -42,7 +42,19 @@ Arduino GFX with our own smooth drawing (`smooth.ino`).
 These fonts keep their own licenses; the MIT license of this project covers the code. Details:
 [U8g2 font groups](https://github.com/olikraus/u8g2/wiki/fntgrp).
 
-A new display starts without Wi-Fi. Choose the network, place and roles on its Settings screen.
+## First start
+
+A new display has no Wi-Fi yet. On its Settings screen:
+
+1. **Connect:** choose the Wi-Fi network (2.4 GHz only), then the address of your Signal K server.
+2. **Display:** give it a name.
+3. **Screens:** choose what this display shows.
+4. **Units:** choose them once. All displays share them.
+5. **Emulate > Weather place:** choose the place for the weather screens.
+
+The Signal K server must allow reading without a login; see
+[What Signal K needs](../pi/README.md#what-signal-k-needs). No Signal K? The displays also read NMEA 0183 over Wi-Fi: let your
+gateway send it by UDP to port 1456.
 
 ## Protection
 

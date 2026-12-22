@@ -63,6 +63,7 @@ need the old password, and all settings are kept. Keep a copy somewhere else, su
 baud and restart the display. It is on the line that starts with `OTA password:`.
 
 Anyone who can reach the USB port can read or change the password. That also means you can't lock yourself out.
+
 ## Screen mirror
 
 Shows a display live in the browser and lets you control it with the mouse.
@@ -205,6 +206,7 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | `sk_notes_dropped` | Signal K notifications it had no room for |
 
 ### See and control
+
 | Address | Does |
 |---|---|
 | `/screen` | The picture as a BMP file. `?z=1` gives the compact format the scripts use |
@@ -246,7 +248,7 @@ Add one of these to `/screen`. It shows in that one picture, and the display the
 | `signalk` | `signalk=boatpi.local` | Address of the Signal K server, or `off` |
 | `anchor` | `anchor=drop` | `drop` starts the anchor watch here, **`up` ends it**, `auto` finds the center from the track |
 | `aradius` | `aradius=40` | Alarm circle, 10 to 150 m |
-| `rode` | `rode=30` | Puts the anchor this many meters ahead of the boat |
+| `rode` | `rode=30` | Meters of rode from the bow to the anchor. Sets the alarm distance from it; the anchor mark stays where it is |
 | `azoom` | `azoom=1` | Zooms the anchor plot in. `0` zooms out |
 
 ### Update and tests

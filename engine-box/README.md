@@ -92,9 +92,13 @@ Cheap DS18B20 probes are often copies, and ours read 3.1 to 3.4 °C too low in i
 water (0 °C) and then near boiling, and write the corrections in `PROBE_CAL` at the top of `probes.ino`. The values there
 now belong to our own four probes, so replace them.
 
+The displays show a probe by the last 4 digits of its id. To show a number instead, such as the one on its tape, change
+`PROBE_TAGS` in the display's `monitor.ino`. The ids there are ours too.
+
 ## Good to know
 
-- **No rpm.** The box can tell that the engine is running from its vibration, but not how fast.
+- **No rpm.** The box can tell that the engine is running from its vibration, but not how fast. The coolant, exhaust and
+  vibration alerts need rpm from another source in Signal K; see [engine alerts](../signalk-plugins/README.md#engine-alerts).
 - **The running limit needs tuning.** Set `RUN_RMS` in `vibration.ino` after measuring your engine stopped and running.
 - **History:** the box keeps the last 30 minutes, so a display that starts later still shows the whole graph. The history
   starts again after a power cut.

@@ -3,11 +3,56 @@
 | Plugin | Does |
 |---|---|
 | `fairseas-sensors` | Engine box readings into Signal K, including which engine each box belongs to |
-| `fairseas-engine-alerts` | Alerts for temperatures, bilge water and vibration |
+| `fairseas-engine-alerts` | [Alerts](#engine-alerts) for temperatures, bilge water and vibration |
 | `fairseas-gnss` | [Satellites page](../gps-box/README.md#satellites-page), heading, heel and pitch from the [GPS box](../gps-box), and the anchor watch |
 | `fairseas-ecowitt` | Wind, rain and air pressure from the [weather station](#weather-station) |
 
-Each folder is a normal Signal K server plugin. Set the addresses of your own devices in the plugin settings.
+Each folder is a normal Signal K server plugin. They only read, and put what they find into Signal K. Nothing goes to the
+boat's network or the engines.
+
+## Install
+
+For example `fairseas-sensors`, on a Raspberry Pi where Signal K keeps its settings in `~/.signalk`:
+
+1. Copy the plugin's folder to `~/signalk-local/` on the Pi, and keep it there.
+2. Run:
+
+   ```bash
+   cd ~/.signalk
+   npm install ../signalk-local/fairseas-sensors
+   sudo systemctl restart signalk
+   ```
+
+3. In Signal K, open **Server > Plugin Config**, switch the plugin on and fill in the addresses of your own devices.
+
+The restart stops the data to the displays for a minute or so, and the anchor watch on the Pi with it. For true heading,
+`fairseas-gnss` needs [one more package](../gps-box/README.md#connect-it-to-signal-k).
+
+## Engine alerts
+
+`fairseas-engine-alerts` compares the readings from the [engine box](../engine-box) with these limits. They were chosen for a
+Volvo D1-30 with a 130S saildrive. For another engine, check its manual and change `TEMP` near the top of the plugin's
+`index.js`.
+
+| | Amber | Red alarm |
+|---|---|---|
+| Coolant | 90 °C | 95 °C |
+| Exhaust | 70 °C | 85 °C, or 10 °C up in a minute from 50 °C |
+| Saildrive | 65 °C | 80 °C |
+| Alternator | 90 °C | 105 °C |
+| Bilge water | 2 cm | 5 cm, or 2 cm and rising 1 cm in 10 minutes |
+| Vibration, compared with normal | 2 times for 3 minutes | 4 times for 30 seconds, or a sudden jump to 4 times |
+| Knocking | | Peaks 8 times the average |
+
+- **Forecast** (dashed amber): a temperature that rises fast enough to reach the red limit within 15 minutes, or bilge water
+  that starts to rise.
+- **Two engines** are compared: amber when one is 8 °C warmer or vibrates twice as much as the other at about the same speed.
+- **Learning normal vibration** takes 20 running hours, 15 minutes with the emulator. Sudden jumps and knocking are found
+  without it.
+- An alert goes down a level after 60 seconds below its limit. Coolant, exhaust and vibration are only judged while the
+  engine runs.
+- It needs the engine speed for those. The engine box doesn't measure rpm, so without another source of rpm in Signal K only
+  saildrive, alternator and bilge alerts work.
 
 ## Weather station
 

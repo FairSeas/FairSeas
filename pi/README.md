@@ -8,6 +8,24 @@
 
 Don't run the emulator while navigating: its values look like real ones.
 
+## What Signal K needs
+
+Install [Signal K](https://signalk.org/) on the Pi first. Then, in its admin page:
+
+1. **Reading without a login:** under **Security > Settings**, switch on **Allow Readonly Access**. The displays and the boat
+   page have no login of their own.
+2. **Data connections:** add the ones you use. All are UDP.
+
+   | For | Type | Port |
+   |---|---|---|
+   | The boat's own data, from a gateway | NMEA 0183 | 10110, or the port your gateway uses |
+   | [GPS box](../gps-box/README.md#connect-it-to-signal-k) | NMEA 0183 | 10112 |
+   | [Emulator](emulator/README.md#install) | NMEA 0183 and Signal K | 10113 and 10111 |
+
+3. **Plugins:** see [how to install them](../signalk-plugins/README.md#install).
+
+Set up the gateway to pass data from the boat to the Wi-Fi only, so nothing goes back to the boat's network.
+
 ## Commands for the Pi
 
 The Pi needs no screen or keyboard. Connect from a laptop with `ssh pi@boatpi.local` (use your own user and name), then:
@@ -46,6 +64,21 @@ anchor watch with it. Don't do it while you depend on them.
 | `http://boatpi.local:3080/api/displays` | Shallow alarm and anchor watch settings from the displays |
 
 The boat page and its addresses have no login and show the boat's position. Keep them on the boat's own network.
+
+## Ports between the devices
+
+Everything must be on the same network. These help if you use a firewall, or if something doesn't arrive.
+
+| Port | Used for |
+|---|---|
+| UDP 1456 | NMEA 0183 straight to the displays |
+| UDP 1457 | Buttons on the Auto screen to the simulated autopilot |
+| UDP 1458 | Settings the displays share, and the anchor watch between the displays and the Pi |
+| UDP 1459 | Readings from the engine box |
+| TCP 80 | Web pages of the displays and the GPS box |
+| TCP 45000 | The weather station's gateway, read by its plugin |
+
+UDP 1458 and 1459 are broadcasts. A guest network, or a router that keeps devices apart, stops them.
 
 ## Signal K health check
 

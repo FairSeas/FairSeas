@@ -5,7 +5,7 @@
     .\sync-test.ps1 -Ask                                 # ask all displays for their state ($PFSRQ), print answers
     .\sync-test.ps1 -Sail 2 -Reef 1 -Mute 0 -Alarm 1 -Shallow 3.2   # send a state as if changed on another display
     .\sync-test.ps1 -Units "0,0,0,0,0,0,0,0" -Listen 3   # units: locked, temp C/F, wind kts/km/h/mph/m/s, rain mm/in,
-                                                         # visibility km/nm, depth m/ft, speed kts/mph/km/h, position format
+                                                         # visibility km/nm/mi, depth m/ft, speed kts/mph/km/h/m/s, position format
 #>
 param([int]$Listen = 0, [switch]$Ask, [int]$Sail = -1, [int]$Reef = 1, [int]$Mute = 0, [int]$Alarm = 1, [double]$Shallow = 3.0, [string]$Units = "",
       [string]$Broadcast = "192.168.1.255", [int]$Port = 1458)

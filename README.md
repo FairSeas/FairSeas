@@ -36,6 +36,16 @@ GPS box ------+--> Signal K on a Raspberry Pi --> displays, boat page, Grafana
 boat data ----+
 ```
 
+## Where to start
+
+You don't need all of it. One display and a source of boat data is enough.
+
+1. **Raspberry Pi with Signal K:** [what it needs](pi/README.md#what-signal-k-needs).
+2. **Boat data without a boat:** the [boat emulator](pi/emulator/README.md#install).
+3. **A display:** [build it](displays/README.md#build) and go through its [first start](displays/README.md#first-start).
+4. **More, if you like:** the [engine box](engine-box), the [GPS box](gps-box), the
+   [weather station](signalk-plugins/README.md#weather-station) and their [plugins](signalk-plugins/README.md#install).
+
 ## Test and control from a laptop
 
 | To | Use |
