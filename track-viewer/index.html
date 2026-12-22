@@ -157,6 +157,7 @@ button.link:disabled{color:var(--text-muted);text-decoration:none}
 .sw{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:7px;vertical-align:2px} button.sug{border-color:var(--dup);font-weight:600} button.sug i{font-weight:400}
 .dpan{border:1px solid var(--dup);background:color-mix(in srgb,var(--dup) 8%,var(--surface-1));border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:13px;display:grid;gap:5px} .dpan.done{border-color:var(--border);background:var(--surface-0)}
 @media (max-width:560px){ #tbl tr.dup .dn{position:sticky;left:12px;max-width:calc(100vw - 76px)} #tbl tr.dup .da{position:sticky;right:0;white-space:normal;max-width:120px} }
+.asv{vertical-align:-2px} .atag{display:inline-flex;align-items:center;gap:3px;margin-left:7px;padding:0 7px 0 4px;border-radius:9px;background:#0b3a53;color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap} .legend .ak{display:inline-flex;padding:2px;border-radius:50%;background:#0b3a53;color:#fff}
 .legend i.dupk{height:8px;border-radius:4px;background:var(--dup);opacity:.6}
 .tip b{font-weight:600} .tip .tn{max-width:190px;text-align:right}
 .basesel{position:absolute;right:54px;top:10px;height:36px;width:auto;max-width:170px;box-shadow:0 1px 3px rgba(0,0,0,.15);z-index:2}
@@ -287,7 +288,7 @@ input[type=file]{display:none}
 <div class="card" id="daysCard">
   <div class="dhead"><h3>Days</h3><div class="spacer"></div><button id="btnAddDay" disabled>+ Add day</button><button id="btnEdit">Edit</button></div>
   <div class="cap" id="dCap">Matching the current filters. The track icon shows a day on a map, ✎ edits it. Days set to "No boat" are left out of the totals.</div>
-  <div class="dupbar" id="dupBar"><span id="dupTxt"></span><span class="db"><button class="sm" id="dupOnly">Show only these</button><button class="sm" id="dupAll" title="Leaves out the shorter recording of each pair, for the days shown">Accept all suggestions</button></span></div>
+  <div class="dupbar" id="dupBar"><span id="dupTxt"></span><span class="db"><button class="sm" id="dupOnly">Show only these</button><button class="sm" id="dupAll" title="Leaves out the suggested recording of each pair, for the days shown">Accept all suggestions</button></span></div>
   <div class="qtag" id="qtag">
     <span>Tag all <b id="qtN">0</b> days shown as</span>
     <select id="qtBoat" aria-label="Boat for all days shown"></select>
@@ -517,7 +518,7 @@ function lonToX(lon){return (lon+180)/360}
 function latToY(lat){const p=lat*Math.PI/180;return (1-Math.log(Math.tan(p)+1/Math.cos(p))/Math.PI)/2}
 function xToLon(x){return x*360-180}
 function yToLat(y){return Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI}
-function fitBounds(x0,y0,x1,y1,pad=30){
+function fitBounds(x0,y0,x1,y1,pad=44){
   const w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7);
   let s=Math.min((W-2*pad)/w,(H-2*pad)/h); s=Math.min(s, 2**22); s=Math.max(s,256);
   V.scale=s; V.ox=(x0+x1)/2*s-W/2; V.oy=(y0+y1)/2*s-H/2; draw();
@@ -652,7 +653,7 @@ function buildTrips(){
   S.trips=trips; S.tIdx=tIdx; S.tOrd=O; S.trip=-1; }
 function tripClock(ms,off){ const dt=new Date(ms+off); return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${hhmm(ms+off)}`; }
 function tripTitle(T){ return T.name || 'Trip on '+dayLabel({ms:T.t0+T.off0}); }
-function countTrips(){ const p=S.pass, ti=S.tIdx; for(const T of S.trips) T.vis=0; for(let i=0;i<S.n;i++) if(p[i]&&ti[i]>=0) S.trips[ti[i]].vis++;
+function countTrips(){ const p=S.pass, ti=S.tIdx; if(S.watch) for(const w of S.watch) w.vis=watchSeen(w,i=>p[i]); for(const T of S.trips) T.vis=0; for(let i=0;i<S.n;i++) if(p[i]&&ti[i]>=0) S.trips[ti[i]].vis++;
   if(S.trip>=0&&!S.trips[S.trip].vis) S.trip=-1; renderTripBar(); }
 function renderTripBar(){ const bar=$('tripbar'); if(!S.n||!S.trips){ bar.style.display='none'; return; } bar.style.display='flex';
   const list=[]; S.trips.forEach((T,i)=>{ if(T.vis) list.push(i); }); S.tripList=list; const at=list.indexOf(S.trip);
@@ -735,7 +736,7 @@ function renderTo(ctx,V,W,H,DPR,main,opt){
     // comparing two recordings: the first one wide, the second one thin on top, so both show even where they match
     if(opt&&opt.ent!=null&&S.dupE&&S.dupE.has(opt.ent)) for(const x of S.dupE.get(opt.ent)) [x.p.a,x.p.b].forEach((R,s)=>{ const P=new Path2D(); let up=true,qx=0,qy=0; for(let i=R.i0;i<=R.i1;i++){ if(eI[i]!==opt.ent){ up=true; continue; } const X=mx[i]*s0-ox,Y=my[i]*s0-oy; if(up||brk[i]){ P.moveTo(X,Y); up=false; } else { if(Math.abs(X-qx)<.7&&Math.abs(Y-qy)<.7) continue; P.lineTo(X,Y); } qx=X; qy=Y; }
       ctx.setLineDash(x.st==='ab'[s]?[7,7]:[]); if(!s){ ctx.strokeStyle='#fff'; ctx.lineWidth=11; ctx.stroke(P); } ctx.strokeStyle=DUPC[s]; ctx.lineWidth=s?3:8; ctx.stroke(P); ctx.setLineDash([]); });
-    if(main||opt) drawTripMarks(ctx,V,W,H,show,main);
+    if(main||opt){ drawTripMarks(ctx,V,W,H,show,main); drawWatches(ctx,V,W,H,show,main); }
     // imported routes replacing a tracked day
     if(rtE){ const OV=E.ov||{}; ctx.save(); ctx.lineWidth=2;
       for(let e=0;e<S.ent.length;e++){ if(!rtE[e]) continue; if(onlyE!==-2 ? e!==onlyE : !S.ent[e].n) continue;
@@ -819,6 +820,7 @@ function hoverAt(px,py,pin){
   if(hoverPending){ hoverPending={px,py,pin}; return; }
   hoverPending={px,py,pin};
   requestAnimationFrame(()=>{ const {px,py,pin}=hoverPending; hoverPending=null;
+    const wh=watchAt(px,py); if(wh){ hover=-1; tipPinned=!!pin; showWatchTip(wh,px,py); draw(); return; }
     const d=S.data, s=V.scale, ox=V.ox, oy=V.oy, pass=S.pass, mx=d.mx, my=d.my;
     const r = pin?18:10; let best=-1, bd=r*r;
     const x0=(ox+px-r)/s, x1=(ox+px+r)/s, y0=(oy+py-r)/s, y1=(oy+py+r)/s;
@@ -840,6 +842,7 @@ function showTip(i,px,py,pin){
   const T=S.tIdx[i]>=0?S.trips[S.tIdx[i]]:null;
   tip.innerHTML=`<div><b>${tstr}</b></div>
    <div class="row"><span>Trip</span><span class="tn">${T?esc(tripTitle(T)):'Stopped'}</span></div>
+   ${S.wIdx&&S.wIdx[i]>=0?`<div class="row"><span>Recording</span><span>Anchor watch</span></div>`:''}
    <div class="row"><span>Position</span><span>${fmtPos(d.lat[i],d.lon[i])}</span></div>
    <div class="row"><span>Speed (±5 min)</span><span>${spd}</span></div>
    ${day?`<div class="row"><span>That day</span><span>${(day.distAll/NM).toFixed(1)} NM</span></div>`:''}
@@ -953,7 +956,7 @@ function applyFilters(fit=true){
     if(!manOff(m)){ D+=m.nm*NM; U+=m.h*3600; MD++; } else MN++; }
   S.stats={N,D,U,MD,MN,bounds:[x0,y0,x1,y1]};
   $('btnClearArea').disabled=!S.box;
-  renderStats(); renderSea(); renderTable(); renderLegend(); countTrips();
+  renderStats(); renderSea(); renderTable(); countTrips(); renderLegend();
   if(fit && x1>=x0) fitFiltered(); else draw();
   hideTip();
 }
@@ -964,6 +967,34 @@ function selectEntry(en){ S.filt={y:new Set(),m:new Set(),b:new Set(),w:'',d:'',
 function rebuildYearSlots(){ const ys=new Set(S.days.map(x=>x.y)); for(const m of (E.man||[])) ys.add(manKeyDate(m.key).y); S.yearSlot={}; [...ys].sort().forEach((y,i)=>S.yearSlot[y]=i); }
 function computeDayTotals(){ const d=S.data, idx=S.dayIdx; for(const dy of S.days) dy.distAll=0;
   for(let i=1;i<S.n;i++){ const k=idx[i]; if(k>=0 && !d.brk[i]) S.days[k].distAll+=d.dist[i]; } }
+
+// ---------------- Anchor watches: recordings that ran while the boat lay in one spot ----------------
+// at least 1 hour, and 85% of that time within 0.1 NM of the middle position. A night on a berth looks the same.
+const WATCH={minMs:3600000, share:.85, nm:.1}, ANCH='M0-6.2a1.7 1.7 0 1 0 .01 0M0-2.8V6M-3-.9H3M-5.6 1.6C-5.2 4.6-2.8 6 0 6S5.2 4.6 5.6 1.6';
+function anchSvg(){ return `<svg class="asv" width="15" height="15" viewBox="-7.5 -7.5 15 15" aria-hidden="true"><path d="${ANCH}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`; }
+function findWatches(){
+  const d=S.data, n=S.n, t=d.t, R=S.meta&&S.meta.trk, W=[], wIdx=new Int32Array(n).fill(-1);
+  let st= R&&R.i&&R.i.length ? Array.from(R.i) : []; if(!st.length) for(let i=0;i<n;i++) if(!i||d.brk[i]) st.push(i); if(st[0]>0) st.unshift(0);
+  st.forEach((i0,k)=>{ const i1=(k+1<st.length?st[k+1]:n)-1; if(i1-i0<5||isNaN(t[i0])||isNaN(t[i1])||t[i1]-t[i0]<WATCH.minMs) return;
+    const mid=a=>Float64Array.from(a.subarray(i0,i1+1)).sort()[(i1-i0+1)>>1], la=mid(d.lat), lo=mid(d.lon), c=Math.cos(la*Math.PI/180);
+    let T=0, inT=0; for(let i=i0+1;i<=i1;i++){ const q=t[i]-t[i-1]; if(!(q>0)||q>7200000) continue; T+=q; const y=(d.lat[i]-la)*60, x=(d.lon[i]-lo)*60*c; if(x*x+y*y<WATCH.nm**2) inT+=q; }
+    if(T<WATCH.minMs||inT<T*WATCH.share) return;
+    wIdx.fill(W.length,i0,i1+1); W.push({i0,i1,la,lo,x:lonToX(lo),y:latToY(la),t0:t[i0],t1:t[i1],off:Math.round(lo/15)*3600000,vis:false}); });
+  S.watch=W; S.wIdx=wIdx; }
+function watchSeen(w,show){ for(let i=w.i0;i<=w.i1;i++) if(show(i)) return true; return false; }
+function watchTime(w){ const h=(w.t1-w.t0)/3600000; return `${tripClock(w.t0,w.off)} – ${tripClock(w.t1,w.off)} ${new Date(w.t1+w.off).getUTCFullYear()} · ${h.toFixed(h<10?1:0)} h`; }
+function entWatch(ei){ if(!S.entW) return false; return S.entW.has(ei); }
+function watchTag(ei){ return entWatch(ei)?`<span class="atag" title="The recorder ran while the boat lay in one spot">${anchSvg()}Anchor watch</span>`:''; }
+function drawWatches(ctx,V,W,H,show,main){
+  const s=V.scale, hit=[]; if(S.watch) for(const w of S.watch){ const x=w.x*s-V.ox, y=w.y*s-V.oy; if(x<-20||x>W+20||y<-10||y>H+40) continue; if(!(main?w.vis:watchSeen(w,show))) continue;
+    const h=hit.find(h=>Math.hypot(h.x-x,h.y-(y-24))<26); if(h) h.w.push(w); else hit.push({x,y:y-24,w:[w]}); }
+  ctx.save(); ctx.lineCap='round'; ctx.globalAlpha= main&&S.trip>=0 ? .45 : 1; const P=new Path2D(ANCH);
+  for(const h of hit){ ctx.save(); ctx.translate(h.x,h.y); ctx.beginPath(); ctx.arc(0,0,11,Math.PI*.7,Math.PI*.3); ctx.lineTo(0,19); ctx.closePath(); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fill(); ctx.stroke(); ctx.lineWidth=1.7; ctx.stroke(P); ctx.restore(); }
+  ctx.restore(); if(main) S.wHit=hit; }
+function watchAt(px,py){ return (S.wHit||[]).find(h=>Math.hypot(h.x-px,h.y-py)<14)||null; }
+function showWatchTip(h,px,py){ const L=h.w.slice().sort((a,b)=>a.t0-b.t0), tip=$('tip');
+  tip.innerHTML=`<div><b>${L.length===1?'Anchor watch':L.length+' anchor watches here'}</b></div>`+L.slice(0,6).map(w=>`<div>${watchTime(w)}</div>`).join('')+(L.length>6?`<div class="muted">…and ${L.length-6} more. Zoom in to separate them.</div>`:'');
+  tip.style.display='block'; tip.style.left=Math.min(W-tip.offsetWidth-8,Math.max(8,px+14))+'px'; tip.style.top=(py+14+tip.offsetHeight>H?Math.max(8,py-tip.offsetHeight-14):py+14)+'px'; }
 
 // ---------------- Double recordings: two recordings of the same time (two devices). The person decides which one counts ----------------
 // E.dup[pair key] = 'a' or 'b' (that recording is not counted while the other one was also recording) or 'both'
@@ -979,7 +1010,8 @@ function findRecordings(){
   const at=(r,ms)=>{ let lo=r.i0, hi=r.i1; while(lo<hi){ const m=(lo+hi)>>1; if(t[m]<ms) lo=m+1; else hi=m; } return lo; };
   for(let i=0;i<by.length;i++) for(let j=i+1;j<by.length&&by[j].t0<by[i].t1;j++){ const A=by[i],B=by[j], lo=B.t0, hi=Math.min(A.t1,B.t1); if(hi-lo<300000) continue;
     const q=[]; for(let k=0;k<41;k++){ const ms=lo+(hi-lo)*k/40, x=at(A,ms), y=at(B,ms); if(Math.abs(t[x]-t[y])<120000) q.push(gcNM([d.lat[x],d.lon[x]],[d.lat[y],d.lon[y]])); } q.sort((x,y)=>x-y);
-    pairs.push({a:A,b:B,lo,hi,key:A.key+'~'+B.key,sep:q.length?q[q.length>>1]:0,sug: A.U<B.U||(A.U===B.U&&A.i1-A.i0<B.i1-B.i0) ? 'a':'b'}); }
+    const wa=[A,B].map(r=>{ let c=0,w=0; for(let k=at(r,lo);k<=r.i1&&t[k]<=hi;k++){ c++; if(S.wIdx[k]>=0) w++; } return w*2>c; });
+    pairs.push({a:A,b:B,lo,hi,wa,key:A.key+'~'+B.key,sep:q.length?q[q.length>>1]:0,sug: wa[0]!==wa[1] ? (wa[0]?'a':'b') : A.U<B.U||(A.U===B.U&&A.i1-A.i0<B.i1-B.i0) ? 'a':'b'}); }
   S.pairs=pairs; }
 function covered(r,ms){ for(const s of r.spans) if(ms>=s[0]&&ms<=s[1]) return true; return false; }
 function applyDups(){
@@ -1000,10 +1032,10 @@ function recName(r,i0){ const R=S.meta&&S.meta.trk; if(!R||!R.i) return ''; let 
 function dupText(x,en){ const n=`${x.h.toFixed(1)} h and ${x.nm.toFixed(1)} NM`; const far=x.p.sep>0.15?` These two are about ${x.p.sep.toFixed(1)} NM apart, so look at the map first.`:''; const o=(E.ov||{})[en.id];
   const hand=o&&(o.h!=null||o.nm!=null)?' You set numbers for this day by hand; those stay.':'';
   return (x.st==='both'?`Recorded twice. You chose to count both.`: x.st?`Recorded twice. ${n} left out of the totals.`:`<b>Recorded twice.</b> ${n} counted double. Which one should not count?`)+(x.st?'':far)+hand; }
-function dupSide(x,s,en){ const side='ab'[s], R=x.r[s], drop=x.st===side, kept=x.st&&!drop; const nmS=recName(x.p[side],x.p[side].i0);
-  const btn= !x.st ? `<button class="sm${x.p.sug===side?' sug':''}" data-dup="${x.p.key}" data-act="${side}" title="${x.p.sug===side?'Suggested: this recording is the shorter one':'Leave this recording out of the totals'}">Don’t count${x.p.sug===side?' <i>(suggested)</i>':''}</button>`
+function dupSide(x,s,en){ const side='ab'[s], R=x.r[s], drop=x.st===side, kept=x.st&&!drop; const anch=x.p.wa&&x.p.wa[s], nmS=anch?'':recName(x.p[side],x.p[side].i0);
+  const btn= !x.st ? `<button class="sm${x.p.sug===side?' sug':''}" data-dup="${x.p.key}" data-act="${side}" title="${x.p.sug===side?(x.p.wa&&x.p.wa[s]&&!x.p.wa[1-s]?'Suggested: this one is an anchor watch':'Suggested: this recording is the shorter one'):'Leave this recording out of the totals'}">Don’t count${x.p.sug===side?' <i>(suggested)</i>':''}</button>`
     : x.st==='both' ? '<span class="muted">Counted</span>' : drop ? `<span class="muted">${x.own[s]>=DUP_H?'Overlap not counted':'Not counted'}</span>` : `<span>✓ Counted</span> <button class="sm" data-dup="${x.p.key}" data-act="${side}" title="Leave this one out instead">Swap</button>`;
-  return {drop,label:`<i class="sw" style="background:${DUPC[s]}"></i>${hhmm(R.t0+en.off)}–${hhmm(R.t1+en.off)}${nmS?` <span class="muted">${esc(nmS)}</span>`:''}`,R,btn}; }
+  return {drop,label:`<i class="sw" style="background:${DUPC[s]}"></i>${hhmm(R.t0+en.off)}–${hhmm(R.t1+en.off)}${anch?`<span class="atag">${anchSvg()}Anchor watch</span>`:nmS?` <span class="muted">${esc(nmS)}</span>`:''}`,R,btn}; }
 function dupTail(x){ return (x.st?`<button class="sm" data-dup="${x.p.key}" data-act="">Undo choice</button>`:`<button class="sm" data-dup="${x.p.key}" data-act="both">Count both</button>`); }
 function dupRows(ei,en){ const L=S.dupE&&S.dupE.get(ei); if(!L) return ''; const f1=v=>v.toFixed(1);
   return L.map(x=>{ const c=x.st?' done':''; return `<tr class="dup${c} note"><td colspan="6"><div class="dn"><span>${dupText(x,en)}</span><span class="db"><button class="sm" data-cmp="${ei}">Compare on map</button>${dupTail(x)}</span></div></td></tr>`
@@ -1067,8 +1099,8 @@ $('btnCsv').onclick=async()=>{ if(!(await needDL())) return; const {by,tot}=seaD
   L.push('',`"Day = calendar day (ship local time) with at least ${MINH} h underway (1 kn or more)"`);
   try{ const how=await saveFile(`sea-service-${vb?vb.name.replace(/[^\w-]+/g,'_'):'all-boats'}-${MINH}h.csv`, L.join('\n')); toast(savedMsg(how,'CSV')); }catch(err){ if(err&&err.code==='nosave'){ toast(err.message); return; } toast(err&&err.code==='declined'?'Save cancelled':'Save failed'); } };
 function renderLegend(){ const lg=$('legend'); if(!S.n){ lg.style.display='none'; return; }
-  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); let dp=false; if(S.dupE) for(const [e,L] of S.dupE) if(S.ent[e].n>0&&!S.offArr[e]&&L.some(x=>!x.st)){ dp=true; break; } if(ys.length<2&&!dp){ lg.style.display='none'; return; }
-  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join('')+(dp?'<span><i class="dupk"></i>Recorded twice</span>':''); lg.style.display='flex'; }
+  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); let dp=false; if(S.dupE) for(const [e,L] of S.dupE) if(S.ent[e].n>0&&!S.offArr[e]&&L.some(x=>!x.st)){ dp=true; break; } const aw=!!S.watch&&S.watch.some(w=>w.vis); if(ys.length<2&&!dp&&!aw){ lg.style.display='none'; return; }
+  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join('')+(dp?'<span><i class="dupk"></i>Recorded twice</span>':'')+(aw?`<span><b class="ak">${anchSvg()}</b>Anchor watch</span>`:''); lg.style.display='flex'; }
 function isoWeekStr(k){ const iw=isoWeek(k*86400000); return iw.y+'-W'+String(iw.w).padStart(2,'0'); }
 function niceMax(v){ const p=10**Math.floor(Math.log10(v)); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function renderTable(){
@@ -1080,7 +1112,7 @@ function renderTable(){
     th.title = on ? (dir<0?'High to low — tap for low to high':'Low to high — tap for high to low') : 'Tap to sort'; th.setAttribute('aria-sort', on?(dir<0?'descending':'ascending'):'none'); }
   const tb=$('tbl').tBodies[0]; const lim=600;
   const f1=v=>v.toFixed(1);
-  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.ei!=null&&dupPending(r.ei)?' dupday':''}${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>${r.ei!=null&&!r.off?dupRows(r.ei,r.x):''}`).join('')
+  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.ei!=null&&dupPending(r.ei)?' dupday':''}${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+watchTag(r.ei)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>${r.ei!=null&&!r.off?dupRows(r.ei,r.x):''}`).join('')
     + (rows.length>lim?`<tr><td colspan="6" class="muted">…${rows.length-lim} more — narrow the filters to see them</td></tr>`:'');
   const inc=rows.filter(r=>!r.off); const nd=inc.length; let tD=0,tU=0,tN=0; for(const r of inc){ tD+=r.dist; tU+=r.dur; tN+=r.n; }
   const fx=v=>v.toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1});
@@ -1114,6 +1146,7 @@ function buildEntries(){
   const order=ent.map((x,i)=>i).sort((a,b)=>ent[a].t0-ent[b].t0), remap=new Int32Array(ent.length); order.forEach((o,ni)=>remap[o]=ni);
   for(let i=0;i<n;i++) if(eIdx[i]>=0) eIdx[i]=remap[eIdx[i]];
   S.ent=order.map(o=>ent[o]); S.eIdx=eIdx; S.entMap=new Map(S.ent.map((x,i)=>[x.id,i]));
+  S.entW=new Set(); if(S.watch) for(const w of S.watch) for(let i=w.i0;i<=w.i1;i++) if(eIdx[i]>=0) S.entW.add(eIdx[i]);
   applyDups(); S.ent.forEach(x=>{ x.tD=0; x.tU=0; }); computeOff();
   { const dd=S.data, br=dd.brk, ds=dd.dist, un=dd.und; for(let i=1;i<n;i++){ const e=eIdx[i]; if(e>=0 && eIdx[i-1]===e && !br[i]){ S.ent[e].tD+=ds[i]; S.ent[e].tU+=un[i]; } } }
   if(!E.ov) E.ov={}; for(const id of Object.keys(E.ov)) if(!S.entMap.has(id)) delete E.ov[id];
@@ -1576,7 +1609,7 @@ function tvDraw(){ if(tvRaf) return; tvRaf=requestAnimationFrame(()=>{ tvRaf=0; 
 function tvResize(){ const r=tvc.parentElement.getBoundingClientRect(); TV.W=r.width; TV.H=r.height; TV.dpr=window.devicePixelRatio||1;
   tvc.width=Math.round(TV.W*TV.dpr); tvc.height=Math.round(TV.H*TV.dpr); tvDraw(); }
 function tvFit(P){ if(!P.length) return; let x0=9,y0=9,x1=-9,y1=-9; for(const p of P){ const x=lonToX(p[1]), y=latToY(p[0]); if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; }
-  const pad=36, w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7); let s=Math.min((TV.W-2*pad)/w,(TV.H-2*pad)/h); s=Math.max(512,Math.min(s,2**21));
+  const pad=44, w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7); let s=Math.min((TV.W-2*pad)/w,(TV.H-2*pad)/h); s=Math.max(512,Math.min(s,2**21));
   TV.V.scale=s; TV.V.ox=(x0+x1)/2*s-TV.W/2; TV.V.oy=(y0+y1)/2*s-TV.H/2; }
 function tvDupDraw(){ const i=TV.opt&&TV.opt.ent; $('tvDup').innerHTML= i!=null&&S.ent[i]&&!S.offArr[i] ? dupPanel(i,S.ent[i]) : ''; if(i!=null&&S.ent[i]) tvInfoDay(S.ent[i],i); tvDraw(); }
 function tvInfoDay(en){ const s=$('tvInfo').querySelectorAll('b'); if(s.length>1){ s[0].textContent=(en.dist/NM).toFixed(1)+' NM'; s[1].textContent=(en.dur/3600).toFixed(1)+' h'; } }
@@ -1590,7 +1623,7 @@ function openTrackView(x){
     TV.opt={ent:ei};
     if(o&&o.route) P=o.route; else { const d=S.data, eI=S.eIdx; let pts=0; for(let i=0;i<S.n;i++) if(eI[i]===ei){ pts++; if(pts%20===1) P.push([d.lat[i],d.lon[i]]); } }
     let npts=0; for(let i=0;i<S.n;i++) if(S.eIdx[i]===ei) npts++;
-    title=entLabel(en)+ovNote(en);
+    title=entLabel(en)+watchTag(ei)+ovNote(en);
     info=`<span>Distance <b>${(en.dist/NM||en.tD/NM).toFixed(1)} NM</b></span><span>Underway <b>${((en.dur||en.tU)/3600).toFixed(1)} h</b></span><span>Boat <b>${entBoat(en)}</b></span>`
       +(o&&o.route?`<span>Imported route <b>${o.route.length} points</b> (replaces ${npts.toLocaleString()} tracked)</span>`:`<span>Track points <b>${npts.toLocaleString()}</b></span>`)
       +(isFinite(en.t0)?`<span>Logged <b>${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</b> local</span>`:'');
@@ -1838,7 +1871,7 @@ function ingest(m, meta, editsJs){
   S.data={lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und}; S.raw={dist:m.dist,und:m.und}; S.n=m.n; S.pass=new Uint8Array(m.n); S.pairs=null; S.dupE=null; S.dupPt=null; S.dupOnly=false;
   S.filt=emptyFilt(); S.box=null;
   S.meta=meta; E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{},dup:{}}; UNDO.length=0; S.sel.clear();
-  buildDays(); computeDayTotals(); findRecordings(); buildEntries(); buildTrips();
+  buildDays(); computeDayTotals(); findWatches(); findRecordings(); buildEntries(); buildTrips();
   if(editsJs){ restore(editsJs); buildEntries(); migrateOff(); saveEdits(); }
   else loadEdits().then(js=>{ if(js){ restore(js); buildEntries(); if(migrateOff()) saveEdits(); applyFilters(false); renderBoats(); } });
   const first=S.days[0], last=S.days[S.days.length-1];

@@ -62,6 +62,13 @@ so trip and day numbers can differ.
 
 Trip names come from the GPX file. A trip without a name shows its date.
 
+### Anchor watches
+
+A recording that ran while the boat lay in one spot gets a dark blue marker with an anchor. Tap the marker to see when it
+started and ended. The logbook shows **Anchor watch** beside those days.
+
+The viewer goes by the positions only, so a night on a berth or a mooring gets the same marker.
+
 ## Logbook
 
 <img src="screens/logbook.png" width="800" alt="Days with distance and hours, one day recorded twice, sea service per month, and boat details">
@@ -87,7 +94,8 @@ days are purple in the list and have a purple band on the map.
 
 1. Choose **Show only these** above the list.
 2. Choose **Compare on map** to see both tracks, blue and orange, on top of each other.
-3. Choose **Don't count** beside the recording to leave out. The shorter one is suggested.
+3. Choose **Don't count** beside the recording to leave out. The suggested one is an
+   anchor watch, if only one of them is, or else the shorter one.
 
 | Button | What it does |
 |---|---|
@@ -95,7 +103,7 @@ days are purple in the list and have a purple band on the map.
 | Count both | Keeps both in the totals, for example if they are different boats |
 | Swap | Leaves out the other one instead |
 | Undo choice | Makes the day undecided again |
-| Accept all suggestions | Leaves out the shorter recording for all days shown. **Edit**, **Undo** takes it back |
+| Accept all suggestions | Leaves out the suggested recording for all days shown. **Edit**, **Undo** takes it back |
 
 Nothing changes in the totals until you choose, and no track is deleted.
 
@@ -183,6 +191,8 @@ A logbook file holds your positions and personal details. Share it only with peo
 - **Underway:** time moving at 1 knot or more.
 - **Sea service day:** 4 hours or more underway, unless you choose another limit. See
   [What counts as a day](#what-counts-as-a-day).
+- **Anchor watch:** a recording of 1 hour or more that stayed within 0.1 NM of one spot for at least 85% of the time. The
+  marker does not change any totals.
 - **Local time:** worked out from the longitude, so it can differ from the clock ashore, for example in summer time.
 
 ## If something looks wrong
