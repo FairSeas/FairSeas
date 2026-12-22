@@ -65,7 +65,8 @@ Trip names come from the GPX file. A trip without a name shows its date.
 ### Anchor watches
 
 A recording that ran while the boat lay in one spot gets a dark blue marker with an anchor. Tap the marker to see when it
-started and ended. The logbook shows **Anchor watch** beside those days.
+started and ended. Zoomed far out it is only a small dot, so the tracks stay in front. The logbook shows **Anchor watch**
+beside those days.
 
 The viewer goes by the positions only, so a night on a berth or a mooring gets the same marker.
 

@@ -986,11 +986,15 @@ function watchTime(w){ const h=(w.t1-w.t0)/3600000; return `${tripClock(w.t0,w.o
 function entWatch(ei){ if(!S.entW) return false; return S.entW.has(ei); }
 function watchTag(ei){ return entWatch(ei)?`<span class="atag" title="The recorder ran while the boat lay in one spot">${anchSvg()}Anchor watch</span>`:''; }
 function drawWatches(ctx,V,W,H,show,main){
-  const s=V.scale, hit=[]; if(S.watch) for(const w of S.watch){ const x=w.x*s-V.ox, y=w.y*s-V.oy; if(x<-20||x>W+20||y<-10||y>H+40) continue; if(!(main?w.vis:watchSeen(w,show))) continue;
-    const h=hit.find(h=>Math.hypot(h.x-x,h.y-(y-24))<26); if(h) h.w.push(w); else hit.push({x,y:y-24,w:[w]}); }
+  const s=V.scale, hit=[];
+  // far out only a small dot, so the tracks stay in front; then a small anchor; full size close in (pixels per nautical mile)
+  const ppn=s/(21600*Math.max(.2,Math.cos(yToLat((V.oy+H/2)/s)*Math.PI/180))), z= ppn<2.5?0 : ppn<14?.68 : 1, up=z?24*z:0, near=z?26*z:9;
+  if(S.watch) for(const w of S.watch){ const x=w.x*s-V.ox, y=w.y*s-V.oy; if(x<-20||x>W+20||y<-10||y>H+40) continue; if(!(main?w.vis:watchSeen(w,show))) continue;
+    const h=hit.find(h=>Math.hypot(h.x-x,h.y-(y-up))<near); if(h) h.w.push(w); else hit.push({x,y:y-up,w:[w]}); }
   ctx.save(); ctx.lineCap='round'; ctx.globalAlpha= main&&S.trip>=0 ? .45 : 1; const P=new Path2D(ANCH);
-  for(const h of hit){ ctx.save(); ctx.translate(h.x,h.y); ctx.beginPath(); ctx.arc(0,0,11,Math.PI*.7,Math.PI*.3); ctx.lineTo(0,19); ctx.closePath(); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fill(); ctx.stroke(); ctx.lineWidth=1.7; ctx.stroke(P); ctx.restore(); }
-  ctx.restore(); if(main) S.wHit=hit; }
+  for(const h of hit){ ctx.save(); ctx.translate(h.x,h.y); if(!z){ ctx.beginPath(); ctx.arc(0,0,2.6,0,7); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); ctx.fill(); ctx.restore(); continue; }
+    ctx.scale(z,z); ctx.beginPath(); ctx.arc(0,0,11,Math.PI*.7,Math.PI*.3); ctx.lineTo(0,19); ctx.closePath(); ctx.fillStyle='#0b3a53'; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.fill(); ctx.stroke(); ctx.lineWidth=1.7; ctx.stroke(P); ctx.restore(); }
+  ctx.restore(); if(main) S.wHit= z?hit:[]; } // the dots cannot be tapped: a tap there picks the track
 function watchAt(px,py){ return (S.wHit||[]).find(h=>Math.hypot(h.x-px,h.y-py)<14)||null; }
 function showWatchTip(h,px,py){ const L=h.w.slice().sort((a,b)=>a.t0-b.t0), tip=$('tip');
   tip.innerHTML=`<div><b>${L.length===1?'Anchor watch':L.length+' anchor watches here'}</b></div>`+L.slice(0,6).map(w=>`<div>${watchTime(w)}</div>`).join('')+(L.length>6?`<div class="muted">…and ${L.length-6} more. Zoom in to separate them.</div>`:'');
