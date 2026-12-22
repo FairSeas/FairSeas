@@ -198,6 +198,9 @@ A logbook file holds your positions and personal details. Share it only with peo
 
 - **Distance:** movements of 25 meters or more, so a GPS wandering at anchor adds almost nothing.
 - **Underway:** time moving at 1 knot or more.
+- **GPS jumps:** a position that jumps away faster than 40 knots and comes straight back is left out of the map and the
+  totals. Your GPX file is not changed, but **Save GPX** and **Save logbook** save the track without the jump.
+- **Average speed:** a dash means the boat hardly moved that day.
 - **Sea service day:** 4 hours or more underway, unless you choose another limit. See
   [What counts as a day](#what-counts-as-a-day).
 - **Anchor watch:** a recording of 1 hour or more that stayed within 0.1 NM of one spot for at least 85% of the time. The

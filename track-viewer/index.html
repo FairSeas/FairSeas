@@ -1122,7 +1122,7 @@ function renderLegend(){ const lg=$('legend'); if(!S.n){ lg.style.display='none'
 function isoWeekStr(k){ const iw=isoWeek(k*86400000); return iw.y+'-W'+String(iw.w).padStart(2,'0'); }
 function niceMax(v){ const p=10**Math.floor(Math.log10(v)); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function renderTable(){
-  const rows=[]; renderDupBar(); S.ent.forEach((x,ei)=>{ if(x.n>0 && (!S.dupOnly||(S.dupE&&S.dupE.has(ei)))) rows.push({x,ei,t0:x.t0,dist:x.dist,dur:x.dur,spd:x.dur>0?x.dist/x.dur:0,n:x.n,off:!!S.offArr[ei]}); });
+  const rows=[]; renderDupBar(); S.ent.forEach((x,ei)=>{ if(x.n>0 && (!S.dupOnly||(S.dupE&&S.dupE.has(ei)))) rows.push({x,ei,t0:x.t0,dist:x.dist,dur:x.dur,spd:x.dur>=180&&!(entWatch(ei)&&x.dist<NM)?x.dist/x.dur:0,n:x.n,off:!!S.offArr[ei]}); });
   if(!S.dupOnly) for(const m of (E.man||[])) if(m.pass){ const id='m:'+m.id; rows.push({x:{id,man:m,k0:-1,k1:-2},t0:m.key*86400000+43200000,dist:m.nm*NM,dur:m.h*3600,spd:m.h>0?m.nm*NM/(m.h*3600):0,n:-1,off:manOff(m)}); }
   const k=S.sortK, dir=S.sortDir; rows.sort((a,b)=>(a[k]-b[k])*dir);
   S.rows=rows;
@@ -1885,7 +1885,20 @@ function loadFiles(files){
   w.postMessage({files:[...files]});
 }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+// Rogue GPS positions: away faster than 40 kn and back again within 10 points and 10 minutes. They get the position before the jump,
+// so they are neither drawn nor counted. Works on copies: the loaded file and the saved copy keep the original positions.
+function cleanJumps(m){
+  const n=m.n, t=m.t, brk=m.brk, D=Math.PI/180, bad=[], hav=(a,b,La=lat,Lo=lon)=>{ const p1=La[a]*D,p2=La[b]*D, h=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin((Lo[b]-Lo[a])*D/2)**2; return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(h))); };
+  let lat=m.lat, lon=m.lon; const V=20.58;
+  for(let i=1;i<n;i++){ if(brk[i]) continue; const p=i-1; if(Math.abs(lat[i]-lat[p])<2e-4&&Math.abs(lon[i]-lon[p])<2e-4) continue; const d=hav(p,i); if(d<25||d<=V*(t[i]-t[p])/1000) continue;
+    for(let q=i+1;q<n&&q<=i+10&&!brk[q]&&t[q]-t[p]<600000;q++){ const r=hav(p,q); if(r<d/2&&r<=Math.max(25,V*(t[q]-t[p])/1000)){
+        if(!bad.length){ lat=lat.slice(); lon=lon.slice(); } for(let k=i;k<q;k++){ bad.push(k); lat[k]=lat[p]; lon[k]=lon[p]; } i=q-1; break; } } }
+  if(!bad.length) return m;
+  const mx=m.mx.slice(), my=m.my.slice(), dist=new Float32Array(n), und=new Float32Array(n); for(const k of bad){ mx[k]=mx[k-1]; my[k]=my[k-1]; }
+  let kept=-1; for(let i=0;i<n;i++){ if(brk[i]||kept<0){ kept=i; continue; } const d=hav(kept,i); if(d>=25){ dist[i]=d; const dt=(t[i]-t[kept])/1000; if(dt>0&&dt<7200&&d/dt>=0.5144) und[i]=dt; kept=i; } } // same rules as when loading
+  return Object.assign({},m,{lat,lon,mx,my,dist,und,jumps:bad.length}); }
 function ingest(m, meta, editsJs){
+  m=cleanJumps(m); S.jumps=m.jumps||0;
   S.data={lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und}; S.raw={dist:m.dist,und:m.und}; S.n=m.n; S.pass=new Uint8Array(m.n); S.pairs=null; S.dupE=null; S.dupPt=null; S.dupOnly=false;
   S.filt=emptyFilt(); S.box=null;
   S.meta=meta; E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{},dup:{}}; UNDO.length=0; S.sel.clear();
