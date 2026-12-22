@@ -1,51 +1,115 @@
 # Track Viewer
 
-See where you have sailed. Track Viewer opens the GPX track file from a plotter, tracker or phone, shows the tracks on a
-map and turns them into a logbook. It also counts sea service days and fills in the US Coast Guard's Small Vessel Sea
-Service Form (CG-719S).
+See where you have sailed. Track Viewer opens the GPX track file from a plotter, tracker or phone, shows every trip on a
+detailed map and turns the tracks into a logbook. It also counts sea service days and fills in the US Coast Guard's Small
+Vessel Sea Service Form (CG-719S).
 
-**[Open Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)**
+**[Open Track Viewer](https://fairseas.github.io/FairSeas/track-viewer/)**: it runs in the browser, nothing to install.
 
-<img src="screens/map.png" width="800" alt="Map with an invented cruise in two colors, one per year, and totals below">
+<img src="screens/map.png" width="800" alt="Detailed map with six trips, a green dot at each start and a red square at each end, and totals below">
 
 The pictures show an invented cruise and boat.
 
+**On this page:** [Getting started](#getting-started) · [Map](#map) · [Trips](#trips) · [Logbook](#logbook) ·
+[Days recorded twice](#days-recorded-twice) · [Sea service and CG-719S](#sea-service-and-cg-719s) ·
+[Saving](#saving) · [How it counts](#how-it-counts) · [If something looks wrong](#if-something-looks-wrong)
+
 ## Your tracks stay with you
 
-Files are read in your browser and are not uploaded. The last file, your changes and the boat details are kept in this
-browser only. Clearing the browser's site data deletes them, so use **Save logbook** to keep a copy.
+- Files are read in your browser and are not uploaded.
+- The last file, your changes and the boat details are kept in this browser only. Clearing the browser's site data deletes
+  them, so use **Save logbook** to keep a copy.
+- The detailed maps come from the map providers' servers. They can see which area you look at, but never your tracks.
+  Choose **Simple (offline)** to load no maps.
 
 ## Getting started
 
-1. Open Track Viewer and choose **Load GPX…**, or drop the file on the map. Large files can take a minute.
-2. Filter by year or month, or use **Draw box** to see only the days in one area.
-3. Tap a track, or a day in the list, to look closer.
+1. Export your tracks as a GPX file from your plotter or navigation app.
+2. Open Track Viewer and choose **Load GPX…**, or drop the file on the map. Large files can take a minute.
+3. Filter by year, month or boat. **Draw box** or **Use view** shows only the days in one area.
+4. If the day list says some days were [recorded twice](#days-recorded-twice), decide those first.
+5. Choose **Save logbook** to keep a copy of everything.
 
-## Logbook and sea service
+Next time, **Open last** at the top brings back the same file with your changes.
 
-<img src="screens/logbook.png" width="800" alt="Days with distance and hours, sea service per month, and boat details">
+## Map
 
-| Part | What you can do |
+Drag to move, and scroll or pinch to zoom. The ⤢ button fits all tracks. Choose the map at the top right:
+
+| Map | Good for |
 |---|---|
-| Days | See distance, hours underway and average speed per day. **Edit** merges, splits or corrects days |
-| Add day | Add a trip that was not recorded, by position, distance and hours |
-| Boats | Add boats and choose which one each day belongs to |
-| Sea service | Count the days with enough hours underway, per month and year |
-| CG-719S | Make the Coast Guard form as a PDF for one boat |
+| Map + sea marks | Rivers, canals, harbors, towns, buoys and lights. Sea marks appear when you zoom in |
+| Satellite | Coast and anchorages, to about 10 meters detail. Too coarse for single docks |
+| Sea depth (Europe) | The shape of the sea floor, without depth numbers |
+| Simple (offline) | Working without internet |
 
-| Save as | Use it for |
+Without internet the viewer shows the simple map by itself.
+
+> The map is for looking back at old trips. It is not for navigation.
+
+## Trips
+
+<img src="screens/trip.png" width="800" alt="One trip highlighted with Start and End, the other trips faded, and its name, times, distance and speed below the map">
+
+- **Green dot:** the trip starts. **Red square:** it ends. Black arrows show the direction.
+- **Tap a track** to highlight that trip. The bar below the map shows its name, times, distance, hours and speed.
+- **‹ and ›** go to the previous and next trip, and **All trips** shows them all again.
+- **Zoomed far out**, the dots and squares of short trips are hidden. Zoom in to see them.
+- **Year colors:** each year has its own color. Neighboring trips have a lighter and a darker shade.
+
+A trip ends where the boat stopped for 2 hours or more, so it can run past midnight. The logbook counts by calendar day,
+so trip and day numbers can differ.
+
+Trip names come from the GPX file. A trip without a name shows its date.
+
+## Logbook
+
+<img src="screens/logbook.png" width="800" alt="Days with distance and hours, one day recorded twice, sea service per month, and boat details">
+
+| To | Do this |
 |---|---|
-| Save logbook | Moving everything to another browser or device |
-| Save GPX | The tracks shown now, in a zip file |
-| Save CSV | The sea service table, for a spreadsheet |
+| See one day on a map | Tap the track icon beside the day |
+| Correct a day's distance or hours, or add a note | Tap ✎ beside the day |
+| Join days, for example an overnight passage | **Edit**, tap the days, **Merge** |
+| Cut one day in two | **Edit**, tap the day, **Split…** |
+| Set the boat for some days | **Edit**, tap the days, choose the boat |
+| Set the boat for all days shown | Filter first, then use **Tag all days shown as** |
+| Leave a day out of the totals | Set its boat to **No boat** |
+| Add a trip that was not recorded | **+ Add day**, with positions, distance and hours |
+| Take back a change | **Edit**, **Undo** |
 
-## How it counts
+## Days recorded twice
 
-- **Distance:** movements of 25 meters or more, so a GPS wandering at anchor adds nothing.
-- **Underway:** time moving at 1 knot or more.
-- **Sea service day:** 4 hours or more underway, unless you choose another limit.
+If two devices recorded the same sail, for example a phone and a tablet, its hours and distance would count double. These
+days are purple in the list and have a purple band on the map.
 
-## Before you send the form
+<img src="screens/compare.png" width="720" alt="One day with two recordings on top of each other, blue and orange, and a button for each to leave it out">
+
+1. Choose **Show only these** above the list.
+2. Choose **Compare on map** to see both tracks, blue and orange, on top of each other.
+3. Choose **Don't count** beside the recording to leave out. The shorter one is suggested.
+
+| Button | What it does |
+|---|---|
+| Don't count | Leaves out the time that the other recording also covers. Any extra part still counts |
+| Count both | Keeps both in the totals, for example if they are different boats |
+| Swap | Leaves out the other one instead |
+| Undo choice | Makes the day undecided again |
+| Accept all suggestions | Leaves out the shorter recording for all days shown. **Edit**, **Undo** takes it back |
+
+Nothing changes in the totals until you choose, and no track is deleted.
+
+## Sea service and CG-719S
+
+The **Sea service** table counts the days with enough hours underway, per month and year. Choose 4 hours, 8 hours or any
+time underway, and all boats or one.
+
+1. Decide the days marked **Recorded twice**, or hours can be counted double.
+2. Choose **Add boat** and fill in the vessel details. Make one boat the default for days you haven't tagged.
+3. Choose **Applicant…** for your name and the owner or master who signs.
+4. Choose **CG-719S** beside the boat to make the form as a PDF.
+
+Before you send the form:
 
 - Check every number. **Estimate from tracks** gives estimates for distance offshore and boundary lines, not official
   figures.
@@ -54,7 +118,33 @@ browser only. Clearing the browser's site data deletes them, so use **Save logbo
   shared computer.
 - The Coast Guard can change the form. Compare it with the current version on the Coast Guard's website.
 
-> The map is for looking back at old trips. It is not for navigation.
+## Saving
+
+| Save as | Use it for |
+|---|---|
+| Save logbook | Everything in one file: tracks, days, boats and choices. Open it in another browser with **Open logbook…** |
+| Save GPX | The tracks shown now, in a zip file. Both recordings of a double day are included |
+| Save CSV | The sea service table, for a spreadsheet |
+
+A logbook file holds your positions and personal details. Share it only with people you trust.
+
+## How it counts
+
+- **Distance:** movements of 25 meters or more, so a GPS wandering at anchor adds almost nothing.
+- **Underway:** time moving at 1 knot or more.
+- **Sea service day:** 4 hours or more underway, unless you choose another limit.
+- **Local time:** worked out from the longitude, so it can differ from the clock ashore, for example in summer time.
+
+## If something looks wrong
+
+| You see | Try this |
+|---|---|
+| "The detailed map can't be reached" | Check the internet connection. The simple map works without it |
+| **Map + sea marks** can't be chosen | You opened `index.html` from a folder. Use the web address at the top of this page |
+| Trips have no names | The logbook was saved before December 2026, or the GPX file has none. Load the same GPX file once more, with the same file name; your changes stay |
+| A day has too many hours | Look for **Recorded twice**, or correct the day with ✎ |
+| A trip with an impossible speed | A phone was probably recording in a car or ferry. Set that day to **No boat** |
+| Your boats and changes are gone | They stay in the browser where you made them. Use **Save logbook** there and **Open logbook…** here |
 
 ## For developers
 
@@ -66,3 +156,12 @@ No build step: copy the folder to a web server, or open `index.html` from the fo
 | `data/land.topo.js` | Land, islands and lakes from [Natural Earth](https://www.naturalearthdata.com/), public domain |
 | `data/cg719s.js` | The blank form, a US government document |
 | `lib/` | fflate, pdf-lib and topojson-client. [Licenses](lib/LICENSES.md) |
+
+The detailed maps are loaded from these services. Keep their credits visible on the map:
+
+| Map | Source |
+|---|---|
+| Map | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). For normal viewing only, not for bulk downloads |
+| Sea marks | [OpenSeaMap](https://www.openseamap.org/) |
+| Satellite | [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH. Free for non-commercial use only |
+| Sea depth | [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry) |

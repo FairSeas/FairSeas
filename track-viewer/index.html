@@ -13,7 +13,7 @@
   --accent:#2a78d6; --accent-ink:#ffffff;
   --sea:#dfe9f1; --land:#f8f7f3; --coast:#b4b1a7; --grid:#e8e6df;
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
-  --box:#0b0b0b;
+  --box:#0b0b0b; --dup:#5b0fb8;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -23,7 +23,7 @@
     --accent:#3987e5; --accent-ink:#ffffff;
     --sea:#0f1419; --land:#24272b; --coast:#454950; --grid:#2a2a28;
     --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767;
-    --box:#f0efec;
+    --box:#f0efec; --dup:#b78cff;
   }
 }
 *{box-sizing:border-box}
@@ -147,7 +147,26 @@ button.link:disabled{color:var(--text-muted);text-decoration:none}
   border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text-secondary);display:none;white-space:nowrap}
 .tip{position:absolute;pointer-events:auto;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;
   padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;min-width:170px;z-index:5}
-.tip b{font-weight:600}
+.dupbar{display:none;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;font-size:13px;border:1px solid var(--dup);background:color-mix(in srgb,var(--dup) 10%,var(--surface-1));border-radius:8px;padding:7px 10px;margin-bottom:8px}
+.dupbar.done{border-color:var(--border);background:var(--surface-0);color:var(--text-secondary)}
+.db{display:inline-flex;gap:6px;flex-wrap:wrap} .dn{display:flex;gap:6px 10px;align-items:center;justify-content:space-between;flex-wrap:wrap;white-space:normal;text-align:left}
+#tbl tr.dupday>td{background:color-mix(in srgb,var(--dup) 13%,var(--surface-1))} #tbl tr.dupday>td:first-child{box-shadow:inset 4px 0 var(--dup);font-weight:600}
+#tbl tr.dup>td{background:color-mix(in srgb,var(--dup) 6%,var(--surface-1));font-size:12.5px;border-bottom-color:transparent} #tbl tr.dup>td:first-child{box-shadow:inset 4px 0 var(--dup)} #tbl tr.dup.last>td{border-bottom-color:var(--border)}
+#tbl tr.dup.done>td{background:var(--surface-0)} #tbl tr.dup.done>td:first-child{box-shadow:inset 4px 0 var(--border)}
+#tbl tr.dup .dl{padding-left:16px;white-space:normal} #tbl tr.dup .da{text-align:right;white-space:nowrap} #tbl tr.dout>td:not(.da),.dn.dout .dl{color:var(--text-muted);text-decoration:line-through}
+.sw{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:7px;vertical-align:2px} button.sug{border-color:var(--dup);font-weight:600} button.sug i{font-weight:400}
+.dpan{border:1px solid var(--dup);background:color-mix(in srgb,var(--dup) 8%,var(--surface-1));border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:13px;display:grid;gap:5px} .dpan.done{border-color:var(--border);background:var(--surface-0)}
+@media (max-width:560px){ #tbl tr.dup .dn{position:sticky;left:12px;max-width:calc(100vw - 76px)} #tbl tr.dup .da{position:sticky;right:0;white-space:normal;max-width:120px} }
+.legend i.dupk{height:8px;border-radius:4px;background:var(--dup);opacity:.6}
+.tip b{font-weight:600} .tip .tn{max-width:190px;text-align:right}
+.basesel{position:absolute;right:54px;top:10px;height:36px;width:auto;max-width:170px;box-shadow:0 1px 3px rgba(0,0,0,.15);z-index:2}
+.attr{position:absolute;right:0;bottom:0;max-width:75%;background:color-mix(in srgb,var(--surface-1) 82%,transparent);color:var(--text-secondary);font-size:11px;padding:2px 6px;border-top-left-radius:6px;z-index:2}
+.attr a{color:inherit}
+.mapnote{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text-secondary);display:none;z-index:2}
+.tripbar{display:none;align-items:center;gap:8px;margin-top:8px;background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:6px 8px}
+.tripbar button{flex:none} .tptext{flex:1;min-width:0;min-height:40px;font-size:13px;display:block;align-content:center} .tptext .nums{font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.mk{display:inline-block;width:10px;height:10px;margin:0 4px 0 2px;vertical-align:-1px} .mk.st{background:#12913f;border-radius:50%} .mk.en{background:#d42a2a}
+@media (max-width:560px){ .tripbar{flex-wrap:wrap} .tptext{order:-1;flex:1 1 100%} .basesel{max-width:130px} .legend{max-width:42%} }
 .tip .row{display:flex;justify-content:space-between;gap:12px;color:var(--text-secondary)}
 .tip .row span:last-child{color:var(--text-primary);font-variant-numeric:tabular-nums}
 .tip button{margin-top:6px;width:100%;min-height:28px;padding:3px 8px}
@@ -233,6 +252,9 @@ input[type=file]{display:none}
 <div class="mapbox" id="mapbox">
   <canvas id="map" aria-label="Map of tracks"></canvas>
   <div class="legend" id="legend"></div>
+  <select id="baseSel" class="basesel" aria-label="Map type"><option value="map">Map + sea marks</option><option value="sat">Satellite</option><option value="depth">Sea depth (Europe)</option><option value="simple">Simple (offline)</option></select>
+  <div class="attr"></div>
+  <div class="mapnote" id="mapNote">The detailed map can't be reached. Showing the simple map.</div>
   <div class="mapctl">
     <button id="zin" aria-label="Zoom in">+</button>
     <button id="zout" aria-label="Zoom out">−</button>
@@ -247,6 +269,12 @@ input[type=file]{display:none}
     <label class="btn primary" for="file" id="ldBtn">Load GPX…</label>
   </div>
 </div>
+<div class="tripbar" id="tripbar">
+  <button id="tpPrev" title="Previous trip" aria-label="Previous trip">‹</button>
+  <div class="tptext" id="tpText"></div>
+  <button id="tpZoom">Zoom to trip</button><button id="tpX">All trips</button>
+  <button id="tpNext" title="Next trip" aria-label="Next trip">›</button>
+</div>
 
 <div class="tiles">
   <div class="tile"><div class="k">Days</div><div class="vr"><div class="v" id="tDays">–</div><div class="s2" id="tDaysOff"></div></div></div>
@@ -259,6 +287,7 @@ input[type=file]{display:none}
 <div class="card" id="daysCard">
   <div class="dhead"><h3>Days</h3><div class="spacer"></div><button id="btnAddDay" disabled>+ Add day</button><button id="btnEdit">Edit</button></div>
   <div class="cap" id="dCap">Matching the current filters. The track icon shows a day on a map, ✎ edits it. Days set to "No boat" are left out of the totals.</div>
+  <div class="dupbar" id="dupBar"><span id="dupTxt"></span><span class="db"><button class="sm" id="dupOnly">Show only these</button><button class="sm" id="dupAll" title="Leaves out the shorter recording of each pair, for the days shown">Accept all suggestions</button></span></div>
   <div class="qtag" id="qtag">
     <span>Tag all <b id="qtN">0</b> days shown as</span>
     <select id="qtBoat" aria-label="Boat for all days shown"></select>
@@ -337,14 +366,14 @@ input[type=file]{display:none}
 </form></div>
 <div class="dlg" id="dlgPick"><div class="dbox pick">
   <div class="srow" style="margin-bottom:8px"><b id="pkTitle">Pick position</b><span id="pkPos" class="muted" style="font-variant-numeric:tabular-nums">Tap the map</span></div>
-  <div class="pkmap" id="pkWrap"><canvas id="pkc"></canvas><div class="mapctl"><button type="button" id="pkIn" aria-label="Zoom in">+</button><button type="button" id="pkOut" aria-label="Zoom out">−</button></div></div>
+  <div class="pkmap" id="pkWrap"><canvas id="pkc"></canvas><div class="attr"></div><div class="mapctl"><button type="button" id="pkIn" aria-label="Zoom in">+</button><button type="button" id="pkOut" aria-label="Zoom out">−</button></div></div>
   <div class="srow" style="margin-top:10px"><span class="muted" style="font-size:12px">Drag to move, pinch or scroll to zoom, tap to place the pin.</span><div class="spacer"></div><button type="button" id="pkCancel">Cancel</button><button type="button" class="primary" id="pkOk" disabled>Use position</button></div>
 </div></div>
 <input type="file" id="rtFile" accept=".gpx,application/gpx+xml,application/xml,text/xml">
 <div class="dlg" id="dlgTrack"><div class="dbox pick">
   <div class="srow" style="margin-bottom:6px"><b id="tvTitle"></b><div class="spacer"></div><button type="button" id="tvClose">Close</button></div>
-  <div class="mfinfo" id="tvInfo"></div>
-  <div class="pkmap" id="tvWrap"><canvas id="tvc"></canvas><div class="mapctl"><button type="button" id="tvIn" aria-label="Zoom in">+</button><button type="button" id="tvOut" aria-label="Zoom out">−</button></div></div>
+  <div class="mfinfo" id="tvInfo"></div><div id="tvDup"></div>
+  <div class="pkmap" id="tvWrap"><canvas id="tvc"></canvas><div class="attr"></div><div class="mapctl"><button type="button" id="tvIn" aria-label="Zoom in">+</button><button type="button" id="tvOut" aria-label="Zoom out">−</button></div></div>
 </div></div>
 <div class="dlg" id="dlg719"><form class="dbox" id="cgForm" autocomplete="off" style="width:min(640px,100%)">
   <h3 id="cgTitle">CG-719S</h3>
@@ -401,7 +430,9 @@ self.onmessage = async (e) => {
   }
   const reLat=/\\blat\\s*=\\s*["']([^"']+)/, reLon=/\\blon\\s*=\\s*["']([^"']+)/;
   let total=0; for(const f of files) total+=f.size;
-  let done=0, lastPost=0;
+  let done=0, lastPost=0; const trkI=[], trkN=[]; let newName=null;
+  const unx=s=>s.replace(/<!\\[CDATA\\[|\\]\\]>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\\d+);/g,(m,c)=>String.fromCodePoint(+c)).replace(/&amp;/g,'&').slice(0,120);
+  const trkName=g=>{ const a=Math.max(g.lastIndexOf('<trk>'),g.lastIndexOf('<trk ')); if(a<0) return; const b=g.indexOf('<name>',a), c=g.indexOf('</name>',a); newName= b>=0&&c>b ? unx(g.slice(b+6,c)) : ''; };
   for (const f of files){
     let pendingBreak = true;
     const reader = f.stream().getReader();
@@ -416,7 +447,8 @@ self.onmessage = async (e) => {
         const i = buf.indexOf('<trkpt', pos);
         const lim = i<0 ? buf.length : i;
         if (nextSeg>=0 && nextSeg < lim){ pendingBreak = true; nextSeg = buf.indexOf('</trkseg', lim); }
-        if (i<0){ pos = Math.max(pos, buf.length-12); break; }
+        if (i<0){ const k=Math.max(buf.lastIndexOf('<trk>'),buf.lastIndexOf('<trk ')); pos = k>=pos ? k : Math.max(pos, buf.length-12); break; }
+        if (i>pos) trkName(buf.slice(pos,i));
         const te = buf.indexOf('>', i);
         if (te<0){ pos=i; break; }
         let body, end;
@@ -432,6 +464,7 @@ self.onmessage = async (e) => {
         let tm = NaN; const ti = body.indexOf('<time>');
         if (ti>=0){ const tj = body.indexOf('</time>', ti); if (tj>0) tm = ptime(body.slice(ti+6,tj).trim()); }
         if (n===cap) grow();
+        if (newName!==null){ trkI.push(n); trkN.push(newName); newName=null; pendingBreak=true; }
         lat[n]=la; lon[n]=lo; t[n]=tm; brk[n]=pendingBreak?1:0; pendingBreak=false; n++;
       }
       buf = buf.slice(pos);
@@ -464,7 +497,7 @@ self.onmessage = async (e) => {
       kept=i;
     }
   }
-  self.postMessage({type:'done', n, lat:lat.slice(0,n), lon:lon.slice(0,n), t:t.slice(0,n), brk:brk.slice(0,n), mx, my, dist, und});
+  self.postMessage({type:'done', n, lat:lat.slice(0,n), lon:lon.slice(0,n), t:t.slice(0,n), brk:brk.slice(0,n), mx, my, dist, und, trk:{i:trkI,n:trkN}});
 };`;
 
 // ---------------- State ----------------
@@ -519,6 +552,141 @@ let LANDP=(async()=>{ try{ await loadScript('data/land.topo.js'); const T=window
 function markGreatLakes(){ for(const p of LAKES){ if(p.hole) continue; const lx0=xToLon(p.x0), lx1=xToLon(p.x1), la0=yToLat(p.y1), la1=yToLat(p.y0);
   const inReg = lx0>-93 && lx1<-75 && la0>41 && la1<49.6; if(inReg && (lx1-lx0>1.2 || (lx0>-83 && lx1<-82.3 && la0>42.2 && la1<42.8))) p.gl=true; } }
 
+// ---------------- Detailed maps (picture tiles, loaded only for the area on screen) ----------------
+const ISFILE=location.protocol==='file:';
+const OSM_C='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>';
+const BASES={
+  map:{layers:[{u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',max:19},{u:'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',max:18,min:9,over:true}],
+    c:OSM_C+' · sea marks <a href="https://www.openseamap.org/" target="_blank" rel="noopener">OpenSeaMap</a>'},
+  sat:{layers:[{u:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg',max:14}],
+    c:'<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)'},
+  depth:{layers:[{u:'https://tiles.emodnet-bathymetry.eu/2020/baselayer/web_mercator/{z}/{x}/{y}.png',max:12}],
+    c:'<a href="https://emodnet.ec.europa.eu/en/bathymetry" target="_blank" rel="noopener">EMODnet Bathymetry</a>'},
+  simple:{layers:[],c:'<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>'}
+};
+let BASE='map'; try{ const v=localStorage.getItem('track-viewer-map'); if(v&&BASES[v]) BASE=v; }catch(e){}
+if(ISFILE && BASE==='map') BASE='simple'; // OpenStreetMap needs to know which web page asks; a page opened from a folder can't say
+const TILES=new Map(); let tilesBusy=0, tileFails=0; const TILE_KEEP=500;
+function redrawMaps(){ draw(); if($('dlgPick').classList.contains('show')) pkDraw(); if($('dlgTrack').classList.contains('show')) tvDraw(); }
+function getTile(L,z,x,y,load){ const u=L.u.replace('{z}',z).replace('{x}',x).replace('{y}',y); let t=TILES.get(u);
+  if(t){ TILES.delete(u); TILES.set(u,t); if(!t.bad || !load || Date.now()-t.bad<30000) return t; TILES.delete(u); t=null; }
+  if(!load || tilesBusy>=24) return null;
+  const im=new Image(); t={im,ok:false,bad:0}; TILES.set(u,t); tilesBusy++;
+  im.onload=()=>{ tilesBusy--; t.ok=true; tileFails=0; mapNote(); redrawMaps(); };
+  im.onerror=()=>{ tilesBusy--; t.bad=Date.now(); if(!L.over){ tileFails++; mapNote(); } redrawMaps(); };
+  im.src=u;
+  if(TILES.size>TILE_KEEP) for(const [k,o] of TILES){ if(TILES.size<=TILE_KEEP) break; if(o.ok||o.bad) TILES.delete(k); }
+  return t; }
+function mapNote(){ const el=$('mapNote'); if(el) el.style.display = tileFails>=4 && BASE!=='simple' ? 'block':'none'; }
+// draws the chosen map; returns true when it covers the whole view
+function drawTiles(ctx,V,W,H,overlay){
+  let full=true, any=false;
+  for(const L of BASES[BASE].layers){ if(!!L.over!==overlay) continue;
+    const z=Math.max(0,Math.min(L.max,Math.round(Math.log2(V.scale/256)+0.2))); if(L.min && z<L.min) continue; any=true;
+    const n=2**z, sz=V.scale/n; const x0=Math.floor(V.ox/sz), x1=Math.floor((V.ox+W)/sz), y0=Math.max(0,Math.floor(V.oy/sz)), y1=Math.min(n-1,Math.floor((V.oy+H)/sz));
+    for(let y=y0;y<=y1;y++) for(let x=Math.max(0,x0);x<=Math.min(n-1,x1);x++){
+      const px=Math.round(x*sz-V.ox), py=Math.round(y*sz-V.oy), pw=Math.round((x+1)*sz-V.ox)-px, ph=Math.round((y+1)*sz-V.oy)-py;
+      const t=getTile(L,z,x,y,true); if(t&&t.ok){ ctx.drawImage(t.im,px,py,pw,ph); continue; }
+      let hit=false; // meanwhile: the same area from a coarser picture already here
+      for(let k=1;k<=6&&z-k>=0;k++){ const p=getTile(L,z-k,x>>k,y>>k,false); if(p&&p.ok){ const q=p.im.width/2**k; ctx.drawImage(p.im,(x&(2**k-1))*q,(y&(2**k-1))*q,q,q,px,py,pw,ph); hit=true; break; } }
+      if(!hit) full=false; } }
+  return full&&any; }
+function tilesReady(V,W,H){ // is every picture (or a coarser one) here already? then the simple map below need not be drawn
+  const L=BASES[BASE].layers[0]; if(!L) return false; const z=Math.max(0,Math.min(L.max,Math.round(Math.log2(V.scale/256)+0.2))), n=2**z, sz=V.scale/n;
+  if(V.ox<0||V.oy<0||V.ox+W>V.scale||V.oy+H>V.scale) return false;
+  for(let y=Math.floor(V.oy/sz);y<=Math.min(n-1,Math.floor((V.oy+H)/sz));y++) for(let x=Math.floor(V.ox/sz);x<=Math.min(n-1,Math.floor((V.ox+W)/sz));x++){
+    const t=getTile(L,z,x,y,false); if(!t||!t.ok) return false; } return true; }
+function setBase(b){ BASE=b; tileFails=0; try{ localStorage.setItem('track-viewer-map',b); }catch(e){}
+  $('baseSel').value=b; for(const el of document.querySelectorAll('.attr')) el.innerHTML=BASES[b].c; mapNote(); redrawMaps(); }
+
+// ---------------- Trips: from leaving one stop to arriving at the next ----------------
+const TRIP={stopMs:2*3600000, stopNM:0.3, nearNM:0.06, minNM:0.5};
+const DATEISH=/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, \d{4}/;
+function buildTrips(){
+  const d=S.data, n=S.n, t=d.t, lat=d.lat, lon=d.lon, RD=Math.PI/180;
+  const nm=(a,b)=>{ const y=(lat[b]-lat[a])*60, x=(lon[b]-lon[a])*60*Math.cos((lat[a]+lat[b])/2*RD); return Math.sqrt(x*x+y*y); };
+  // time order. Recordings are each in order already, so put them in order first
+  const runs=[]; let a=0; for(let i=1;i<=n;i++) if(i===n||d.brk[i]){ runs.push([a,i]); a=i; }
+  runs.sort((p,q)=>(t[p[0]]||0)-(t[q[0]]||0));
+  let ord=[]; for(const [p,q] of runs) for(let i=p;i<q;i++) if(!isNaN(t[i])) ord.push(i);
+  ord.sort((p,q)=>t[p]-t[q]);
+  // drop single wild positions: far from both neighbors, which are close together
+  { const o=[]; for(let k=0;k<ord.length;k++){ const i=ord[k]; if(o.length&&k<ord.length-1){ const p=o[o.length-1], q=ord[k+1], dp=nm(p,i), h=(t[i]-t[p])/3600000; if(dp>0.27 && dp>58*h && nm(p,q)<dp/3) continue; } o.push(i); } ord=o; }
+  const m=ord.length, O=Int32Array.from(ord); ord=null;
+  // stopped: a 2 h stretch that stays inside a small box, or a long gap without going anywhere
+  const still=new Uint8Array(m);
+  { const mk=()=>({q:new Int32Array(m),h:0,e:0}); const Q=[mk(),mk(),mk(),mk()], val=[lat,lat,lon,lon], sg=[1,-1,1,-1]; let k0=0, done=0;
+    for(let k=0;k<m;k++){ const i=O[k];
+      for(let j=0;j<4;j++){ const D=Q[j], v=val[j], s=sg[j]; while(D.e>D.h && v[O[D.q[D.e-1]]]*s<=v[i]*s) D.e--; D.q[D.e++]=k; }
+      // shortest window that still spans 2 h
+      while(k0<k && t[i]-t[O[k0+1]]>=TRIP.stopMs) k0++;
+      for(let j=0;j<4;j++){ const D=Q[j]; while(D.q[D.h]<k0) D.h++; }
+      if(t[i]-t[O[k0]]<TRIP.stopMs) continue;
+      const h=(lat[O[Q[0].q[Q[0].h]]]-lat[O[Q[1].q[Q[1].h]]])*60, w=(lon[O[Q[2].q[Q[2].h]]]-lon[O[Q[3].q[Q[3].h]]])*60*Math.cos(lat[i]*RD);
+      if(h*h+w*w<TRIP.stopNM**2){ for(let j=Math.max(done,k0);j<=k;j++) still[j]=1; done=k+1; } } }
+  // cut into moving stretches; also cut at a long gap that is not a passage under way
+  const cutAt=k=>{ const g=(t[O[k]]-t[O[k-1]])/3600000, q=nm(O[k-1],O[k]); if(q>1 && q>58*g) return true; return g>=2 && (g>12 || q/g<2 || q/g>25); };
+  const seg=[]; let s=-1;
+  for(let k=0;k<m;k++){
+    if(k>0 && s>=0 && !still[k] && cutAt(k)){ seg.push([s,k-1]); s=k; }
+    if(!still[k]){ if(s<0) s=k; } else if(s>=0){ seg.push([s,k-1]); s=-1; } }
+  if(s>=0) seg.push([s,m-1]);
+  const trips=[], tIdx=new Int32Array(n).fill(-1); let prevEnd=-1;
+  for(const [a0,b0] of seg){ let a=a0,b=b0;
+    // the stop box begins a little before the anchorage: follow the track to where the boat really lay
+    const reach=(k,dir)=>{ if(k<0||k>=m||!still[k]||cutAt(dir>0?k:k+1)) return k-dir; let e=k; while(e+dir>=0&&e+dir<m&&still[e+dir]&&!cutAt(dir>0?e+1:e)&&Math.abs(t[O[e+dir]]-t[O[k]])<6*3600000) e+=dir;
+      const v=[]; for(let j=k;j!==e+dir;j+=dir) v.push(j); const la=v.map(j=>lat[O[j]]).sort((p,q)=>p-q)[v.length>>1], lo=v.map(j=>lon[O[j]]).sort((p,q)=>p-q)[v.length>>1];
+      for(const j of v){ const y=(lat[O[j]]-la)*60, x=(lon[O[j]]-lo)*60*Math.cos(la*RD); if(x*x+y*y<TRIP.nearNM**2) return j; } return k; };
+    a=Math.max(prevEnd+1,reach(a0-1,-1)); b=reach(b0+1,1); if(b<=a) continue;
+    // distance and time under way, same rules as the days
+    let D=0,U=0,kept=a,x0=9,y0=9,x1=-9,y1=-9; for(let k=a;k<=b;k++){ const i=O[k], x=d.mx[i], y=d.my[i]; if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(k>a){ const q=nm(O[kept],i), dt=(t[i]-t[O[kept]])/1000; if(q*NM>=25){ D+=q*NM; if(dt>0&&dt<7200&&q*NM/dt>=0.5144) U+=dt; kept=k; } } }
+    if(D<TRIP.minNM*NM || Math.max(x1-x0,y1-y0)<2e-6) continue;
+    const T={a,b,i0:O[a],i1:O[b],t0:t[O[a]],t1:t[O[b]],D,U,x0,y0,x1,y1,vis:0,name:'',off0:Math.round(lon[O[a]]/15)*3600000,off1:Math.round(lon[O[b]]/15)*3600000};
+    for(let k=a;k<=b;k++) tIdx[O[k]]=trips.length; prevEnd=b; trips.push(T); }
+  // names come from the recordings in the GPX file; the one with most of the trip wins, a plain date is no name
+  const R=S.meta&&S.meta.trk;
+  if(R&&R.i&&R.i.length){ let r=0; const cnt=trips.map(()=>new Map());
+    for(let i=0;i<n;i++){ while(r+1<R.i.length&&R.i[r+1]<=i) r++; const e=tIdx[i]; if(e<0||i<R.i[0]) continue; const c=cnt[e]; c.set(r,(c.get(r)||0)+1); }
+    trips.forEach((T,e)=>{ let best=0; for(const [r,c] of cnt[e]){ const nmS=(R.n[r]||'').trim(); if(nmS&&!DATEISH.test(nmS)&&c>best){ best=c; T.name=nmS; } } }); }
+  S.trips=trips; S.tIdx=tIdx; S.tOrd=O; S.trip=-1; }
+function tripClock(ms,off){ const dt=new Date(ms+off); return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${hhmm(ms+off)}`; }
+function tripTitle(T){ return T.name || 'Trip on '+dayLabel({ms:T.t0+T.off0}); }
+function countTrips(){ const p=S.pass, ti=S.tIdx; for(const T of S.trips) T.vis=0; for(let i=0;i<S.n;i++) if(p[i]&&ti[i]>=0) S.trips[ti[i]].vis++;
+  if(S.trip>=0&&!S.trips[S.trip].vis) S.trip=-1; renderTripBar(); }
+function renderTripBar(){ const bar=$('tripbar'); if(!S.n||!S.trips){ bar.style.display='none'; return; } bar.style.display='flex';
+  const list=[]; S.trips.forEach((T,i)=>{ if(T.vis) list.push(i); }); S.tripList=list; const at=list.indexOf(S.trip);
+  $('tpPrev').disabled= !list.length||at===0; $('tpNext').disabled= !list.length||at===list.length-1;
+  $('tpZoom').style.display=$('tpX').style.display= at>=0?'':'none';
+  if(at<0){ $('tpText').innerHTML=`<b>${list.length.toLocaleString()} trip${list.length===1?'':'s'}</b> <span class="muted">Tap a track, or use the arrows, to see one trip. A trip ends where the boat stopped for 2 hours or more.</span>`; return; }
+  const T=S.trips[S.trip], y=new Date(T.t1+T.off1).getUTCFullYear();
+  $('tpText').innerHTML=`<b>${esc(tripTitle(T))}</b> <span class="muted">${at+1} of ${list.length}</span><br><span class="nums"><i class="mk st"></i>${tripClock(T.t0,T.off0)} <i class="mk en"></i>${tripClock(T.t1,T.off1)} ${y} · ${(T.D/NM).toFixed(1)} NM · ${(T.U/3600).toFixed(1)} h underway${T.U>0?` · ${(T.D/T.U*3600/NM).toFixed(1)} kn`:''}</span>`; }
+function selectTrip(i,zoom){ S.trip=i; renderTripBar(); if(i>=0&&zoom){ const T=S.trips[i]; hideTip(); fitBounds(T.x0,T.y0,T.x1,T.y1,Math.min(100,W/5,H/5)); } else draw(); }
+function stepTrip(dir){ const L=S.tripList||[]; if(!L.length) return; const at=L.indexOf(S.trip); const j= at<0 ? (dir>0?0:L.length-1) : at+dir; if(j>=0&&j<L.length) selectTrip(L[j],true); }
+// begin / end marks and direction arrows
+function mixHex(c,k){ const v=parseInt(c.slice(1),16); return '#'+[16,8,0].map(s=>Math.round(((v>>s)&255)*(1-k)).toString(16).padStart(2,'0')).join(''); }
+function drawTripMarks(ctx,V,W,H,show,main){
+  const d=S.data, s=V.scale, ox=V.ox, oy=V.oy, O=S.tOrd, vis=[]; const X=i=>d.mx[i]*s-ox, Y=i=>d.my[i]*s-oy;
+  S.trips.forEach((T,e)=>{ if(T.x1*s-ox<-20||T.x0*s-ox>W+20||T.y1*s-oy<-20||T.y0*s-oy>H+20) return;
+    if(main ? !T.vis : !(show(T.i0)||show(T.i1))) return; const sel=main&&e===S.trip, big=Math.max(T.x1-T.x0,T.y1-T.y0)*s>70; if(sel||!main||big) vis.push([T,sel]); });
+  const one=main&&S.trip>=0; vis.sort((a,b)=>a[1]-b[1]);
+  for(const [T,sel] of vis){ if(!(sel || (!one && vis.length<=12))) continue;
+    let lx=null,ly=null,run=50; ctx.lineWidth=1; ctx.strokeStyle='#fff'; ctx.fillStyle='#1c1c1a';
+    for(let k=T.a;k<=T.b;k++){ const i=O[k]; if(!show(i)){ lx=null; continue; } const x=X(i), y=Y(i); if(lx===null){ lx=x; ly=y; continue; }
+      const q=Math.hypot(x-lx,y-ly); if(q<7) continue; run+=q;
+      if(run>=100){ run=0; const mx=(x+lx)/2,my=(y+ly)/2; if(q<400&&mx>-10&&mx<W+10&&my>-10&&my<H+10){ const g=Math.atan2(y-ly,x-lx); ctx.save(); ctx.translate(mx,my); ctx.rotate(g); ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(-5,-5); ctx.lineTo(-2.5,0); ctx.lineTo(-5,5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } }
+      lx=x; ly=y; } }
+  const dim=sel=>{ ctx.globalAlpha= one&&!sel ? 0.35 : 1; };
+  ctx.lineWidth=2; ctx.strokeStyle='#fff';
+  // squares first, dots on top: where one trip ends and the next begins, both stay visible
+  for(const [T,sel] of vis) if(show(T.i1)){ dim(sel); const r=sel?8:6.5, x=X(T.i1), y=Y(T.i1); ctx.fillStyle='#d42a2a'; ctx.beginPath(); ctx.rect(x-r,y-r,2*r,2*r); ctx.fill(); ctx.stroke(); }
+  for(const [T,sel] of vis) if(show(T.i0)){ dim(sel); ctx.fillStyle='#12913f'; ctx.beginPath(); ctx.arc(X(T.i0),Y(T.i0),sel?6:4.5,0,7); ctx.fill(); ctx.stroke(); }
+  ctx.globalAlpha=1;
+  if(one) for(const [T,sel] of vis) if(sel){ ctx.font='600 12px -apple-system,Segoe UI,sans-serif'; ctx.lineJoin='round'; ctx.lineWidth=4;
+    const near=Math.hypot(X(T.i0)-X(T.i1),Y(T.i0)-Y(T.i1))<30;
+    for(const [i,txt,dy] of [[T.i0,'Start',near?-8:4],[T.i1,'End',near?16:4]]){ if(!show(i)) continue; ctx.strokeText(txt,X(i)+13,Y(i)+dy); ctx.fillStyle='#1c1c1a'; ctx.fillText(txt,X(i)+13,Y(i)+dy); } }
+}
+
 let raf=0; function draw(){ if(!raf) raf=requestAnimationFrame(()=>{raf=0;render();}); }
 function render(){ renderTo(ctx,V,W,H,DPR,true); }
 function renderTo(ctx,V,W,H,DPR,main,opt){
@@ -532,31 +700,42 @@ function renderTo(ctx,V,W,H,DPR,main,opt){
     const a=p.a; let lx=a[0]*s-ox, ly=a[1]*s-oy; ctx.moveTo(lx,ly);
     for(let i=2;i<a.length;i+=2){ const x=a[i]*s-ox, y=a[i+1]*s-oy; if(Math.abs(x-lx)+Math.abs(y-ly)<0.6) continue; ctx.lineTo(x,y); lx=x; ly=y; }
     ctx.closePath(); } };
-  path(LAND); ctx.fillStyle=css('--land'); ctx.fill('evenodd');
+  if(!tilesReady(V,W,H)){ path(LAND); ctx.fillStyle=css('--land'); ctx.fill('evenodd');
   ctx.strokeStyle=css('--coast'); ctx.lineWidth=0.8; ctx.stroke();
-  path(LAKES); ctx.fillStyle=css('--sea'); ctx.fill('evenodd'); ctx.stroke();
+  path(LAKES); ctx.fillStyle=css('--sea'); ctx.fill('evenodd'); ctx.stroke(); }
+  drawTiles(ctx,V,W,H,false); drawTiles(ctx,V,W,H,true);
   // tracks
   if(S.n){ const d=S.data, mx=d.mx, my=d.my, brk=d.brk, pass=S.pass, n=S.n;
     ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
-    const byYear=true;
     const one=css('--s1'); const slotCol={}; for(const y in S.yearSlot) slotCol[y]=css('--s'+(S.yearSlot[y]%8+1));
-    let curCol=null, pen=false, lx=0, ly=0, lcode=0;
+    let pen=false, lx=0, ly=0, lcode=0, lt=-9, cur=null;
     const yr=S.pointYear, eI=S.eIdx, offA=S.offArr, muted=css('--text-muted'), rtE=S.rtE, onlyE = opt&&opt.ent!=null ? opt.ent : (opt&&opt.man ? -1e9 : -2);
-    ctx.beginPath();
+    const s0=s, tI=S.tIdx, selT=main?S.trip:-1, onTiles=BASE!=='simple';
+    const show=i=>!(onlyE!==-2 ? eI[i]!==onlyE : !pass[i]) && !(rtE && eI[i]>=0 && rtE[eI[i]]);
+    const paths=new Map(), selP=new Path2D(), dupP=new Path2D(), dPt=main?S.dupPt:null; let anyDup=false; let selCol=one, lk='';
+    const shade={}; const colOf=(i,alt)=>{ const ee=eI[i]; const c=(ee>=0&&offA[ee]) ? muted : (slotCol[yr[i]]||one); return alt ? (shade[c]||(shade[c]=mixHex(c,0.32))) : c; };
     for(let i=0;i<n;i++){
-      if(onlyE!==-2 ? eI[i]!==onlyE : !pass[i]){ pen=false; continue; }
-      if(rtE && eI[i]>=0 && rtE[eI[i]]){ pen=false; continue; }
+      if(!show(i)){ pen=false; continue; }
       if(brk[i]) pen=false;
-      const ee=eI[i]; const col = (ee>=0&&offA[ee]) ? muted : byYear ? (slotCol[yr[i]]||one) : one;
-      if(col!==curCol){ if(curCol){ ctx.strokeStyle=curCol; ctx.stroke(); ctx.beginPath(); if(pen) ctx.moveTo(lx,ly);} curCol=col; }
-      const x=mx[i]*s-ox, y=my[i]*s-oy;
+      const tr=tI[i], x=mx[i]*s-ox, y=my[i]*s-oy;
       const code=(x<-40?1:0)|(x>W+40?2:0)|(y<-40?4:0)|(y>H+40?8:0);
-      if(!pen){ ctx.moveTo(x,y); pen=true; lx=x; ly=y; lcode=code; continue; }
-      if(code & lcode){ ctx.moveTo(x,y); lx=x; ly=y; lcode=code; continue; }
-      if(Math.abs(x-lx)<0.7 && Math.abs(y-ly)<0.7) continue;
-      ctx.lineTo(x,y); lx=x; ly=y; lcode=code;
+      if(pen && (code & lcode)){ lx=x; ly=y; lcode=code; lk=''; continue; }
+      if(pen && lk && Math.abs(x-lx)<0.7 && Math.abs(y-ly)<0.7) continue;
+      const sel=selT>=0&&tr===selT, k=sel?'sel':colOf(i,tr>=0&&(tr&1));
+      if(k!==lk || !pen){ if(sel){ cur=selP; selCol=colOf(i,false); } else { cur=paths.get(k); if(!cur){ cur=new Path2D(); paths.set(k,cur); } }
+        if(pen) cur.moveTo(lx,ly); else { cur.moveTo(x,y); pen=true; lk=k; lx=x; ly=y; lcode=code; continue; } lk=k; }
+      cur.lineTo(x,y); if(dPt&&dPt[i]&&!(eI[i]>=0&&offA[eI[i]])){ dupP.moveTo(lx,ly); dupP.lineTo(x,y); anyDup=true; } lx=x; ly=y; lcode=code;
     }
-    if(curCol){ ctx.strokeStyle=curCol; ctx.stroke(); }
+    if(anyDup){ ctx.globalAlpha=selT>=0?.12:.6; ctx.strokeStyle=css('--dup'); ctx.lineWidth=11; ctx.stroke(dupP); }
+    ctx.globalAlpha= selT>=0 ? 0.35 : 1;
+    if(onTiles && selT<0){ ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=4.5; for(const p of paths.values()) ctx.stroke(p); }
+    ctx.lineWidth=onTiles?2.5:2; for(const [c,p] of paths){ ctx.strokeStyle=c; ctx.stroke(p); }
+    ctx.globalAlpha=1;
+    if(selT>=0){ ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=7; ctx.stroke(selP); ctx.strokeStyle=selCol; ctx.lineWidth=3.5; ctx.stroke(selP); }
+    // comparing two recordings: the first one wide, the second one thin on top, so both show even where they match
+    if(opt&&opt.ent!=null&&S.dupE&&S.dupE.has(opt.ent)) for(const x of S.dupE.get(opt.ent)) [x.p.a,x.p.b].forEach((R,s)=>{ const P=new Path2D(); let up=true,qx=0,qy=0; for(let i=R.i0;i<=R.i1;i++){ if(eI[i]!==opt.ent){ up=true; continue; } const X=mx[i]*s0-ox,Y=my[i]*s0-oy; if(up||brk[i]){ P.moveTo(X,Y); up=false; } else { if(Math.abs(X-qx)<.7&&Math.abs(Y-qy)<.7) continue; P.lineTo(X,Y); } qx=X; qy=Y; }
+      ctx.setLineDash(x.st==='ab'[s]?[7,7]:[]); if(!s){ ctx.strokeStyle='#fff'; ctx.lineWidth=11; ctx.stroke(P); } ctx.strokeStyle=DUPC[s]; ctx.lineWidth=s?3:8; ctx.stroke(P); ctx.setLineDash([]); });
+    if(main||opt) drawTripMarks(ctx,V,W,H,show,main);
     // imported routes replacing a tracked day
     if(rtE){ const OV=E.ov||{}; ctx.save(); ctx.lineWidth=2;
       for(let e=0;e<S.ent.length;e++){ if(!rtE[e]) continue; if(onlyE!==-2 ? e!==onlyE : !S.ent[e].n) continue;
@@ -591,6 +770,7 @@ function drawScale(){
   const target=mPerPx*110/NM; const steps=[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,200,500,1000,2000];
   let v=steps[0]; for(const st of steps) if(st<=target) v=st;
   const px=v*NM/mPerPx; const x=12,y=H-14;
+  if(BASE!=='simple'){ ctx.globalAlpha=.8; ctx.fillStyle=css('--surface-1'); ctx.fillRect(x-6,y-19,Math.max(px,46)+12,25); ctx.globalAlpha=1; }
   ctx.strokeStyle=css('--text-secondary'); ctx.lineWidth=1.5; ctx.beginPath();
   ctx.moveTo(x,y-5);ctx.lineTo(x,y);ctx.lineTo(x+px,y);ctx.lineTo(x+px,y-5);ctx.stroke();
   ctx.fillStyle=css('--text-secondary'); ctx.font='11px -apple-system,Segoe UI,sans-serif';
@@ -621,8 +801,10 @@ cv.addEventListener('pointerup',endPtr); cv.addEventListener('pointercancel',end
 cv.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse' && !ptrs.size && !tipPinned){ hover=-1; hideTip(); draw(); } });
 cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.offsetX,e.offsetY, Math.exp(-e.deltaY*0.0018)); },{passive:false});
 cv.addEventListener('dblclick',e=>zoomAt(e.offsetX,e.offsetY,2));
-function zoomAt(px,py,f){ const ns=Math.max(256,Math.min(2**23,V.scale*f)); f=ns/V.scale;
+function zoomAt(px,py,f){ const ns=Math.max(256,Math.min(2**25,V.scale*f)); f=ns/V.scale;
   V.ox=(V.ox+px)*f-px; V.oy=(V.oy+py)*f-py; V.scale=ns; hideTip(); draw(); }
+$('baseSel').onchange=e=>setBase(e.target.value); if(ISFILE){ const o=$('baseSel').querySelector('[value=map]'); o.disabled=true; o.textContent='Map (only from the web address)'; }
+$('tpPrev').onclick=()=>stepTrip(-1); $('tpNext').onclick=()=>stepTrip(1); $('tpX').onclick=()=>{ hideTip(); selectTrip(-1); }; $('tpZoom').onclick=()=>selectTrip(S.trip,true);
 $('zin').onclick=()=>zoomAt(W/2,H/2,2); $('zout').onclick=()=>zoomAt(W/2,H/2,0.5); $('zfit').onclick=()=>fitFiltered();
 function setDraw(on){ drawMode=on; $('btnDraw').classList.toggle('on',on); cv.classList.toggle('drawing',on); $('hint').style.display=on?'block':'none'; }
 $('btnDraw').onclick=()=>setDraw(!drawMode);
@@ -643,6 +825,7 @@ function hoverAt(px,py,pin){
     for(let i=0;i<S.n;i++){ const x=mx[i]; if(x<x0||x>x1) continue; const y=my[i]; if(y<y0||y>y1||!pass[i]) continue;
       const dx=x*s-ox-px, dy=y*s-oy-py, q=dx*dx+dy*dy; if(q<bd){bd=q;best=i;} }
     hover=best; tipPinned = pin && best>=0;
+    if(pin&&best>=0&&S.tIdx[best]>=0) selectTrip(S.tIdx[best],false);
     if(best<0) hideTip(); else showTip(best,px,py,pin); draw(); });
 }
 function showTip(i,px,py,pin){
@@ -652,12 +835,14 @@ function showTip(i,px,py,pin){
   const tstr=isNaN(t)?'no time':`${DOW[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}, ${String(dt.getUTCHours()).padStart(2,'0')}:${String(dt.getUTCMinutes()).padStart(2,'0')} <span class="muted">${tz}</span>`;
   // local speed over ~ +-5 min window
   let spd='–'; if(!isNaN(t)){ let a=i,b=i; while(a>0&&!d.brk[a]&&t-d.t[a-1]<=300000)a--; while(b<S.n-1&&!d.brk[b+1]&&d.t[b+1]-t<=300000)b++;
-    let m=0; for(let j=a+1;j<=b;j++) m+=d.dist[j]; const sec=(d.t[b]-d.t[a])/1000; if(sec>30) spd=(m/sec*3600/NM).toFixed(1)+' kn'; }
+    let m=0; for(let j=a+1;j<=b;j++) m+=S.raw.dist[j]; const sec=(d.t[b]-d.t[a])/1000; if(sec>30) spd=(m/sec*3600/NM).toFixed(1)+' kn'; }
   const tip=$('tip');
+  const T=S.tIdx[i]>=0?S.trips[S.tIdx[i]]:null;
   tip.innerHTML=`<div><b>${tstr}</b></div>
+   <div class="row"><span>Trip</span><span class="tn">${T?esc(tripTitle(T)):'Stopped'}</span></div>
    <div class="row"><span>Position</span><span>${fmtPos(d.lat[i],d.lon[i])}</span></div>
    <div class="row"><span>Speed (±5 min)</span><span>${spd}</span></div>
-   ${day?`<div class="row"><span>That day</span><span>${(day.dist/NM).toFixed(1)} NM</span></div>`:''}
+   ${day?`<div class="row"><span>That day</span><span>${(day.distAll/NM).toFixed(1)} NM</span></div>`:''}
    ${pin&&day?`<button id="tipDay">Show this day</button>`:''}`;
   tip.style.display='block';
   const tw=tip.offsetWidth, th=tip.offsetHeight;
@@ -768,7 +953,7 @@ function applyFilters(fit=true){
     if(!manOff(m)){ D+=m.nm*NM; U+=m.h*3600; MD++; } else MN++; }
   S.stats={N,D,U,MD,MN,bounds:[x0,y0,x1,y1]};
   $('btnClearArea').disabled=!S.box;
-  renderStats(); renderSea(); renderTable(); renderLegend();
+  renderStats(); renderSea(); renderTable(); renderLegend(); countTrips();
   if(fit && x1>=x0) fitFiltered(); else draw();
   hideTip();
 }
@@ -779,6 +964,60 @@ function selectEntry(en){ S.filt={y:new Set(),m:new Set(),b:new Set(),w:'',d:'',
 function rebuildYearSlots(){ const ys=new Set(S.days.map(x=>x.y)); for(const m of (E.man||[])) ys.add(manKeyDate(m.key).y); S.yearSlot={}; [...ys].sort().forEach((y,i)=>S.yearSlot[y]=i); }
 function computeDayTotals(){ const d=S.data, idx=S.dayIdx; for(const dy of S.days) dy.distAll=0;
   for(let i=1;i<S.n;i++){ const k=idx[i]; if(k>=0 && !d.brk[i]) S.days[k].distAll+=d.dist[i]; } }
+
+// ---------------- Double recordings: two recordings of the same time (two devices). The person decides which one counts ----------------
+// E.dup[pair key] = 'a' or 'b' (that recording is not counted while the other one was also recording) or 'both'
+const DUP_H=0.1, DUP_NM=0.5, DUPC=['#1668e3','#ff8a00'];
+function findRecordings(){
+  const d=S.data, n=S.n, t=d.t, recs=[], seen={}; let a=0, cur=null;
+  for(let i=1;i<=n;i++){ if(i<n&&!d.brk[i]) continue; const b=i-1, i0=a; a=i; if(isNaN(t[i0])||isNaN(t[b])){ cur=null; continue; }
+    if(cur && t[i0]>=cur.t1-60000 && t[i0]-cur.t1<3*3600000){ cur.i1=b; cur.t1=Math.max(cur.t1,t[b]); } else { cur={i0,i1:b,t0:t[i0],t1:t[b],U:0}; recs.push(cur); } }
+  for(const r of recs){ r.spans=[]; let s=t[r.i0], p=s; // times it was really recording: a gap of more than 2 hours, or a break, is not covered
+    for(let i=r.i0+1;i<=r.i1;i++){ r.U+=d.und[i]; if(t[i]-p>(d.brk[i]?600000:7200000)){ r.spans.push([s,p]); s=t[i]; } if(t[i]>p) p=t[i]; } r.spans.push([s,p]);
+    const k=String(Math.round(r.t0)); seen[k]=(seen[k]||0)+1; r.key= seen[k]>1 ? k+'.'+seen[k] : k; }
+  const by=recs.slice().sort((x,y)=>x.t0-y.t0||x.i0-y.i0), pairs=[];
+  const at=(r,ms)=>{ let lo=r.i0, hi=r.i1; while(lo<hi){ const m=(lo+hi)>>1; if(t[m]<ms) lo=m+1; else hi=m; } return lo; };
+  for(let i=0;i<by.length;i++) for(let j=i+1;j<by.length&&by[j].t0<by[i].t1;j++){ const A=by[i],B=by[j], lo=B.t0, hi=Math.min(A.t1,B.t1); if(hi-lo<300000) continue;
+    const q=[]; for(let k=0;k<41;k++){ const ms=lo+(hi-lo)*k/40, x=at(A,ms), y=at(B,ms); if(Math.abs(t[x]-t[y])<120000) q.push(gcNM([d.lat[x],d.lon[x]],[d.lat[y],d.lon[y]])); } q.sort((x,y)=>x-y);
+    pairs.push({a:A,b:B,lo,hi,key:A.key+'~'+B.key,sep:q.length?q[q.length>>1]:0,sug: A.U<B.U||(A.U===B.U&&A.i1-A.i0<B.i1-B.i0) ? 'a':'b'}); }
+  S.pairs=pairs; }
+function covered(r,ms){ for(const s of r.spans) if(ms>=s[0]&&ms<=s[1]) return true; return false; }
+function applyDups(){
+  if(!S.raw||!S.pairs) return; const d=S.data, t=d.t, eI=S.eIdx, D=S.raw.dist.slice(), U=S.raw.und.slice(); if(!E.dup) E.dup={};
+  for(const p of S.pairs){ const c=E.dup[p.key]; if(c!=='a'&&c!=='b') continue; const R=c==='a'?p.a:p.b, K=c==='a'?p.b:p.a;
+    for(let i=R.i0;i<=R.i1;i++) if(t[i]>=p.lo&&t[i]<=p.hi&&covered(K,t[i])){ D[i]=0; U[i]=0; } }
+  S.dupE=new Map(); S.dupPt=new Uint8Array(S.n);
+  for(const p of S.pairs){ const st=E.dup[p.key]||'', sD=st?S.raw.dist:D, sU=st?S.raw.und:U, m=new Map();
+    [p.a,p.b].forEach((R,s)=>{ const K=s?p.a:p.b; for(let i=R.i0;i<=R.i1;i++){ const e=eI[i]; if(e<0) continue; let q=m.get(e); if(!q){ q={h:[0,0],nm:[0,0],r:[0,1].map(()=>({h:0,nm:0,t0:Infinity,t1:-Infinity}))}; m.set(e,q); }
+        const r=q.r[s], h=S.raw.und[i]/3600, nm=S.raw.dist[i]/NM; r.h+=h; r.nm+=nm; if(t[i]<r.t0) r.t0=t[i]; if(t[i]>r.t1) r.t1=t[i];
+        if(t[i]>=p.lo&&t[i]<=p.hi&&covered(K,t[i])){ q.h[s]+=sU[i]/3600; q.nm[s]+=sD[i]/NM; } } });
+    for(const [e,q] of m){ const h=Math.min(...q.h), nm=Math.min(...q.nm); if(h<DUP_H&&nm<DUP_NM) continue;
+      if(!S.dupE.has(e)) S.dupE.set(e,[]); S.dupE.get(e).push({p,e,h,nm,st,r:q.r,own:[0,1].map(s=>q.r[s].h-q.h[s])});
+      if(!st) for(const [R,K] of [[p.a,p.b],[p.b,p.a]]) for(let i=R.i0;i<=R.i1;i++) if(eI[i]===e&&t[i]>=p.lo&&t[i]<=p.hi&&covered(K,t[i])) S.dupPt[i]=1; } }
+  d.dist=D; d.und=U; computeDayTotals(); }
+function dupPending(e){ const l=S.dupE&&S.dupE.get(e); return !!l&&l.some(x=>!x.st); }
+function recName(r,i0){ const R=S.meta&&S.meta.trk; if(!R||!R.i) return ''; let k=-1; while(k+1<R.i.length&&R.i[k+1]<=i0) k++; const s=k>=0?(R.n[k]||''):''; return DATEISH.test(s)?'':s; }
+function dupText(x,en){ const n=`${x.h.toFixed(1)} h and ${x.nm.toFixed(1)} NM`; const far=x.p.sep>0.15?` These two are about ${x.p.sep.toFixed(1)} NM apart, so look at the map first.`:''; const o=(E.ov||{})[en.id];
+  const hand=o&&(o.h!=null||o.nm!=null)?' You set numbers for this day by hand; those stay.':'';
+  return (x.st==='both'?`Recorded twice. You chose to count both.`: x.st?`Recorded twice. ${n} left out of the totals.`:`<b>Recorded twice.</b> ${n} counted double. Which one should not count?`)+(x.st?'':far)+hand; }
+function dupSide(x,s,en){ const side='ab'[s], R=x.r[s], drop=x.st===side, kept=x.st&&!drop; const nmS=recName(x.p[side],x.p[side].i0);
+  const btn= !x.st ? `<button class="sm${x.p.sug===side?' sug':''}" data-dup="${x.p.key}" data-act="${side}" title="${x.p.sug===side?'Suggested: this recording is the shorter one':'Leave this recording out of the totals'}">Don’t count${x.p.sug===side?' <i>(suggested)</i>':''}</button>`
+    : x.st==='both' ? '<span class="muted">Counted</span>' : drop ? `<span class="muted">${x.own[s]>=DUP_H?'Overlap not counted':'Not counted'}</span>` : `<span>✓ Counted</span> <button class="sm" data-dup="${x.p.key}" data-act="${side}" title="Leave this one out instead">Swap</button>`;
+  return {drop,label:`<i class="sw" style="background:${DUPC[s]}"></i>${hhmm(R.t0+en.off)}–${hhmm(R.t1+en.off)}${nmS?` <span class="muted">${esc(nmS)}</span>`:''}`,R,btn}; }
+function dupTail(x){ return (x.st?`<button class="sm" data-dup="${x.p.key}" data-act="">Undo choice</button>`:`<button class="sm" data-dup="${x.p.key}" data-act="both">Count both</button>`); }
+function dupRows(ei,en){ const L=S.dupE&&S.dupE.get(ei); if(!L) return ''; const f1=v=>v.toFixed(1);
+  return L.map(x=>{ const c=x.st?' done':''; return `<tr class="dup${c} note"><td colspan="6"><div class="dn"><span>${dupText(x,en)}</span><span class="db"><button class="sm" data-cmp="${ei}">Compare on map</button>${dupTail(x)}</span></div></td></tr>`
+    +[0,1].map(s=>{ const q=dupSide(x,s,en); return `<tr class="dup${c}${q.drop?' dout':''}${s?' last':''}"><td class="dl">${q.label}</td><td>${f1(q.R.nm)}</td><td>${f1(q.R.h)} h</td><td>${q.R.h>0?f1(q.R.nm/q.R.h):'–'}</td><td colspan="2" class="da">${q.btn}</td></tr>`; }).join(''); }).join(''); }
+function dupPanel(ei,en){ const L=S.dupE&&S.dupE.get(ei); if(!L) return ''; return L.map(x=>`<div class="dpan${x.st?' done':''}"><div class="dn"><span>${dupText(x,en)}</span>${dupTail(x)}</div>${[0,1].map(s=>{ const q=dupSide(x,s,en); return `<div class="dn${q.drop?' dout':''}"><span class="dl">${q.label} · ${q.R.nm.toFixed(1)} NM · ${q.R.h.toFixed(1)} h</span><span>${q.btn}</span></div>`; }).join('')}</div>`).join(''); }
+function dupChoose(key,act){ editOp(()=>{ if(!E.dup) E.dup={}; if(act) E.dup[key]=act; else delete E.dup[key]; }); renderBoats(); }
+function dupClick(e){ const b=e.target.closest('button[data-dup],button[data-cmp]'); if(!b) return false;
+  if(b.dataset.cmp!=null){ openTrackView(S.ent[+b.dataset.cmp]); return true; }
+  dupChoose(b.dataset.dup,b.dataset.act); return true; }
+function renderDupBar(){ const bar=$('dupBar'); let nP=0,h=0,nm=0,nD=0; const keys=[];
+  if(S.dupE) for(const [e,L] of S.dupE){ if(!(S.ent[e].n>0)||S.offArr[e]) continue; const P=L.filter(x=>!x.st); if(P.length){ nP++; for(const x of P){ h+=x.h; nm+=x.nm; keys.push(x.p); } } else nD++; }
+  if(!nP&&!nD) S.dupOnly=false; bar.style.display= nP||nD?'flex':'none'; bar.classList.toggle('done',!nP); S.dupTodo=keys;
+  $('dupTxt').innerHTML = nP ? `<b>${nP} day${nP===1?' was':'s were'} recorded twice.</b> ${h.toFixed(1)} h and ${Math.round(nm)} NM are counted double until you decide.` : `✓ ${nD} day${nD===1?'':'s'} recorded twice, all decided.`;
+  $('dupOnly').textContent=S.dupOnly?'Show all days':'Show only these'; $('dupOnly').classList.toggle('on',!!S.dupOnly); $('dupAll').style.display=nP?'':'none'; }
 
 // ---------------- Stats / chart / table ----------------
 function fmtDur(sec){ const h=sec/3600; return h>=100? Math.round(h).toLocaleString()+'<small>h</small>' : h.toFixed(1)+'<small>h</small>'; }
@@ -828,25 +1067,25 @@ $('btnCsv').onclick=async()=>{ if(!(await needDL())) return; const {by,tot}=seaD
   L.push('',`"Day = calendar day (ship local time) with at least ${MINH} h underway (1 kn or more)"`);
   try{ const how=await saveFile(`sea-service-${vb?vb.name.replace(/[^\w-]+/g,'_'):'all-boats'}-${MINH}h.csv`, L.join('\n')); toast(savedMsg(how,'CSV')); }catch(err){ if(err&&err.code==='nosave'){ toast(err.message); return; } toast(err&&err.code==='declined'?'Save cancelled':'Save failed'); } };
 function renderLegend(){ const lg=$('legend'); if(!S.n){ lg.style.display='none'; return; }
-  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); if(ys.length<2){ lg.style.display='none'; return; }
-  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join(''); lg.style.display='flex'; }
+  const ys=[...new Set([...S.ent.filter(x=>x.n>0).map(x=>S.days[x.k0].y), ...(E.man||[]).filter(m=>m.pass).map(m=>manKeyDate(m.key).y)])].sort(); let dp=false; if(S.dupE) for(const [e,L] of S.dupE) if(S.ent[e].n>0&&!S.offArr[e]&&L.some(x=>!x.st)){ dp=true; break; } if(ys.length<2&&!dp){ lg.style.display='none'; return; }
+  lg.innerHTML=ys.map(y=>`<span><i style="background:var(--s${S.yearSlot[y]%8+1})"></i>${y}</span>`).join('')+(dp?'<span><i class="dupk"></i>Recorded twice</span>':''); lg.style.display='flex'; }
 function isoWeekStr(k){ const iw=isoWeek(k*86400000); return iw.y+'-W'+String(iw.w).padStart(2,'0'); }
 function niceMax(v){ const p=10**Math.floor(Math.log10(v)); for(const m of [1,2,2.5,5,10]) if(m*p>=v) return m*p; return 10*p; }
 function renderTable(){
-  const rows=[]; S.ent.forEach((x,ei)=>{ if(x.n>0) rows.push({x,ei,t0:x.t0,dist:x.dist,dur:x.dur,spd:x.dur>0?x.dist/x.dur:0,n:x.n,off:!!S.offArr[ei]}); });
-  for(const m of (E.man||[])) if(m.pass){ const id='m:'+m.id; rows.push({x:{id,man:m,k0:-1,k1:-2},t0:m.key*86400000+43200000,dist:m.nm*NM,dur:m.h*3600,spd:m.h>0?m.nm*NM/(m.h*3600):0,n:-1,off:manOff(m)}); }
+  const rows=[]; renderDupBar(); S.ent.forEach((x,ei)=>{ if(x.n>0 && (!S.dupOnly||(S.dupE&&S.dupE.has(ei)))) rows.push({x,ei,t0:x.t0,dist:x.dist,dur:x.dur,spd:x.dur>0?x.dist/x.dur:0,n:x.n,off:!!S.offArr[ei]}); });
+  if(!S.dupOnly) for(const m of (E.man||[])) if(m.pass){ const id='m:'+m.id; rows.push({x:{id,man:m,k0:-1,k1:-2},t0:m.key*86400000+43200000,dist:m.nm*NM,dur:m.h*3600,spd:m.h>0?m.nm*NM/(m.h*3600):0,n:-1,off:manOff(m)}); }
   const k=S.sortK, dir=S.sortDir; rows.sort((a,b)=>(a[k]-b[k])*dir);
   S.rows=rows;
   for(const th of $('tbl').tHead.querySelectorAll('th[data-k]')){ const on=th.dataset.k===k; th.classList.toggle('asc',on&&dir>0); th.classList.toggle('desc',on&&dir<0);
     th.title = on ? (dir<0?'High to low — tap for low to high':'Low to high — tap for high to low') : 'Tap to sort'; th.setAttribute('aria-sort', on?(dir<0?'descending':'ascending'):'none'); }
   const tb=$('tbl').tBodies[0]; const lim=600;
   const f1=v=>v.toFixed(1);
-  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>`).join('')
+  tb.innerHTML=rows.slice(0,lim).map((r,i)=>`<tr class="click${r.ei!=null&&dupPending(r.ei)?' dupday':''}${r.off?' off':''}${S.sel.has(r.x.id)?' sel':''}" data-i="${i}"><td>${r.x.man?manLabel(r.x.man):entLabel(r.x)+ovNote(r.x)}</td><td${r.x.ovr&&r.x.ovr.nm?' class="ov" title="Edited"':''}>${f1(r.dist/NM)}</td><td${r.x.ovr&&r.x.ovr.h?' class="ov" title="Edited"':''}>${f1(r.dur/3600)} h</td><td>${r.spd?f1(r.spd*3600/NM):'–'}</td><td class="bt">${r.x.man?(manBoat(r.x.man)?esc(boatName(manBoat(r.x.man))||'?'):(manOff(r.x.man)?'<span class="muted">No boat</span>':'<span class="muted">—</span>')):entBoat(r.x)}</td><td class="ed"><button class="tv" aria-label="Show track" title="Show this day on a map"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 12.5C4 7 6.5 12 8 8s3.5-4 5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.7" fill="currentColor"/><circle cx="13.5" cy="3.5" r="1.7" fill="currentColor"/></svg></button><button class="edb" aria-label="Edit day" title="Edit day">✎</button></td></tr>${r.ei!=null&&!r.off?dupRows(r.ei,r.x):''}`).join('')
     + (rows.length>lim?`<tr><td colspan="6" class="muted">…${rows.length-lim} more — narrow the filters to see them</td></tr>`:'');
   const inc=rows.filter(r=>!r.off); const nd=inc.length; let tD=0,tU=0,tN=0; for(const r of inc){ tD+=r.dist; tU+=r.dur; tN+=r.n; }
   const fx=v=>v.toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1});
 
-  tb.onclick=e=>{ const tr=e.target.closest('tr[data-i]'); if(!tr)return; const r=rows[+tr.dataset.i];
+  tb.onclick=e=>{ if(dupClick(e)) return; const tr=e.target.closest('tr[data-i]'); if(!tr)return; const r=rows[+tr.dataset.i];
     if(e.target.closest('button.tv')){ openTrackView(r.x); return; }
     if(e.target.closest('td.ed')){ if(r.x.man) openMan(r.x.man.id); else openTrackDay(r.x); return; }
     if(S.editing){ if(S.sel.has(r.x.id)) S.sel.delete(r.x.id); else S.sel.add(r.x.id); tr.classList.toggle('sel'); updateEditUI(); return; }
@@ -856,7 +1095,7 @@ function renderTable(){
 $('tbl').tHead.onclick=e=>{ const th=e.target.closest('th'); if(!th)return; const k=th.dataset.k; if(!k) return; if(S.sortK===k) S.sortDir*=-1; else { S.sortK=k; S.sortDir=-1; } renderTable(); };
 
 // ---------------- Day entries: merge / split / leave out ----------------
-let E={root:{}, cuts:{}, off:new Set(), boat:{}, man:[], ov:{}}; const UNDO=[];
+let E={root:{}, cuts:{}, off:new Set(), boat:{}, man:[],ov:{},dup:{}}; const UNDO=[];
 function eRoot(k){ let g=0; while(E.root[k]!==undefined && E.root[k]!==k && g++<10000) k=E.root[k]; return k; }
 function hhmm(ms){ const d=new Date(ms); return String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'); }
 function buildEntries(){
@@ -875,7 +1114,7 @@ function buildEntries(){
   const order=ent.map((x,i)=>i).sort((a,b)=>ent[a].t0-ent[b].t0), remap=new Int32Array(ent.length); order.forEach((o,ni)=>remap[o]=ni);
   for(let i=0;i<n;i++) if(eIdx[i]>=0) eIdx[i]=remap[eIdx[i]];
   S.ent=order.map(o=>ent[o]); S.eIdx=eIdx; S.entMap=new Map(S.ent.map((x,i)=>[x.id,i]));
-  S.ent.forEach(x=>{ x.tD=0; x.tU=0; }); computeOff();
+  applyDups(); S.ent.forEach(x=>{ x.tD=0; x.tU=0; }); computeOff();
   { const dd=S.data, br=dd.brk, ds=dd.dist, un=dd.und; for(let i=1;i<n;i++){ const e=eIdx[i]; if(e>=0 && eIdx[i-1]===e && !br[i]){ S.ent[e].tD+=ds[i]; S.ent[e].tU+=un[i]; } } }
   if(!E.ov) E.ov={}; for(const id of Object.keys(E.ov)) if(!S.entMap.has(id)) delete E.ov[id];
   for(const id of [...E.off]) if(!S.entMap.has(id) && !(id.startsWith('m:')&&manById(id.slice(2)))) E.off.delete(id);
@@ -891,8 +1130,8 @@ function entLabel(en){
   if(E.cuts[en.r] && E.cuts[en.r].length && isFinite(en.t0)) s+=` <span class="muted">${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</span>`;
   return s;
 }
-function snapshot(){ return JSON.stringify({root:E.root,cuts:E.cuts,off:[...E.off],boat:E.boat,man:E.man||[],ov:E.ov||{}}); }
-function restore(js){ const o=JSON.parse(js); E={root:o.root||{}, cuts:o.cuts||{}, off:new Set(o.off||[]), boat:o.boat||{}, man:o.man||[], ov:o.ov||{}}; }
+function snapshot(){ return JSON.stringify({root:E.root,cuts:E.cuts,off:[...E.off],boat:E.boat,man:E.man||[],ov:E.ov||{},dup:E.dup||{}}); }
+function restore(js){ const o=JSON.parse(js); E={root:o.root||{}, cuts:o.cuts||{}, off:new Set(o.off||[]), boat:o.boat||{}, man:o.man||[], ov:o.ov||{}, dup:o.dup||{}}; }
 function editOp(fn, structural=true){
   UNDO.push(snapshot()); if(UNDO.length>100) UNDO.shift();
   fn();
@@ -920,11 +1159,14 @@ function updateEditUI(){
   $('btnMerge').textContent = k>=2?`Merge ${k}`:'Merge'; $('selBoat').disabled=!k||!BOATS.list.length;
   $('btnSelAll').textContent = (S.rows&&S.rows.length&&S.rows.every(r=>S.sel.has(r.x.id)))?'Select none':'Select all';
   $('selInfo').textContent = k? `${k} selected` : '';
-  $('btnResetEdits').disabled = !Object.keys(E.root).length && !Object.keys(E.cuts).length && !E.off.size && !Object.keys(E.boat).length && !(E.man||[]).length && !Object.keys(E.ov||{}).length;
+  $('btnResetEdits').disabled = !Object.keys(E.root).length && !Object.keys(E.cuts).length && !E.off.size && !Object.keys(E.boat).length && !(E.man||[]).length && !Object.keys(E.ov||{}).length && !Object.keys(E.dup||{}).length;
 }
 $('btnEdit').onclick=()=>{ S.editing=!S.editing; if(!S.editing){ S.sel.clear(); closeSplit(); } renderTable(); };
+$('dupOnly').onclick=()=>{ S.dupOnly=!S.dupOnly; renderTable(); };
+$('dupAll').onclick=()=>{ const L=S.dupTodo||[]; if(!L.length) return; const k=new Set(L.map(p=>p.key)).size; editOp(()=>{ if(!E.dup) E.dup={}; for(const p of L) E.dup[p.key]=p.sug; }); renderBoats(); toast(`${k} double recording${k===1?'':'s'} left out of the totals (Undo is under Edit)`); };
+$('tvDup').onclick=e=>{ if(dupClick(e)) tvDupDraw(); };
 $('btnUndo').onclick=()=>{ if(!UNDO.length) return; restore(UNDO.pop()); S.sel.clear(); closeSplit(); buildEntries(); saveEdits(); applyFilters(false); };
-$('btnResetEdits').onclick=()=>{ editOp(()=>{ E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{}}; }); closeSplit(); toast('All day edits cleared (Undo brings them back)'); };
+$('btnResetEdits').onclick=()=>{ editOp(()=>{ E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{},dup:{}}; }); closeSplit(); toast('All day edits cleared (Undo brings them back)'); };
 $('btnMerge').onclick=()=>{
   const sel=[...S.sel].map(id=>S.ent[S.entMap.get(id)]).filter(Boolean); if(sel.length<2) return;
   const lo=Math.min(...sel.map(x=>x.t0)), hi=Math.max(...sel.map(x=>x.t1));
@@ -1276,7 +1518,7 @@ function openPick(field){
   else { const s=V.scale; pkCenter([yToLat((V.oy+H/2)/s), xToLon((V.ox+W/2)/s)], s); }
   pkDraw();
 }
-function pkZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**23,PK.V.scale*fz)); fz=ns/PK.V.scale; PK.V.ox=(PK.V.ox+px)*fz-px; PK.V.oy=(PK.V.oy+py)*fz-py; PK.V.scale=ns; pkDraw(); }
+function pkZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**25,PK.V.scale*fz)); fz=ns/PK.V.scale; PK.V.ox=(PK.V.ox+px)*fz-px; PK.V.oy=(PK.V.oy+py)*fz-py; PK.V.scale=ns; pkDraw(); }
 { const ptr=new Map(); let st=null, pin=null, mv=false;
   pkc.addEventListener('pointerdown',e=>{ pkc.setPointerCapture(e.pointerId); ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY}); mv=false;
     if(ptr.size===2){ const [a,b]=[...ptr.values()]; pin={d:Math.hypot(a.x-b.x,a.y-b.y),s:PK.V.scale,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; st=null; return; }
@@ -1336,6 +1578,8 @@ function tvResize(){ const r=tvc.parentElement.getBoundingClientRect(); TV.W=r.w
 function tvFit(P){ if(!P.length) return; let x0=9,y0=9,x1=-9,y1=-9; for(const p of P){ const x=lonToX(p[1]), y=latToY(p[0]); if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y; }
   const pad=36, w=Math.max(x1-x0,1e-7), h=Math.max(y1-y0,1e-7); let s=Math.min((TV.W-2*pad)/w,(TV.H-2*pad)/h); s=Math.max(512,Math.min(s,2**21));
   TV.V.scale=s; TV.V.ox=(x0+x1)/2*s-TV.W/2; TV.V.oy=(y0+y1)/2*s-TV.H/2; }
+function tvDupDraw(){ const i=TV.opt&&TV.opt.ent; $('tvDup').innerHTML= i!=null&&S.ent[i]&&!S.offArr[i] ? dupPanel(i,S.ent[i]) : ''; if(i!=null&&S.ent[i]) tvInfoDay(S.ent[i],i); tvDraw(); }
+function tvInfoDay(en){ const s=$('tvInfo').querySelectorAll('b'); if(s.length>1){ s[0].textContent=(en.dist/NM).toFixed(1)+' NM'; s[1].textContent=(en.dur/3600).toFixed(1)+' h'; } }
 function openTrackView(x){
   let P=[], title, info;
   if(x.man){ const m=x.man; TV.opt={man:m.id};
@@ -1352,9 +1596,9 @@ function openTrackView(x){
       +(isFinite(en.t0)?`<span>Logged <b>${hhmm(en.t0+en.off)}–${hhmm(en.t1+en.off)}</b> local</span>`:'');
   }
   $('tvTitle').innerHTML=title; $('tvInfo').innerHTML=info;
-  $('dlgTrack').classList.add('show'); tvResize(); tvFit(P); tvDraw();
+  $('tvDup').innerHTML= TV.opt.ent!=null&&!S.offArr[TV.opt.ent] ? dupPanel(TV.opt.ent,S.ent[TV.opt.ent]) : ''; $('dlgTrack').classList.add('show'); tvResize(); tvFit(P); tvDraw();
 }
-function tvZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**23,TV.V.scale*fz)); fz=ns/TV.V.scale; TV.V.ox=(TV.V.ox+px)*fz-px; TV.V.oy=(TV.V.oy+py)*fz-py; TV.V.scale=ns; tvDraw(); }
+function tvZoom(px,py,fz){ const ns=Math.max(256,Math.min(2**25,TV.V.scale*fz)); fz=ns/TV.V.scale; TV.V.ox=(TV.V.ox+px)*fz-px; TV.V.oy=(TV.V.oy+py)*fz-py; TV.V.scale=ns; tvDraw(); }
 { const ptr=new Map(); let st=null, pin=null;
   tvc.addEventListener('pointerdown',e=>{ tvc.setPointerCapture(e.pointerId); ptr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
     if(ptr.size===2){ const [a,b]=[...ptr.values()]; pin={d:Math.hypot(a.x-b.x,a.y-b.y),s:TV.V.scale,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; st=null; return; }
@@ -1380,7 +1624,7 @@ $('btnLogSave').onclick=async()=>{
   try{
     const json={app:'track-viewer-logbook', version:1, created:new Date().toISOString(), meta:S.meta, n:S.n, edits:JSON.parse(snapshot()), boats:BOATS, minH:MINH};
     const files={'logbook.json':[new TextEncoder().encode(JSON.stringify(json)),{level:6}]};
-    for(const k in LB_ARR){ const a=S.data[k]; files[k+'.bin']=[new Uint8Array(a.buffer,a.byteOffset,a.byteLength),{level:k==='t'||k==='brk'?6:3}]; }
+    for(const k in LB_ARR){ const a=S.raw[k]||S.data[k]; files[k+'.bin']=[new Uint8Array(a.buffer,a.byteOffset,a.byteLength),{level:k==='t'||k==='brk'?6:3}]; }
     const zipped=fflate.zipSync(files);
     btn.textContent='Saving…';
     S.lastHow=await saveFile(`logbook-${new Date().toISOString().slice(0,10)}.zip`, new Blob([zipped]));
@@ -1584,17 +1828,17 @@ function loadFiles(files){
     if(m.type==='progress'){ setLoader('busy', `${esc(S.fileName)} · ${(size/1048576).toFixed(0)} MB<br>${m.n.toLocaleString()} points so far`, m.p); }
     else if(m.type==='done'){ w.terminate();
       if(!m.n){ setLoader('error','No track points (&lt;trkpt&gt;) were found in that file. Is it a GPX track?'); return; }
-      ingest(m, {name:S.fileName, size, when:Date.now()}); saveCache(m, {name:S.fileName,size,when:Date.now()}); }
+      const meta={name:S.fileName, size, when:Date.now(), trk:m.trk}; ingest(m, meta); saveCache(m, meta); }
   };
   w.onerror=e=>{ setLoader('error', 'Parsing failed: '+esc(e.message||'unknown error')+'. If this is a phone, the file may be too large for its memory — try a computer.'); };
   w.postMessage({files:[...files]});
 }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function ingest(m, meta, editsJs){
-  S.data={lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und}; S.n=m.n; S.pass=new Uint8Array(m.n);
+  S.data={lat:m.lat,lon:m.lon,t:m.t,brk:m.brk,mx:m.mx,my:m.my,dist:m.dist,und:m.und}; S.raw={dist:m.dist,und:m.und}; S.n=m.n; S.pass=new Uint8Array(m.n); S.pairs=null; S.dupE=null; S.dupPt=null; S.dupOnly=false;
   S.filt=emptyFilt(); S.box=null;
-  S.meta=meta; E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{}}; UNDO.length=0; S.sel.clear();
-  buildDays(); computeDayTotals(); buildEntries();
+  S.meta=meta; E={root:{},cuts:{},off:new Set(),boat:{},man:[],ov:{},dup:{}}; UNDO.length=0; S.sel.clear();
+  buildDays(); computeDayTotals(); findRecordings(); buildEntries(); buildTrips();
   if(editsJs){ restore(editsJs); buildEntries(); migrateOff(); saveEdits(); }
   else loadEdits().then(js=>{ if(js){ restore(js); buildEntries(); if(migrateOff()) saveEdits(); applyFilters(false); renderBoats(); } });
   const first=S.days[0], last=S.days[S.days.length-1];
@@ -1615,13 +1859,13 @@ async function checkCache(){ try{ const db=await idb(); const tx=db.transaction(
 
 new ResizeObserver(()=>{ resize(); }).observe(box);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw());
-resize();
+resize(); setBase(BASE);
 // initial view: Mediterranean
 setTimeout(()=>{ fitBounds(lonToX(-6),latToY(46),lonToX(36),latToY(30),10); },0);
 
 checkCache();
 // test hook: lets automated checks reach internal state (not used by the page itself)
-window.__tv={ get E(){return E;}, set E(v){E=v;}, get S(){return S;}, get BOATS(){return BOATS;}, set BOATS(v){BOATS=v;}, get LAKES(){return LAKES;}, GLBOX, USBOX,
+window.__tv={ get E(){return E;}, set E(v){E=v;}, get S(){return S;}, get BOATS(){return BOATS;}, set BOATS(v){BOATS=v;}, get LAKES(){return LAKES;}, GLBOX, USBOX, V, selectTrip, stepTrip, setBase, TILES, render,
   applyFilters, seaData, seaForBoat, estimateBoat, migrateApplicant, migrateOff, buildCoast, coastNear, rayHits, lonToX, latToY, xToLon, yToLat, fitBounds, emptyFilt };
 })();
 </script>
