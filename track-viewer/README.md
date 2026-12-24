@@ -40,10 +40,32 @@ Drag to move, and scroll or pinch to zoom. The ⤢ button fits all tracks. Choos
 |---|---|
 | Map + sea marks | Rivers, canals, harbors, towns, buoys and lights. Sea marks appear when you zoom in |
 | Satellite | Coast and anchorages, to about 10 meters detail. Too coarse for single docks |
+| US waters (NOAA) | Depths, buoys, bridges and the Intracoastal Waterway in the US. See [US waters](#us-waters) |
 | Sea depth (Europe) | The shape of the sea floor, without depth numbers |
 | Simple (offline) | Working without internet |
 
 Without internet the viewer shows the simple map by itself.
+
+### US waters
+
+<img src="screens/us-waters.png" width="800" alt="The waterway near Stuart, Florida: blue depth colors, depth numbers, numbered red and green markers, and an invented trip">
+
+This map draws the official NOAA chart data in a simple style. Depths and bridge heights are in feet. It shows more as you zoom in:
+
+| Zoom | You see |
+|---|---|
+| Far out | Coast and depth colors |
+| A stretch of coast | Towns and the marked waterway route |
+| A few miles | Red and green markers, depth lines, and bridge heights. **Opens** marks an opening bridge |
+| One inlet or harbor | Marker numbers, lights, single depths, dredged channels and place names |
+| Close in | Bridge names, light signals and charted anchorages |
+
+- **Depth** is measured from NOAA's chart level, about the average low tide. **Bridge heights** are rounded down, and
+  opening bridges show the height when closed.
+- **Depth not detailed** means that the chart gives only a wide range there, such as 0–18 ft. Zoom in for more.
+- **Only red and green markers and lights are drawn.** Wrecks, rocks, warning areas and other marks are left out.
+- **Outside the US**, zoomed far out, and on rivers NOAA does not chart, such as the Illinois River, you see the normal map.
+- Areas you have looked at are kept in this browser for up to 30 days, so they open faster next time.
 
 > The map is for looking back at old trips. It is not for navigation.
 
@@ -205,6 +227,8 @@ A logbook file holds your positions and personal details. Share it only with peo
   [What counts as a day](#what-counts-as-a-day).
 - **Anchor watch:** a recording of 1 hour or more that stayed within 0.1 NM of one spot for at least 85% of the time. The
   marker does not change any totals.
+- **Open in Navily:** tap an anchor or a night stop to get this link. It opens the place on Navily's website in a new tab.
+  Navily gets that position only when you tap the link.
 - **Night stop:** the boat was between two trips at 3 in the morning, local time, and no anchor watch covers that stay.
 - **Local time:** worked out from the longitude, so it can differ from the clock ashore, for example in summer time.
 
@@ -213,6 +237,7 @@ A logbook file holds your positions and personal details. Share it only with peo
 | You see | Try this |
 |---|---|
 | "The detailed map can't be reached" | Check the internet connection. The simple map works without it |
+| "NOAA's chart service can't be reached" | Check the internet connection, or try again later. The viewer shows another map meanwhile |
 | **Map + sea marks** can't be chosen | You opened `index.html` from a folder. Use the web address at the top of this page |
 | Trips have no names | The logbook was saved before December 2026, or the GPX file has none. Load the same GPX file once more, with the same file name; your changes stay |
 | A day has too many hours | Look for **Recorded twice**, or correct the day with ✎ |
@@ -228,6 +253,7 @@ No build step: copy the folder to a web server, or open `index.html` from the fo
 | `index.html` | The whole app |
 | `data/land.topo.js` | Land, islands and lakes from [Natural Earth](https://www.naturalearthdata.com/), public domain |
 | `data/cg719s.js` | The blank CG-719S, edition 12/25, a US government document |
+| `lib/noaa-chart.js` | Loads and draws the US waters map |
 | `lib/` | fflate, pdf-lib and topojson-client. [Licenses](lib/LICENSES.md) |
 
 The detailed maps are loaded from these services. Keep their credits visible on the map:
@@ -237,4 +263,5 @@ The detailed maps are loaded from these services. Keep their credits visible on 
 | Map | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). For normal viewing only, not for bulk downloads |
 | Sea marks | [OpenSeaMap](https://www.openseamap.org/) |
 | Satellite | [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH. Free for non-commercial use only |
+| US waters | [NOAA ENC Direct to GIS](https://encdirect.noaa.gov/), US government data. Not for navigation |
 | Sea depth | [EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry) |
