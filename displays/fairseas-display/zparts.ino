@@ -159,4 +159,5 @@ void handleShot() {
 void allocLists() {
   AL = psNew<Alert>(NAL); ALM = psNew<AlMem>(NALM); skNotes = psNew<Alert>(SK_NOTES); MSG = psNew<Msg>(NMSG);
   anTrkLa = psNew<double>(AN_TRK); anTrkLo = psNew<double>(AN_TRK); anTrkHd = psNew<float>(AN_TRK);
+  spc.px = psNew<float>(SP_CAP); spc.py = psNew<float>(SP_CAP); spc.bx = psNew<float>(SP_BUF); spc.by = psNew<float>(SP_BUF); spc.bd = psNew<float>(SP_BUF); spc.bs = psNew<float>(SP_BUF);
 }

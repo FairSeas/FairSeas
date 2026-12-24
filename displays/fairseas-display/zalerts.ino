@@ -61,6 +61,8 @@ const uint32_t AL_FLAP_MS = 120000UL;
 // the words for "it's over"
 String alEndWords(const AlMem &m) {
   if (m.src == AS_LINK) return !strcmp(m.key, "local.anchorpi") ? "Anchor watch: Pi back" : "Data from the Pi again";
+  if (!strcmp(m.key, "local.ancspot")) return spAns == 3 ? "Anchor mark moved" : spAns == 2 ? "Anchor mark kept" : "Anchor suggestion taken back";
+  if (!strcmp(m.key, "local.ancunsure")) return "Anchor mark check over";
   if (m.src == AS_ANCHOR) return !strcmp(m.key, "local.anchorgps") ? "Anchor watch: GPS back" : "Anchor: back inside the circle";
   if (m.src == AS_BOAT) return !strcmp(m.key, "local.boat") ? "No boat coming closer any more" : !strcmp(m.key, "local.boatais") ? "Boats close by: followed again" : "Boat note over";
   if (m.src == AS_SHALLOW) return "Depth back to normal";
@@ -82,12 +84,12 @@ AlMem *alMem(const char *key, bool create) {
 // alarm sounds at once, a silenced alarm that drops to a watch shows in the lane again.
 bool alSilenced(const Alert &a) {
   if (a.src == AS_REEF && a.lvl >= AL_ALARM) return reefMuteLeftMs() > 0;   // reef alarm mute is shared (sync.ino)
-  if (a.src == AS_ANCHOR || (a.src == AS_BOAT && a.lvl >= AL_ALARM)) return anMuteUntil && (int32_t)(millis() - anMuteUntil) < 0;   // one Silence for both, shared (sync.ino)
+  if ((a.src == AS_ANCHOR || a.src == AS_BOAT) && a.lvl >= AL_ALARM) return anMuteUntil && (int32_t)(millis() - anMuteUntil) < 0;   // one Silence for both, shared (sync.ino)
   AlMem *m = alMem(a.key, false); return m && m->silUntil && (int32_t)(millis() - m->silUntil) < 0 && a.lvl == m->silLvl;
 }
 uint32_t alSilenceLeft(const Alert &a) {
   if (a.src == AS_REEF && a.lvl >= AL_ALARM) return reefMuteLeftMs();
-  if (a.src == AS_ANCHOR || (a.src == AS_BOAT && a.lvl >= AL_ALARM)) return anMuteUntil ? (uint32_t)max((int32_t)0, (int32_t)(anMuteUntil - millis())) : 0;
+  if ((a.src == AS_ANCHOR || a.src == AS_BOAT) && a.lvl >= AL_ALARM) return anMuteUntil ? (uint32_t)max((int32_t)0, (int32_t)(anMuteUntil - millis())) : 0;
   AlMem *m = alMem(a.key, false); return m && m->silUntil ? (uint32_t)max((int32_t)0, (int32_t)(m->silUntil - millis())) : 0;
 }
 void alSilence(const Alert &a) {
@@ -104,6 +106,7 @@ int alRank(const Alert &a) {   // a silenced watch / forecast is hidden (ALERTS 
 }
 int alCls(const Alert &a) {   // importance of the kind of alert within one level
   if (a.src == AS_REEF) return 1;
+  if (a.src == AS_ANCHOR && a.lvl < AL_ALARM) return 1;   // a suggestion, no hurry
   if (a.src == AS_LINK || a.src == AS_BOAT) return 2;   // the own anchor alarm goes before another boat
   if (a.src == AS_SK && strstr(a.key, "twin")) return 0;   // port vs starboard comparisons: context, not the cause
   return 3;
@@ -152,6 +155,15 @@ void alertsCollect() {
     strlcpy(a.cause, "Dragging?", sizeof a.cause); strlcpy(a.big, d.c_str(), sizeof a.big);
     snprintf(a.detail, sizeof a.detail, gpsOk() ? "outside %s %s circle" : "no GPS: last distance, %s %s", radTxt(cfg.aRad).c_str(), huName());
     strlcpy(a.act1, "Check position", sizeof a.act1); strlcpy(a.act2, "Start engine if needed", sizeof a.act2);
+  }
+  if (spOn && cfg.anchorOn && !anDragOn() && wantsMonitor()) {   // a better spot for the mark, from the swing (item 303)
+    Alert &a = alNew("local.ancspot", AS_ANCHOR, AL_WATCH);
+    float x, y; anchorXY(spLa, spLo, x, y); String d = radTxt(hypotf(x, y)) + " " + huName() + " " + dir8(fmodf(atan2f(x, y) * RAD_TO_DEG + 360, 360));
+    snprintf(a.title, sizeof a.title, "Adjust anchor location: %s", d.c_str()); strlcpy(a.cause, "Adjust anchor location", sizeof a.cause); strlcpy(a.detail, d.c_str(), sizeof a.detail);
+  }
+  if (spotUnsure() && wantsMonitor()) {
+    Alert &a = alNew("local.ancunsure", AS_ANCHOR, AL_FORECAST);
+    snprintf(a.title, sizeof a.title, "Anchor mark not checked: %s", spWhy == SW_SWING ? "too little swing" : "no clear circle"); strlcpy(a.cause, "Anchor mark not checked", sizeof a.cause); strlcpy(a.detail, "The drag alarm works as usual", sizeof a.detail);
   }
   // GPS lost while the anchor is down (item 63): the drag alarm can't see the boat any more
   if (anNoGpsOn() && cfg.anchorOn && wantsMonitor()) {
@@ -253,11 +265,17 @@ int alFullIdx() {
 }
 int alFullPage(const Alert &a) { return a.src == AS_ANCHOR || a.src == AS_BOAT ? P_ANCHOR : P_DEPTH; }
 bool alFullHere() { int f = alFullIdx(); return f >= 0 && page == alFullPage(AL[f]); }
-const Btn B_FULL_SIL{344, 418, 116, 46};
-const Btn B_FULL_DIS{222, 418, 116, 46};   // boat alarm only
+const Btn B_FULL_SIL{348, 418, 116, 46};   // the same gap on the right as above and below (item 296)
+const Btn B_FULL_DIS{226, 418, 116, 46};   // boat alarm only
 int alEmergIdx() { for (int i = 0; i < nAL; i++) if (AL[i].lvl == AL_EMERG && !alSilenced(AL[i])) return i; return -1; }
 // the lane: the first alert that isn't taking the whole screen; -2 = green confirmation; -1 = nothing (page dots)
+const Btn B_SP_MOVE{288, 420, 84, 42}, B_SP_KEEP{378, 420, 84, 42};
+bool alSpotStrip(const Alert &a) { return page == P_ANCHOR && !strcmp(a.key, "local.ancspot"); }
 int alLaneIdx() {
+  if (page == P_ANCHOR && spOn) {   // Move / Keep go before other advice here, never before an alarm
+    int s = -1; for (int i = 0; i < nAL; i++) { if (AL[i].lvl >= AL_ALARM) { s = -1; break; } if (alSpotStrip(AL[i]) && !alSilenced(AL[i])) s = i; }
+    if (s >= 0) return s;
+  }
   for (int i = 0; i < nAL; i++) if (AL[i].lvl <= AL_WATCH ? !alSilenced(AL[i]) : alSilenced(AL[i])) return i;   // hidden watches: list only
   return alGreenOn() ? -2 : -1;
 }
@@ -422,6 +440,13 @@ bool alertsDrawLane() {
   }
   const Alert &a = AL[li];
   int others = nAL - 1; bool badge = others > 0;
+  if (alSpotStrip(a)) {   // answered here, where the suggested circle shows
+    cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(0x241a3d)); alRRect(LN_X, LN_Y, LN_W, LN_H, 12, SPOT_C, 2);
+    txt(F_PRES, 0xffffff, 28, 438, "Adjust anchor location"); txt(F_SUB, 0xd9c8ff, 28, 460, String(a.detail) + (badge ? " \xC2\xB7 +" + String(others) + " more" : String("")));
+    cv->fillRoundRect(B_SP_MOVE.x, B_SP_MOVE.y, B_SP_MOVE.w, B_SP_MOVE.h, 9, C(SPOT_C)); txt(F_PRES, 0x160d2b, B_SP_MOVE.x + B_SP_MOVE.w / 2, B_SP_MOVE.y + 29, "Move", 1);
+    alRRect(B_SP_KEEP.x, B_SP_KEEP.y, B_SP_KEEP.w, B_SP_KEEP.h, 9, SPOT_C, 2); txt(F_PRES, 0xffffff, B_SP_KEEP.x + B_SP_KEEP.w / 2, B_SP_KEEP.y + 29, "Keep", 1);
+    return true;
+  }
   bool anyAlarm = false; for (int i = 0; i < nAL; i++) if (i != li && AL[i].lvl >= AL_ALARM) anyAlarm = true;
   bool sil = a.lvl >= AL_ALARM;   // only a silenced alarm reaches the lane
   int maxw = badge ? 290 : 360;
@@ -463,6 +488,7 @@ bool alertsLaneTap(int x, int y) {
   int li = alLaneIdx(); if (li == -1) return false;
   if (li == -2) return true;   // green: nothing to open
   const Alert &a = AL[li]; bool badge = nAL > 1;
+  if (alSpotStrip(a)) { if (B_SP_MOVE.hit(x, y)) spotAnswer(true); else if (B_SP_KEEP.hit(x, y)) spotAnswer(false); return true; }
   if (badge && B_LN_BADGE.hit(x, y + 0)) { alListOpen = true; render(); return true; }
   if (a.src == AS_REEF && a.lvl == AL_WATCH && alLaneDoneBtn(badge).hit(x, y)) {
     reefDone(); alGreenSet(String("Sail plan saved: ") + SAIL_NAME[cfg.sail] + " \xC2\xB7 genoa " + GENOA_TXT[cfg.sail]); render(); return true;

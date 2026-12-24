@@ -83,7 +83,7 @@ void loadConfig() {
   cfg.aAhead = constrain(prefs.getInt("aAhead", 0), 0, 100);
   cfg.aRode = prefs.getFloat("aRode", NAN); if (isnan(cfg.aRode) || lroundf(cfg.aRode) != cfg.aAhead) cfg.aRode = cfg.aAhead;
   cfg.aBow = prefs.getFloat("aBow", 1.524f); cfg.aGps = prefs.getFloat("aGps", 1.829f); cfg.aMarg = prefs.getFloat("aMarg", 4.572f); cfg.aFrom = prefs.getInt("aFrom", 1) ? 1 : 0;
-  cfg.aHdg = prefs.getFloat("aHdg", NAN);
+  cfg.aHdg = prefs.getFloat("aHdg", NAN); cfg.aSpot = prefs.getInt("aSpot", 0) ? 1 : 0;
   cfg.dname = prefs.getString("dname", "");
   cfg.sail = constrain(prefs.getInt("sail", 0), 0, 5);
   cfg.apView = prefs.getInt("apView", 0) ? 1 : 0;
@@ -145,6 +145,7 @@ void saveConfigNow() {
   if (cfg.aBow != lastSaved.aBow) { prefs.putFloat("aBow", cfg.aBow); n++; }
   if (cfg.aGps != lastSaved.aGps) { prefs.putFloat("aGps", cfg.aGps); n++; }
   if (cfg.aMarg != lastSaved.aMarg) { prefs.putFloat("aMarg", cfg.aMarg); n++; }
+  if (cfg.aSpot != lastSaved.aSpot) { prefs.putInt("aSpot", cfg.aSpot); n++; }
   if (cfg.aFrom != lastSaved.aFrom) { prefs.putInt("aFrom", cfg.aFrom); n++; }
   if (!(cfg.aHdg == lastSaved.aHdg) && !(isnan(cfg.aHdg) && isnan(lastSaved.aHdg))) { prefs.putFloat("aHdg", cfg.aHdg); n++; }
   if (rec != lastRecent) { prefs.putString("recent", rec); n++; }

@@ -8,12 +8,15 @@
 // state. The newest message wins. Screens, role, colors and brightness stay per display.
 //   $PFSUN,<from>,<seq>,<locked 0/1>,<temp>,<wind>,<rain>,<visibility>,<depth>,<speed>,<position format>*cs
 //   Units and the units lock (items 224, 225), sent the same way. Displays with older firmware ignore it.
+//   $PFSSP,<from>,<seq>,<1 suggested | 2 kept | 3 moved>,<lat x1e7>,<lon x1e7>,<swing radius dm>,<mark lat x1e7>,<mark lon x1e7>*cs
+//   "Adjust anchor location" (item 303): the same suggestion on every display, answered once. Older firmware ignores it.
 const int SYNC_PORT = 1458;
 WiFiUDP syncUdp; bool syncUp = false;
 char syncId[8] = "";
 uint32_t syncSeq = 0, syncSig = 0, syncAskAt = 0;
 bool syncAsked = false;
 uint32_t syncResendAt = 0; char syncResend[160] = "";
+uint32_t spotResendAt = 0; char spotResend[112] = "";
 uint32_t unitSig = 0, unitResendAt = 0; char unitResend[64] = "";
 
 uint32_t syncSignature() {   // changes whenever any synced value changes
@@ -104,6 +107,11 @@ void syncBoat(char **f, int n) {
   if (nearGot == (1 << cnt) - 1) { memcpy(nearB, nearNew, sizeof nearB); nearN = cnt; nearAt = millis() | 1; }   // all there: show them
 }
 int nearCount() { return nearAt && millis() - nearAt < 20000 ? nearN : 0; }
+void syncSendSpot(int st, double la, double lo, float r, double mLa, double mLo) {
+  snprintf(spotResend, sizeof spotResend, "PFSSP,%s,%lu,%d,%ld,%ld,%d,%ld,%ld", syncId, (unsigned long)++syncSeq, st, (long)llround(la * 1e7), (long)llround(lo * 1e7),
+           (int)lroundf(r * 10), (long)llround(mLa * 1e7), (long)llround(mLo * 1e7));
+  syncSendLine(spotResend); spotResendAt = (millis() + 200) | 1;   // UDP can drop: send twice
+}
 void syncSendSilence() {
   snprintf(silResend, sizeof silResend, "PFSAS,%s,%lu,120", syncId, (unsigned long)++syncSeq);
   syncSendLine(silResend); silResendAt = (millis() + 200) | 1; Serial.println("Silence sent to the Pi and the other displays");
@@ -155,6 +163,8 @@ void syncApply(char **f, int n) {   // $PFSSY, from, seq, sail, reef, mute s, sh
   if (n >= 14) {   // anchor watch
     int on = atoi(f[8]) ? 1 : 0; double la = atol(f[9]) / 1e7, lo = atol(f[10]) / 1e7; int h10 = atoi(f[13]);
     bool moved = on && (!cfg.anchorOn || fabs(la - cfg.aLat) > 1e-6 || fabs(lo - cfg.aLon) > 1e-6);
+    if (on && !cfg.anchorOn) spotReset();   // dropped on another display: a new anchoring
+    else if (moved || !on) spOff();
     cfg.anchorOn = on;
     if (on) { cfg.aLat = la; cfg.aLon = lo; cfg.aHdg = h10 < 0 ? NAN : h10 / 10.0f; }
     { int r = constrain(atoi(f[11]), 10, 150); if (lroundf(cfg.aRad) != r) cfg.aRad = r; }   // sent in whole metres
@@ -181,6 +191,7 @@ void syncPoll() {
   if (syncResendAt && (int32_t)(millis() - syncResendAt) >= 0) { syncResendAt = 0; syncSendLine(syncResend); }
   if (unitResendAt && (int32_t)(millis() - unitResendAt) >= 0) { unitResendAt = 0; syncSendLine(unitResend); }
   if (silResendAt && (int32_t)(millis() - silResendAt) >= 0) { silResendAt = 0; syncSendLine(silResend); }
+  if (spotResendAt && (int32_t)(millis() - spotResendAt) >= 0) { spotResendAt = 0; syncSendLine(spotResend); }
   if (disResendAt && (int32_t)(millis() - disResendAt) >= 0) { disResendAt = 0; syncSendLine(disResend); }
   for (int k = 0; k < 4; k++) {   // a few packets per loop
     int len = syncUdp.parsePacket(); if (len <= 0) break;
@@ -199,6 +210,7 @@ void syncPoll() {
     else if (!strcmp(f[0], "$PFSAX")) syncExtra(f, n);
     else if (!strcmp(f[0], "$PFSAB")) syncBoat(f, n);
     else if (!strcmp(f[0], "$PFSAS")) syncSilence(f, n);
+    else if (!strcmp(f[0], "$PFSSP") && n >= 9) spotFromSync(atoi(f[3]), atol(f[4]) / 1e7, atol(f[5]) / 1e7, atoi(f[6]) / 10.0f, atol(f[7]) / 1e7, atol(f[8]) / 1e7);
   }
   uint32_t s = syncSignature();
   if (s != syncSig) { syncSig = s; syncSendState("changed here"); }

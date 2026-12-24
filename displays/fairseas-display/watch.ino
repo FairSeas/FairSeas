@@ -24,6 +24,11 @@ bool anPop = false; float anPopRad = 40; int anPopAhead = 0; uint32_t anPopAt = 
 float anDist = NAN, anBrg = NAN;                            // boat -> anchor, metres / degrees true
 
 void anchorTrackReset() { anTrkHead = anTrkN = 0; }
+// "Adjust anchor location" (item 303): the sums are in anchor_spot.h, the rest in spotPoll() below
+SpotCalc spc; bool spOn = false; double spLa = 0, spLo = 0, spLa0 = 0, spLo0 = 0; float spR = 0;   // spOn: a spot waits for Move / Keep
+uint32_t spT0 = 0, spNext = 0; SpotWhy spWhy = SW_NONE; int spAns = 0;   // spAns: how the last one ended, 0 withdrawn, 2 kept, 3 moved
+const uint32_t SPOT_C = 0xb58cff;   // the suggested spot's own colour
+
 void anchorAlarmClear() { anAlarm = false; anOutSince = anInSince = 0; anGpsLost = false; anNoGpsSince = 0; }
 bool anAsk = false; int anAskRode = 0; uint32_t anAskAt = 0; float anLastRode = 24.384f;   // "How much rode is out?" after a drop, in the shown unit
 void anchorPopClose() { anPop = anAsk = false; }
@@ -49,7 +54,7 @@ void offsetPos(double la, double lo, float m, float b, double &ola, double &olo)
 }
 void anchorMoveTo(double la, double lo) {
   double oLa, oLo; anchorPos(oLa, oLo);
-  cfg.aLat = la; cfg.aLon = lo; anchorAlarmClear(); saveConfig();
+  cfg.aLat = la; cfg.aLon = lo; anchorAlarmClear(); spOff(); saveConfig();
   Serial.printf("Anchor moved %.0f m\n", hypot((la - oLa) * 110540.0, (lo - oLo) * 111320.0 * cos(la * DEG_TO_RAD)));
 }
 // direction from the boat to the anchor: the bow (the boat lies to its chain), else into the wind
@@ -220,7 +225,57 @@ void anchorUpdate() {
     anOutSince = 0; if (!anInSince) anInSince = now;
     if (anAlarm && now - anInSince >= AN_IN_MS) { anAlarm = false; Serial.println("Anchor alarm cleared: back inside"); render(); }
   }
+  spotPoll();   // where the anchor really is, from the swing
 }
+// ---- Adjust anchor location (item 303, 22 Dec 2026): the track of this anchoring shows where the anchor really is.
+// The mark never moves by itself: the spot is shown on the ANCHOR screen and waits for Move or Keep. New ones only from
+// 07:00 to 23:00, so in the evening rather than in the middle of the night; never while the drag alarm is on. One that
+// waits is taken back when the drag alarm comes on or when the later track no longer fits it.
+uint32_t spotMs() { return millis(); }
+int spotHour() { time_t t = time(nullptr); if (t < 1700000000) return -1; struct tm lt; localtime_r(&t, &lt); return lt.tm_hour; }   // -1 = clock not set yet
+void spOff() { if (spOn) { spOn = false; spAns = 0; Serial.println("Anchor spot: suggestion taken back"); } }
+void spotReset() { spOff(); spc.reset(); spT0 = 0; spWhy = SW_NONE; cfg.aSpot = 0; }   // a new anchoring
+void spotRel(double la, double lo, float &x, float &y) { y = (la - spLa0) * 110540.0; x = (lo - spLo0) * 111320.0 * cos(spLa0 * DEG_TO_RAD); }
+float spotReach() { return cfg.aRad - cfg.aMarg; }
+void spotJudge() {
+  float x, y; if (spOn) { spotRel(spLa, spLo, x, y); if (!spc.still(x, y, spR, spotReach())) { spOff(); render(); } return; }
+  spotRel(cfg.aLat, cfg.aLon, x, y); spWhy = spc.judge(x, y, spotReach()); int h = spotHour();
+  Serial.printf("Anchor spot: %d points, %.0f deg, misfit %.1f m, radius %.0f m, verdict %d\n", spc.f.n, spc.f.deg, spc.f.off, spc.f.r, (int)spWhy);
+  if (spWhy != SW_OK || cfg.aSpot || anDragOn() || anNoGpsOn() || h < SP_FROM || h >= SP_TO || spotMs() - spT0 < SP_MIN) return;
+  spLa = spLa0 + spc.f.y / 110540.0; spLo = spLo0 + spc.f.x / (111320.0 * cos(spLa0 * DEG_TO_RAD)); spR = spc.f.r; spOn = true;
+  syncSendSpot(1, spLa, spLo, spR, cfg.aLat, cfg.aLon); Serial.println("Anchor spot: suggested"); render();
+}
+void spotPoll() {   // from anchorUpdate(), with the anchor down and a GPS position
+  if (!spc.bs || !wantsMonitor()) return;
+  uint32_t now = spotMs();
+  if (!spT0) { spT0 = now | 1; spNext = spT0 + SP_EVERY; spLa0 = gpsLa; spLo0 = gpsLo; }
+  float x, y; spotRel(gpsLa, gpsLo, x, y); spc.add(x, y);
+  if (anDragOn()) { if (spOn) { spOff(); render(); } spc.run = 0; }
+  if (!spc.busy && (int32_t)(now - spNext) >= 0) { spNext += SP_EVERY; if (!cfg.aSpot && !spc.start()) spWhy = SW_SWING; }
+  if (spc.step(40)) spotJudge();   // about 8 ms of work a time, a fit takes some 12 s
+}
+// at 22:00 with nothing suggested: say that the mark couldn't be checked, silently
+bool spotUnsure() { return cfg.anchorOn && !spOn && !cfg.aSpot && spT0 && spotMs() - spT0 >= SP_MIN && spotHour() == SP_TO - 1 && (spWhy == SW_SWING || spWhy == SW_ROUGH) && !anDragOn(); }
+void spotAnswer(bool move) {
+  if (!spOn) return;
+  double la = spLa, lo = spLo, mLa = cfg.aLat, mLo = cfg.aLon;
+  if (move) {
+    if (anDragOn() || !gpsOk()) return;
+    float a, b, x, y; anchorXY(gpsLa, gpsLo, a, b); anchorXY(la, lo, x, y);
+    if (hypotf(a - x, b - y) > cfg.aRad) { toast("The boat is outside that circle"); return; }
+  }
+  spOn = false; spAns = move ? 3 : 2; cfg.aSpot = 1;
+  if (move) anchorMoveTo(la, lo); else saveConfig();
+  syncSendSpot(spAns, la, lo, spR, mLa, mLo); Serial.printf("Anchor spot: %s\n", move ? "moved" : "kept"); render();
+}
+void spotFromSync(int st, double la, double lo, float r, double mLa, double mLo) {   // suggested or answered on another display
+  if (!cfg.anchorOn) return;
+  if (st == 1) {
+    if (spOn || cfg.aSpot || anDragOn() || !wantsMonitor() || fabs(mLa - cfg.aLat) > 1e-6 || fabs(mLo - cfg.aLon) > 1e-6) return;
+    spLa = la; spLo = lo; spR = r; spOn = true; render();
+  } else if ((st == 2 || st == 3) && !cfg.aSpot) { if (spOn) { spOn = false; spAns = st; } cfg.aSpot = 1; saveConfig(); render(); }
+}
+String spotText() { return !cfg.anchorOn ? "off" : spOn ? "suggested" : cfg.aSpot ? "answered" : spWhy == SW_SWING ? "too little swing" : spWhy == SW_ROUGH ? "no clear circle" : spWhy == SW_LONG ? "circle too large" : spWhy == SW_NEAR ? "mark is right" : spWhy == SW_OK ? "waits" : "no fit yet"; }
 // ---- the Pi as the main anchor watch (item 74). The heartbeat ($PFSAW, sync.ino) gives the Pi's verdict; while it
 // comes (within AN_PI_ALIVE_MS) and matches this display's anchor, that verdict is what shows and sounds; otherwise
 // this display's own check (anAlarm / anGpsLost, which always keeps running). No usable heartbeat for AN_PI_LOST_MS
@@ -530,6 +585,14 @@ void drawAnchorPage() {
     int w = textW(F_ILAB, s) + 16;
     cv->fillRoundRect(lroundf(lx) - w / 2, lroundf(ly) - 15, w, 30, 15, C(th().bg));
     txt(F_ILAB, ringC, lroundf(lx), lroundf(ly) + 8, s, 1); }
+  if (on && spT0 && spc.n > 1) {   // the whole stay, thin and dim: the arc shows where the anchor is (item 303)
+    float lx = NAN, ly = NAN; double cl = 111320.0 * cos(spLa0 * DEG_TO_RAD); uint32_t c = mix(th().bg, th().trend, spOn ? 0.7f : 0.38f);
+    for (int j = 0; j < spc.n; j++) {
+      float x, y, px, py; XY(spLa0 + spc.py[j] / 110540.0, spLo0 + spc.px[j] / cl, x, y); SP(x, y, px, py);
+      if (!isnan(lx)) { float d = hypotf(px - lx, py - ly); if (d < 2) continue; if (d < 90) tline(lx, ly, px, py, 1.5f, c); }
+      lx = px; ly = py;
+    }
+  }
   if (on || sail) {
     { float lx = NAN, ly = NAN; bool lOut = false;   // swing / sailing track: a solid line, oldest dimmer, newest full colour (no line across a jump)
       // drag alarm (item 78): the part outside the alarm circle is the drag line, thick and red
@@ -559,6 +622,11 @@ void drawAnchorPage() {
       cv->fillRoundRect(mx - w / 2, my - 14, w, 28, 14, C(th().bg));
       txt(F_ILAB, th().num, mx, my + 7, s, 1);
     }
+  }
+  if (on && spOn) {   // the suggested spot and its circle; the mark in use stays as it is until Move
+    float gx, gy, px, py; XY(spLa, spLo, gx, gy); SP(gx, gy, px, py);
+    for (int a = 0; a < 360; a += 9) { float x0, y0, x1, y1; polarPt(lroundf(px), lroundf(py), a, cfg.aRad * k, x0, y0); polarPt(lroundf(px), lroundf(py), a + 5, cfg.aRad * k, x1, y1); if (max(y0, y1) < AN_LBL_Y - 17) tline(x0, y0, x1, y1, 3, SPOT_C); }
+    tline(cx, ay, px, py, 2, SPOT_C); anchorIcon(lroundf(px), lroundf(py), SPOT_C, 1.0f);
   }
   for (int i = nNear - 1; i >= 0; i--) {   // boats close by, the nearest last; beyond the circle in the band outside it, like the own boat
     const NearBoat &b = nearB[i]; float x, y, px, py; XY(b.la, b.lo, x, y); SP(x, y, px, py);
@@ -614,6 +682,7 @@ void drawAnchorPage() {
   txt(F_ILAB, th().title, 400, AN_LBL_Y, dl, 1);
   uint32_t dc = !dOk ? th().nodata : al ? (blinkOn() ? th().alarm : th().alarmDim) : th().num;
   cbNum(dc, 400, dOk ? depthTxt(inst.depth.v) : String("--"), AN_COL_W, AN_NUM_SCALE);
+  if (!isnan(aDep) && !isnan(rode) && !alertsLaneActive()) txt(F_IDS, th().title, 386, AN_LBL_Y + 20, depthTxt(aDep) + " + " + String(hgtV(cfg.aBow), 1) + " bow", 1);   // what the scope is worked out with (item 294)
   if (cfg.alarmOn) bellIconSmall(400 + textW(F_ILAB, dl) / 2 + 14, AN_LBL_Y + 1, al && !blinkOn() ? th().alarmDim : th().alarm);   // beside the title
   // notices in the pill style of the other screens, in the ring below the anchor
   if (instNoData()) noDataPill();   // nothing arriving at all: same words and place (y 240) as the other screens
@@ -646,7 +715,7 @@ void drawAnchorAsk() {
   float m = rodeUnitToM(anAskRode), r = anchorAlarmAt(m), d = anchorDepth();
   if (isnan(r)) txt(F_PRES, 0xff8a80, 240, 294, "Shorter than the depth", 1);   // red only for this: the alarm distance below is plain information
   else txt(F_PRES, TXT, 240, 294, "Alarm at " + radTxt(cfg.aFrom ? r : cfg.aRad) + " " + huName(), 1);
-  txt(F_SUB, SUBT, 240, 324, isnan(d) ? String("No depth now") : "Depth " + depthTxt(d) + " " + huName() + (isnan(r) ? String("") : ", scope " + String((int)floorf(m / (d + cfg.aBow))) + ":1"), 1);
+  txt(F_SUB, SUBT, 240, 324, isnan(d) ? String("No depth now") : "Depth " + depthTxt(d) + " + " + String(hgtV(cfg.aBow), 1) + " " + huName() + " bow" + (isnan(r) ? String("") : ", scope " + String((int)floorf(m / (d + cfg.aBow))) + ":1"), 1);
   button(B_QLATER, "Later", false); button(B_QOK, "OK", true);
 }
 void anchorAskOpen() { anAsk = true; anPop = false; anAskRode = constrain(rodeMToUnit(anLastRode), 5, rodeMax()); anAskAt = millis(); }
@@ -750,12 +819,12 @@ bool anchorDrop() {
   if (inst.hdg.ok() && cfg.aGps > 0) offsetPos(gpsLa, gpsLo, cfg.aGps, inst.hdg.v, cfg.aLat, cfg.aLon);   // the anchor goes down at the bow
   if (cfg.aRode > 0) anLastRode = cfg.aRode;
   cfg.aRode = 0; cfg.aAhead = 0;   // not known yet: the question below. The alarm distance stays as it was until then
-  anchorTrackReset(); anchorAlarmClear();
+  anchorTrackReset(); anchorAlarmClear(); spotReset();
   Serial.printf("Anchor down, alarm %.0f m%s\n", cfg.aRad, inst.hdg.ok() ? "" : " (no heading: mark at the GPS)");
   toast("Anchor down \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName()); saveConfig(); return true;
 }
 void anchorRaise() {
-  cfg.anchorOn = 0; anchorAlarmClear(); anchorPopClose();   // the track goes on (sailing track on this screen)
+  cfg.anchorOn = 0; anchorAlarmClear(); anchorPopClose(); spOff();   // the track goes on (sailing track on this screen)
   Serial.println("Anchor up"); toast("Anchor up"); saveConfig();
 }
 bool anchorHold(int x, int y) {

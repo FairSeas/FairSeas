@@ -13,12 +13,16 @@ plugins and web pages for a cruising sailboat. New here? Start with the **[welco
 > **A supplement, not a replacement.** FairSeas is not intended to replace the boat's primary instruments, and is designed
 > not to interfere with them. If they disagree, trust the primary instruments, your own eyes and good seamanship.
 
+<a href="displays/anchor-watch/README.md"><img src="displays/anchor-watch/anchor-replay.gif" width="400" alt="A recorded night at anchor in 30 seconds on a FairSeas display, ending with the drag alarm"></a>
+
+*A real night at anchor in 30 seconds, until the anchor drags. [The story and the calibration](displays/anchor-watch/README.md).*
+
 See every screen in the **[display guide](displays/GUIDE.md)**, or design your own with the
 **[Marine Display Catalog](https://fairseas.github.io/marine-display-catalog/)**.
 
 | Part | What it is | Folder |
 |---|---|---|
-| Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [display guide](displays/GUIDE.md) |
+| Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [display guide](displays/GUIDE.md), [anchor watch](displays/anchor-watch/README.md) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
 | GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
 | Weather station | Wind, rain and air pressure from an Ecowitt WS85. Keeps wind on the displays at anchor with the boat's instruments off | [signalk-plugins](signalk-plugins/README.md#weather-station) |

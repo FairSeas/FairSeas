@@ -201,6 +201,7 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | `shallow_alarm`, `shallow_m` | Shallow alarm on or off, and its depth in meters |
 | `rot` | How far the picture is turned, in degrees |
 | `anchor_watch` | State of the anchor watch, `off` when it is not used |
+| `anchor_spot` | From 2026.12.22c, [Adjust anchor location](../GUIDE.md#adjust-anchor-location): `off`, `no fit yet`, `too little swing`, `no clear circle`, `circle too large`, `mark is right`, `waits`, `suggested` or `answered` |
 | `reset`, `restarts` | Why it last started, and the latest 6 starts with their time |
 | `unexpected_restarts` | Starts after a crash, a watchdog or low voltage. Planned restarts are not counted. Before version 2026.12.18 some were |
 | `sk_notes_dropped` | Signal K notifications it had no room for |

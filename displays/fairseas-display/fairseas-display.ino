@@ -39,6 +39,7 @@
 #include <HTTPUpdateServer.h>
 #include <Update.h>
 #include "ui_types.h"
+#include "anchor_spot.h"
 #include "smooth.h"
 #include "smooth_fonts.h"
 volatile bool benchHold = false; uint32_t stripsDone = 0;
@@ -127,6 +128,7 @@ struct Config {
   float aRode;             // the same, exact (m): 80 ft stays 80 ft
   float aBow, aGps, aMarg; // bow above the water, GPS behind the bow, extra margin (m): set on the anchor page, sent by the Pi
   int aFrom;               // 1 = the alarm distance follows the rode
+  int aSpot;               // 1 = the suggested anchor spot was answered at this anchoring (Move or Keep): not suggested again
   int aZoom;               // ANCHOR plot zoom, % bigger circle (test; 0..25)
   float aHdg;              // heading at the drop (NAN = none known: no nudge)
   String skHost;           // Signal K server (host name or IP) for live instrument data; "" = off, NMEA 0183 UDP only (signalk.ino)
@@ -1149,7 +1151,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.22b";
+const char *FW_VERSION = "2026.12.22c";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1335,7 +1337,7 @@ void handleInfo() {
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
              ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"min_internal\":" + heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) + ",\"big_internal\":" + heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
              ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +
-             "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
+             "\",\"anchor_spot\":\"" + spotText() + "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
   web.sendHeader("Cache-Control", "no-store"); web.send(200, "application/json", s);
 }
 // /setup?name=Helm&role=navigate,weather&screens=1,2,3&signalk=boatpi.local : set up a display from the PC (OTA login). role = one or more of

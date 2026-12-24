@@ -317,7 +317,9 @@ weather screens always stay on.
    slider to set the alarm distance yourself (10 to 150 m), and tap **OK**. The rode never moves the anchor mark.
    **Auto** moves the mark to where the anchor really is, worked out from how the boat swings. Available after 10 minutes
    at anchor.
-5. **Raise:** hold the icon again. This also stops the watch.
+5. **Adjust anchor location** (from 2026.12.22c): when the boat's swing shows that the anchor lies somewhere else, the display
+   suggests a new spot in purple. Tap **Move** or **Keep**. More [below](#adjust-anchor-location).
+6. **Raise:** hold the icon again. This also stops the watch.
 
 Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the pop-up makes the circle larger.
 
@@ -325,14 +327,44 @@ Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the po
 |---|---|
 | Dashed red circle | Alarm distance |
 | Blue boat and line | The boat and its track |
+| Thin, dim line | The track of the whole stay |
+| Purple circle and anchor | Suggested new spot for the anchor mark |
 | Yellow arrow | True wind |
 | Teal arrow | Estimated current, shown when the current holds the boat |
 | Scope | Rode divided by (depth + bow height), rounded down |
+| `+ 1.5 bow` under the depth | The bow height, which the scope counts too. In feet or meters |
 | Other boats | Boats close by on AIS, when the Pi follows them: green at their place, yellow on the move, red coming closer, grey when no longer heard |
 
 **It alarms when** the boat is outside the circle for 5 seconds, or the GPS position has been gone for about 15 seconds. It
 clears after 10 seconds back inside. **Silence** lasts 2 minutes. On displays from 2026.12.20 it silences the other
 displays and the Pi too.
+
+Without an anchor down, the screen shows the track of the last 30 minutes and the circle is only a distance ring.
+
+> Only displays with the **Monitor** role show the anchor alarm. Leave at least one switched on, and test it before you
+> rely on it.
+
+### Adjust anchor location
+
+<a href="anchor-watch/README.md"><img src="anchor-watch/anchor-replay.gif" width="400" alt="A recorded night at anchor in 30 seconds: a new anchor location is suggested and accepted, and the drag alarm comes on when the anchor creeps"></a>
+
+*A recorded night, played back on a display. [What happens in the film](anchor-watch/README.md#a-real-night-in-30-seconds).*
+
+A boat at anchor swings along an arc with the anchor at its center. If the mark was set in the wrong place, the arc shows it.
+The suggestion comes between 07:00 and 23:00, from an hour after the drop, and once for each anchoring.
+
+- **Move** puts the mark at the new spot. **Keep** leaves it. One answer counts for all displays.
+- The mark never moves by itself, and there is no suggestion during a drag alarm.
+- **Before you tap Move,** make sure the anchor isn't dragging: a slow drag can look like a swing.
+- At 22:00, "Anchor mark not checked" means the swing was too small or unclear. The drag alarm works as usual.
+
+It was tuned on 60 recorded stays: about half got a suggestion, and most, not all, were better than the old mark. It has not been
+tested on a boat at anchor yet. [How it works, and the calibration](anchor-watch/README.md).
+
+> **Depth and scope:** the scope needs the depth from the waterline. If the boat only sends depth below the keel, the scope
+> reads higher than it is.
+
+### Boats close by
 
 **Boats close by** need the FairSeas Anchor plugin on the Pi, which follows the boats on AIS. The plugin is still being
 tested and is not published yet; everything else on this page works without it. With it: when another boat comes
@@ -340,11 +372,6 @@ closer and will soon be within its limit, the display gives a red **OTHER BOAT**
 the minutes until it is here. While the boat is inside its limit, the alarm stays on, also when it moves away again; it
 ends once the boat is outside its limit. **Silence** (2 minutes) or **Dismiss** (from 2026.12.20c): Dismiss ends that
 alarm, and it comes back if the boat gets 10 m (33 ft) closer.
-
-Without an anchor down, the screen shows the track of the last 30 minutes and the circle is only a distance ring.
-
-> Only displays with the **Monitor** role show the anchor alarm. Leave at least one switched on, and test it before you
-> rely on it.
 
 ## Shallow alarm
 
@@ -509,7 +536,7 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 
 | The same on all displays | Separate on each display |
 |---|---|
-| Anchor: dropped or raised, position, circle, rode | Colors and brightness |
+| Anchor: dropped or raised, position, circle, rode, and the answer to Adjust anchor location | Colors and brightness |
 | Shallow alarm: on or off, depth | Wind view, and log on or off |
 | Sail plan, and reef alarm on or off | Name, roles, screens and start screen |
 | Silence for the reef alarm, the anchor alarm and the boat alarm | Silence for other alarms |
