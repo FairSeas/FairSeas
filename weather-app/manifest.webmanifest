@@ -1,6 +1,6 @@
 {
-  "name": "FairSeas — Weather & Marine for Sailors",
-  "short_name": "FairSeas",
+  "name": "Weather Forecast",
+  "short_name": "Weather Forecast",
   "description": "Current weather, hourly and daily forecast, and marine conditions",
   "start_url": "./index.html",
   "scope": "./",
