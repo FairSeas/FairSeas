@@ -511,7 +511,7 @@ void drawTabAlarms() {   // Depth and Anchor are set on their own screens; here 
   txt(F_PRES, cfg.alarmOn ? TXT : MUT, SET_R, aTop(0) + 31, cfg.alarmOn ? "On \xC2\xB7 " + depthTxt(cfg.shallow) + " " + huName() : String("Off"), 2); rowSep(aTop(1));
   rowLabel(aTop(1), I_SAIL, "Reef alarm", ""); seg(aTop(1) + 25, OFFON, 2, cfg.reefOn, true, BLU); rowSep(aTop(2));
   txt(F_TICK, SUBT, SET_L + 30, aTop(2) + 59, "set on the ANCHOR screen");
-  rowLabel(aTop(2), I_ANCHOR, "Anchor alarm", "bow " + radTxt(cfg.aBow) + " \xC2\xB7 GPS " + radTxt(cfg.aGps) + " \xC2\xB7 margin " + radTxt(cfg.aMarg) + " " + huName());
+  rowLabel(aTop(2), I_ANCHOR, "Anchor alarm", "bow " + radTxt(cfg.aBow) + " \xC2\xB7 GPS " + radTxt(cfg.aGps) + " " + huName() + (cfg.aFrom ? " \xC2\xB7 zone rode + 20%" : " \xC2\xB7 fixed zone"));
   txt(F_PRES, cfg.anchorOn ? SET_AMBER : SET_GREEN, SET_R, aTop(2) + 31, cfg.anchorOn ? "On" : "Off", 2);
 }
 void tabAlarmsTap(int x, int y) {

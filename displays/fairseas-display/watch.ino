@@ -34,16 +34,25 @@ bool adjOn = false, adjWait = false, adjHand = false, adjDrag = false; double ad
 uint32_t adjAt = 0, adjMs = 0; float adjRng = 0, adjK = 1, adjRot = 0, adjPx = 0, adjPy = 0, adjX0 = 0, adjY0 = 0; int adjCy = 190;   // as last drawn
 
 void anchorAlarmClear() { anAlarm = false; anOutSince = anInSince = 0; anGpsLost = false; anNoGpsSince = 0; }
-bool anAsk = false; int anAskRode = 0; uint32_t anAskAt = 0; float anLastRode = 24.384f;   // "How much rode is out?" after a drop, in the shown unit
+bool anAsk = false; float anLastRode = 24.384f;   // anAsk: the pop-up as it opens right after a drop (item 391: one pop-up instead of two)
 void anchorPopClose() { anPop = anAsk = false; }
 // Chain as a straight, tight line from the anchor up to the bow: the farthest the boat can get. Same sums as the plugin
 // on the Pi (geometry.js). Depth from the waterline; without any depth the water counts as 0 m: the longest reach
-float anchorDepth() { return axOk(10000) && !isnan(ax.depth) ? ax.depth : inst.depth.ok() ? inst.depth.v : NAN; }
+// (item 389: the plain "depth" is below the keel and gave too much scope)
+float waterDepth() {
+  if (inst.depth.demo) return inst.depth.v;   // pictures with made-up values
+  auto now = [](const NV &n) { return n.ok() ? n.v : NAN; };
+  return depthFromSurface(now(inst.depSurf), now(inst.depTrans), now(inst.depth), skS2T, skT2K, skDraft);
+}
+float anchorDepth() { return axOk(10000) && !isnan(ax.depth) ? ax.depth : waterDepth(); }
+bool draftMissing() { return isnan(anchorDepth()) && inst.depth.ok(); }   // a depth, but only below the keel, and no draft
 float anchorReach(float rode) {   // GPS to anchor; NAN = the rode can't reach the bottom
   float d = anchorDepth(), h = (isnan(d) ? 0 : d) + cfg.aBow;
   return rode > h ? sqrtf(rode * rode - h * h) + cfg.aGps : NAN;
 }
-float anchorAlarmAt(float rode) { float r = anchorReach(rode); return isnan(r) ? NAN : constrain(roundf(r + cfg.aMarg), 10.0f, 150.0f); }
+// The zone is the rode + 20%, and never less than 5 m beyond the farthest the boat can get (item 390, 26 Dec 2026; it was the reach + the margin set on the Pi). NAN = the rode can't reach the bottom
+const float AN_ZONE_K = 1.2f, AN_ZONE_MIN = 5.0f;
+float anchorAlarmAt(float rode) { float r = anchorReach(rode); return isnan(r) ? NAN : constrain(roundf(max(rode * AN_ZONE_K, r + AN_ZONE_MIN)), 10.0f, 150.0f); }
 bool boatAlarmOn() { return cfg.anchorOn && ax.alNo && axOk(20000); }
 String dir8(float b) { const char *P8[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}; return P8[(int)lroundf(fmodf(b + 360, 360) / 45) % 8]; }
 bool gpsOk() { return inst.lat.ok(AN_GPS_MAX) && inst.lon.ok(AN_GPS_MAX); }
@@ -704,6 +713,7 @@ void drawAnchorPage() {
   txt(F_ILAB, th().title, 400, AN_LBL_Y, dl, 1);
   uint32_t dc = !dOk ? th().nodata : al ? (blinkOn() ? th().alarm : th().alarmDim) : th().num;
   cbNum(dc, 400, dOk ? depthTxt(inst.depth.v) : String("--"), AN_COL_W, AN_NUM_SCALE);
+  if (draftMissing() && !isnan(rode) && !alertsLaneActive()) txt(F_IDS, th().title, 386, AN_LBL_Y + 20, "draft not set", 1);
   if (!isnan(aDep) && !isnan(rode) && !alertsLaneActive()) txt(F_IDS, th().title, 386, AN_LBL_Y + 20, depthTxt(aDep) + " + " + String(hgtV(cfg.aBow), 1) + " bow", 1);   // what the scope is worked out with (item 294)
   if (cfg.alarmOn) bellIconSmall(400 + textW(F_ILAB, dl) / 2 + 14, AN_LBL_Y + 1, al && !blinkOn() ? th().alarmDim : th().alarm);   // beside the title
   // notices in the pill style of the other screens, in the ring below the anchor
@@ -722,45 +732,32 @@ void drawAnchorPage() {
     }
     else if (!on && gps) anchorBoat(cx, ay, bh, th().trend); }   // not anchored: the boat in the middle
   if (anPop) drawAnchorPopup();
-  if (anAsk) drawAnchorAsk();
 }
 
 // ---------------------------------------------------------------- after the drop: how much rode is out? (20 Dec 2026)
-const Btn B_QM{76, 150, 84, 84}, B_QP{320, 150, 84, 84}, B_QLATER{76, 344, 156, 52}, B_QOK{248, 344, 156, 52};
 int rodeMax() { return cfg.hu ? 330 : 100; }
-void drawAnchorAsk() {
-  cv->fillRoundRect(52, 52, 376, 364, 22, C(BLU)); cv->fillRoundRect(54, 54, 372, 360, 20, C(0x10202b));
-  txt(F_ITXT, TXT, 240, 94, "Anchor down", 1); txt(F_SUB, SUBT, 240, 126, "How much rode is out?", 1);
-  button(B_QM, "-5", false); button(B_QP, "+5", false);
-  txt(u8g2_font_logisoso58_tf, TXT, 240, 222, String(anAskRode), 1);
-  txt(F_SUB, SUBT, 240, 258, String(huName()) + ", from bow to anchor", 1);
-  float m = rodeUnitToM(anAskRode), r = anchorAlarmAt(m), d = anchorDepth();
-  if (isnan(r)) txt(F_PRES, 0xff8a80, 240, 294, "Shorter than the depth", 1);   // red only for this: the alarm distance below is plain information
-  else txt(F_PRES, TXT, 240, 294, "Alarm at " + radTxt(cfg.aFrom ? r : cfg.aRad) + " " + huName(), 1);
-  txt(F_SUB, SUBT, 240, 324, isnan(d) ? String("No depth now") : "Depth " + depthTxt(d) + " + " + String(hgtV(cfg.aBow), 1) + " " + huName() + " bow" + (isnan(r) ? String("") : ", scope " + String((int)floorf(m / (d + cfg.aBow))) + ":1"), 1);
-  button(B_QLATER, "Later", false); button(B_QOK, "OK", true);
-}
-void anchorAskOpen() { anAsk = true; anPop = false; anAskRode = constrain(rodeMToUnit(anLastRode), 5, rodeMax()); anAskAt = millis(); }
-void anchorAskTap(int x, int y) {
-  if (B_QM.hit(x, y)) anAskRode = max(5, anAskRode - 5);
-  else if (B_QP.hit(x, y)) anAskRode = min(rodeMax(), anAskRode + 5);
-  else if (B_QLATER.hit(x, y)) anAsk = false;
-  else if (B_QOK.hit(x, y)) {
-    if (!anchorSetRode(rodeUnitToM(anAskRode))) { toast("Shorter than the depth"); return; }
-    anAsk = false; toast("Rode " + String(anAskRode) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
-  } else return;
-  render();
-}
 
 // ---------------------------------------------------------------- radius / nudge pop-up (same look as the shallow alarm)
 const int AP_Y0 = 60, AP_Y1 = 420;
-const TapeBox T_ZONE{56, 114, 368, 72}, T_RODE{56, 198, 368, 72};
-// rows: Zone and Rode (sideways sliders, 1 m or 5 ft steps, item 377) / [Adjust anchor] [Zoom view] (on = blue: 35% bigger circle) / Cancel OK.
-// Rode: the zone above follows it (20 Dec 2026; it no longer moves the anchor). Adjust anchor
+const TapeBox T_RODE{56, 114, 368, 72}, T_ZONE{56, 198, 368, 72};   // Rode on top (item 390)
+// rows: Rode and Zone (sideways sliders, 1 m or 5 ft steps, item 377) / [Adjust anchor] [Zoom view] (on = blue: 35% bigger circle) / Cancel OK.
+// Rode: the zone below follows it, rode + 20% (20 Dec 2026; it no longer moves the anchor). Adjust anchor
 // (item 375, was "Auto") saves what was changed here, then shows a best guess that can be dragged.
 const Btn B_ADJ{56, 288, 178, 44}, B_ZOOM{246, 288, 178, 44};
 const Btn B_ACANCEL{56, 352, 178, 44}, B_ASAVE{246, 352, 178, 44};
 bool anPopRodeSet = false; int anPopZoom = 0;
+// right after the drop: the last rode is filled in and the zone goes with it, so OK is enough when it is right. Later: the
+// anchor stays down, the alarm distance as it was
+void anchorAskOpen() {
+  anPop = anAsk = true; anPopAhead = constrain(rodeMToUnit(anLastRode), 5, rodeMax()); anPopRodeSet = true; anPopRad = cfg.aRad; anPopZoom = cfg.aZoom; anPopAt = millis();
+  float r = anchorAlarmAt(rodeUnitToM(anPopAhead)); if (cfg.aFrom && !isnan(r)) anPopRad = r;
+}
+void drawAnchorScope() {   // after the drop, in place of Adjust anchor / Zoom view: what the rode means here
+  float m = rodeUnitToM(anPopAhead), d = anchorDepth();
+  if (isnan(anchorReach(m))) txt(F_PRES, 0xff8a80, 240, 306, "Shorter than the depth", 1);
+  else txt(F_PRES, TXT, 240, 306, isnan(d) ? String("Scope not known") : "Scope " + String((int)floorf(m / (d + cfg.aBow))) + ":1", 1);
+  txt(F_SUB, SUBT, 240, 332, isnan(d) ? String(draftMissing() ? "Set the draft in Signal K" : "No depth now") : "Depth " + depthTxt(d) + " + " + String(hgtV(cfg.aBow), 1) + " " + huName() + " bow", 1);
+}
 // radius slider range in the shown unit: 10..150 m, or 35..490 ft
 int radLo() { return cfg.hu ? 35 : 10; }
 int radHi() { return cfg.hu ? 490 : 150; }
@@ -770,14 +767,17 @@ int rodeN() { return constrain((int)lroundf((float)(anPopAhead ? anPopAhead : ro
 void drawAnchorPopup() {
   cv->fillRoundRect(40, AP_Y0, 400, AP_Y1 - AP_Y0, 22, C(0xf26b4f));
   cv->fillRoundRect(42, AP_Y0 + 2, 396, AP_Y1 - AP_Y0 - 4, 20, C(0x16202f));
-  txt(F_ITXT, TXT, 240, 100, "Anchor alarm", 1);
+  txt(F_ITXT, TXT, 240, 100, anAsk ? "Anchor down" : "Anchor alarm", 1);
   bool nOk = cfg.anchorOn, aOk = nOk && !anDragOn() && !anAlarm; int st = anStep();
   tapeDraw(T_ZONE, tapeLook(0xff8a80, true), "Zone", radTxt(anPopRad) + " " + huName(), true, zoneN(), radLo() / st, radHi() / st, 8, 1, 5);
   tapeDraw(T_RODE, tapeLook(BLU, nOk), "Rode", nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), nOk, rodeN(), 5 / st, rodeMax() / st, 8, 1, 5);
+  if (anAsk) drawAnchorScope();
+  else {
   cv->fillRoundRect(B_ADJ.x, B_ADJ.y, B_ADJ.w, B_ADJ.h, 12, C(aOk ? SPOT_C : BTN_LINE)); cv->fillRoundRect(B_ADJ.x + 2, B_ADJ.y + 2, B_ADJ.w - 4, B_ADJ.h - 4, 10, C(aOk ? 0x241a3d : BTN_BG));
   txt(F_PRES, aOk ? TXT : MUT, B_ADJ.x + B_ADJ.w / 2, B_ADJ.y + 29, "Adjust anchor", 1);
   button(B_ZOOM, "Zoom view", anPopZoom != 0);
-  button(B_ACANCEL, "Cancel", false); button(B_ASAVE, "OK", true);
+  }
+  button(B_ACANCEL, anAsk ? "Later" : "Cancel", false); button(B_ASAVE, "OK", true);
 }
 bool anchorSliderZone(int x, int y) { return anPop && x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1; }   // the whole pop-up: no page swipes from it
 void anchorSliderTouch() {   // from loop() for touches that start in the pop-up
@@ -798,16 +798,16 @@ void anchorSliderTouch() {   // from loop() for touches that start in the pop-up
 bool anchorPopSave() {   // false = not saved, the pop-up stays
   bool ch = fabsf(anPopRad - cfg.aRad) > 0.01f || anPopRodeSet || anPopZoom != cfg.aZoom;
   if (anPopRodeSet && !anchorSetRode(rodeUnitToM(anPopAhead))) { toast("Shorter than the depth"); return false; }
-  cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = false;   // what the slider shows counts, also when it was moved after the rode
+  cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = anAsk = false;   // what the slider shows counts, also when it was moved after the rode
   if (anPopRodeSet) toast("Rode " + String(anPopAhead) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
   if (ch) { saveConfig(); Serial.printf("Anchor alarm %.1f m, rode %d m, zoom %d%%\n", cfg.aRad, cfg.aAhead, cfg.aZoom); }
   return true;
 }
 void anchorTap(int x, int y) {
-  if (anAsk) { anchorAskTap(x, y); return; }
   if (anPop) {
     anPopAt = millis();
     if (B_ASAVE.hit(x, y)) { if (anchorPopSave()) render(); return; }
+    if (anAsk && !B_ACANCEL.hit(x, y)) return;   // after the drop only Later and OK close it, not a tap beside it
     if (B_ADJ.hit(x, y)) {   // what was changed here counts for the guess too (the rode)
       if (!cfg.anchorOn) { toast("Drop the anchor first"); return; }
       if (anchorPopSave()) adjStart();
@@ -815,7 +815,7 @@ void anchorTap(int x, int y) {
     }
     if (B_ZOOM.hit(x, y)) { anPopZoom = anPopZoom ? 0 : 35; render(); return; }
     if (T_RODE.hit(x, y) && !cfg.anchorOn) { toast("Drop the anchor first"); return; }
-    if (B_ACANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1)) { anPop = false; render(); }
+    if (B_ACANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1)) { anPop = anAsk = false; render(); }
     return;
   }
   if (adjOn) return;   // only Move / Keep and dragging (item 374)
@@ -823,7 +823,7 @@ void anchorTap(int x, int y) {
   if (!cfg.uLock && y >= CB_LBL_Y - 40 && (x < 160 || x >= 320)) { cfg.hu ^= 1; render(); saveConfig(); return; }   // RODE / DEPTH: m <-> ft
   if (y >= CB_LBL_Y - 40) return;   // SCOPE: nothing to switch
   if (y >= 84) {   // the plot: radius / rode / auto pop-up
-    anPop = true; anPopRad = cfg.aRad; anPopAhead = cfg.aRode > 0 ? (int)lroundf(hgtV(cfg.aRode)) : 0; anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
+    anPop = true; anAsk = false; anPopRad = cfg.aRad; anPopAhead = cfg.aRode > 0 ? (int)lroundf(hgtV(cfg.aRode)) : 0; anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
 }
 // drop / raise (from a hold on the icon, or /setup?anchor=drop|up)
 bool anchorDrop() {

@@ -300,22 +300,24 @@ weather screens always stay on.
 |---|---|---|
 | <img src="screens/anchor-normal.png" width="240" alt="Anchor screen, normal colors"> | <img src="screens/anchor-day.png" width="240" alt="Anchor screen, day colors"> | <img src="screens/anchor-night.png" width="240" alt="Anchor screen, night colors"> |
 
-<img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with sliders for zone and rode, and the buttons Adjust anchor and Zoom view">
+<img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/anchor-down.png" width="300" alt="Anchor down pop-up with sliders for rode and zone, the scope and the depth, and the buttons Later and OK"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with sliders for rode and zone, and the buttons Adjust anchor and Zoom view">
 
 1. **Drop:** hold the **anchor icon (1)** for 1 second as the anchor goes down. The anchor is marked at the bow: the GPS
    position, moved forward by the distance from the GPS to the bow when the heading is known.
-   **Just after a display has started or reconnected, wait a minute first:** it can briefly show an old position as current
-   (known problem in 2026.12.25f).
-2. **"How much rode is out?"** comes up at once. Set the rode from the bow to the anchor, bridle included, with -5 and +5,
-   and tap **OK** (or **Later**). It shows the alarm distance this gives, the depth and the scope.
-3. **The alarm distance** is the farthest the boat can get with the chain pulled straight from the anchor to the bow,
-   plus a margin:
+   **On version 2026.12.25f, wait a minute after the display has started or reconnected:** it can briefly show an old
+   position as current. Later versions leave out old values when they connect.
+2. **"Anchor down"** comes up at once, with the rode you used last time. Slide **Rode** to what is out from the bow to the
+   anchor, bridle included. The **Zone** (the alarm distance) follows, and the scope and depth show below. Tap **OK**. With
+   **Later** the watch runs with the alarm distance it had, and the rode stays unknown.
+3. **The zone** is the rode plus 20%, and always at least 5 m more than the farthest the GPS can get from the anchor:
 
-   alarm distance = √(rode² − (depth + bow height)²) + GPS to bow + margin
+   farthest = √(rode² − (depth + bow height)²) + GPS to bow
 
-   The defaults are bow height 5 ft (1.5 m), GPS to bow 6 ft (1.8 m) and a margin of 15 ft (4.6 m). Depth is from the
-   waterline; without a depth the longest reach is used.
-4. **Change it later:** tap **the plot (2)**. Slide **Rode**, and the **Zone** (the alarm distance) follows. Or slide the
+   So 30 m of rode gives a zone of 36 m. The defaults are bow height 5 ft (1.5 m) and GPS to bow 6 ft (1.8 m). Depth is
+   from the waterline; without a depth the longest reach is used. If the rode is shorter than the depth, the pop-up says so
+   and doesn't save it. The [anchor alarm on the Pi](../pi/anchor-alarm/README.md) uses the same rule. Up to 2026.12.25f the zone was the
+   farthest reach plus a margin of 15 ft (4.6 m).
+4. **Change it later:** tap **the plot (2)**. Slide **Rode**, and the **Zone** follows. Or slide the
    zone yourself, 10 to 150 m, and tap **OK**. The rode never moves the anchor mark. [How the sliders work](#sliders).
 5. **Adjust the anchor mark:** the display suggests a better spot in purple by itself, or tap **Adjust anchor** in the same
    pop-up when you like. Nothing moves until you tap **Move**. More [below](#adjust-anchor-location).
@@ -404,8 +406,11 @@ The alarm opens the Depth screen with a red frame. It clears when the depth has 
 seconds. **Silence** lasts 2 minutes.
 
 - **Know what your depth is measured from.** The display uses depth below the keel if the boat sends it, otherwise depth
-  below the transducer.
-- **No depth data, no alarm.** The alarm can't warn you while the depth shows `--`.
+  below the transducer. The scope on the Anchor screen needs the depth from the waterline. If your boat only sends depth
+  below the keel, set the draft in Signal K (`design.draft`), or the scope shows `--`.
+- **Depth lost during an alarm:** the alarm stays on with the last depth, `Depth lost, last 2.6 m`, until a deeper reading
+  comes in. If another alarm opens at the same time, the depth stays in red beside it.
+- **No depth data, no new alarm.** The alarm can't start while the depth shows `--`.
 
 ## Reef alarm
 

@@ -169,7 +169,7 @@ module.exports = function (app) {
     if (d !== undefined && !(d >= 0 && d <= 100)) throw new Fail(400, 'The depth must be between 0 and 100 m')
     const measured = d === undefined ? depth() : d, reach = geo.reach(rode, measured === null ? 0 : measured, opt)
     if (reach === null) throw new Fail(400, 'The rode is shorter than the depth plus the bow height')
-    return { reach, radius: geo.alarmAt(reach, opt.margin) }
+    return { reach, radius: geo.alarmAt(rode, reach) }
   }
 
   // ---------------------------------------------------------------- commands
@@ -280,7 +280,7 @@ module.exports = function (app) {
       properties: {
         bowHeight: { type: 'number', title: 'Bow height above water (m)', default: DEF.bowHeight },
         gpsToBow: { type: 'number', title: 'GPS box behind the bow (m)', default: DEF.gpsToBow },
-        margin: { type: 'number', title: 'Extra margin (m)', default: DEF.margin },
+        margin: { type: 'number', title: 'Margin when the alarm distance is set from where the boat is now (m)', default: DEF.margin },
         fromRode: { type: 'boolean', title: 'Alarm distance from the rode', default: true },
         fixedDistance: { type: 'number', title: 'Alarm distance when no rode is given (m)', default: DEF.fixedDistance },
         sounderDepth: { type: 'number', title: 'Depth sounder below the waterline (m)', default: 0 },

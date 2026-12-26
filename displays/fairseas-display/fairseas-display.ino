@@ -30,6 +30,8 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include <mbedtls/platform.h>          // secure downloads work in the external memory (item 392)
+#include <freertos/idf_additions.h>    // task stacks in the external memory
 #include <ArduinoJson.h>
 #include <time.h>
 #include <Preferences.h>
@@ -41,6 +43,7 @@
 #include "ui_types.h"
 #include "anchor_spot.h"
 #include "anchor_guess.h"
+#include "depth_calc.h"
 #include "smooth.h"
 #include "smooth_fonts.h"
 volatile bool benchHold = false; uint32_t stripsDone = 0;
@@ -375,6 +378,18 @@ struct PsramAllocator : ArduinoJson::Allocator {
   void deallocate(void *p) override { free(p); }
   void *reallocate(void *p, size_t n) override { return ps_realloc(p, n); }
 } psAlloc;
+// The secure connection itself too (item 392, 26 Dec 2026): it took about 50 KB of internal RAM during every weather download.
+// Set first thing in setup(), before anything encrypts; internal RAM only if the external memory has no room.
+void *tlsCalloc(size_t n, size_t size) {
+  void *p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+void tlsFree(void *p) { heap_caps_free(p); }
+// A task with its stack in the external memory. Only for tasks that never write to flash (settings are saved by the main loop):
+// that memory can't be reached during a flash write.
+BaseType_t taskExt(TaskFunction_t fn, const char *name, uint32_t stack, TaskHandle_t *h) {
+  if (xTaskCreatePinnedToCoreWithCaps(fn, name, stack, nullptr, 1, h, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS) return pdPASS;
+  return xTaskCreatePinnedToCore(fn, name, stack, nullptr, 1, h, 0);
+}
 bool getJSON(const String &url, JsonDocument &d) {
   WiFiClientSecure cl; cl.setInsecure();
   HTTPClient h; h.setTimeout(15000);
@@ -1152,7 +1167,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.25f";
+const char *FW_VERSION = "2026.12.26d";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1337,7 +1352,7 @@ void handleInfo() {
              ",\"signalk\":\"" + cfg.skHost + "\",\"signalk_state\":\"" + skStateText() + "\",\"signalk_ip\":\"" + skPeerText() +
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
              ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"min_internal\":" + heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) + ",\"big_internal\":" + heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
-             ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +
+             ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"depth_waterline_m\":" + (isnan(waterDepth()) ? String("null") : String(waterDepth(), 2)) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +
              "\",\"anchor_spot\":\"" + spotText() + "\",\"anchor_adjust\":\"" + adjText() + "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
   web.sendHeader("Cache-Control", "no-store"); web.send(200, "application/json", s);
 }
@@ -1435,7 +1450,7 @@ void weatherTask(void *) {
 void refresh() {   // ask for a weather download (returns at once; weatherPoll() shows the result)
   lastFetch = millis();
   if (!wantsWeather()) return;
-  if (!wxTask) xTaskCreatePinnedToCore(weatherTask, "weather", 20480, nullptr, 1, &wxTask, 0);
+  if (!wxTask) taskExt(weatherTask, "weather", 20480, &wxTask);
   if (!wxBusy) xTaskNotifyGive(wxTask);
   render();
 }
@@ -1451,6 +1466,7 @@ void weatherPoll() {   // from loop(): a finished download replaces the weather 
 }
 
 void setup() {
+  mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);   // before anything else (item 392)
   allocLists();     // big lists in external memory, before anything uses them (zparts.ino)
   Serial.begin(115200);
   Serial.printf("FairSeas %s, built %s\n", FW_VERSION, fwBuilt().c_str());

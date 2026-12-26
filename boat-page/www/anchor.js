@@ -62,7 +62,7 @@ function reach(rode) {   // the same sums as the plugin (geometry.js): the chain
   const o = V.options, d = V.depth == null ? 0 : V.depth, h = d + o.bowHeight
   return rode > h ? Math.sqrt(rode * rode - h * h) + o.gpsToBow : null
 }
-function alarmFor(rode) { const r = reach(rode); return r === null ? null : Math.min(150, Math.max(10, Math.round(r + V.options.margin))) }
+function alarmFor(rode) { const r = reach(rode); return r === null ? null : Math.min(150, Math.max(10, Math.round(Math.max(rode * 1.2, r + 5)))) }   // the rode + 20%, at least 5 m beyond the reach
 function centre() {
   const s = V && V.service, a = s && s.anchor
   if (a && a.on && a.latitude != null) return { la: a.latitude, lo: a.longitude, a: true }
@@ -184,7 +184,7 @@ function cards() {
   if (f !== $('a-rad') && radTyped === null) $('a-rad').value = on ? Math.round((preview || a.radius) / K()) : ''
   $('a-radset').hidden = !(on && radTyped !== null)
   const rc = on && a.rode ? reach(a.rode) : null
-  $('a-radsub').textContent = rodeDiff ? (preview ? 'With ' + $('a-rode').value + ' ' + u() + ' of rode: ' + out(preview) : 'That rode is shorter than the depth') : on && rc !== null && V.options.fromRode && Math.abs(alarmFor(a.rode) - a.radius) < 0.6 ? 'Farthest reach ' + out(rc) + ' + ' + out(V.options.margin) + ' margin' : on ? 'Set by hand' : 'Follows the rode'
+  $('a-radsub').textContent = rodeDiff ? (preview ? 'With ' + $('a-rode').value + ' ' + u() + ' of rode: ' + out(preview) : 'That rode is shorter than the depth') : on && rc !== null && V.options.fromRode && Math.abs(alarmFor(a.rode) - a.radius) < 0.6 ? (a.rode * 1.2 >= rc + 5 ? 'Rode + 20%, farthest reach ' + out(rc) : 'Farthest reach ' + out(rc) + ' + ' + out(5)) : on ? 'Set by hand' : 'Follows the rode'
   $('a-scope').textContent = V && V.scope ? Math.round(V.scope) + ':1' : '--'
   $('a-depth').textContent = V && V.depth != null ? (ft() ? Math.round(V.depth / 0.3048) + ' ft' : V.depth.toFixed(1) + ' m') : 'No sounder'
   for (const id of ['a-rm', 'a-rp', 'a-rode']) $(id).disabled = !run

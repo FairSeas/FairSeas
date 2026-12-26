@@ -21,6 +21,7 @@ struct NV {
 };
 struct Inst {
   NV awa, aws, twa, tws, twd, stw, sog, cog, depth, wtemp, hdg;   // angles: awa/twa -180..180 (+ = starboard)
+  NV depSurf, depTrans;                                             // depth from the surface / from the sounder (depth itself: below the keel), for the scope (item 389)
   NV lat, lon;                                                      // GPS position, decimal degrees (+ = N / E)
   NV sats;                                                          // satellites used in the GPS fix (GGA / navigation.gnss.satellites)
   NV apLock, apAuto;                                               // autopilot: locked heading (while engaged), mode 1 auto / 0 standby

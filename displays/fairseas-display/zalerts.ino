@@ -26,6 +26,8 @@ Alert *AL = nullptr; int nAL = 0;                   // current alerts, sorted: m
 const int NALM = 64; AlMem *ALM = nullptr; int nALM = 0;   // per key: first seen, silenced until, last level / title
 char alGreen[64] = ""; uint32_t alGreenUntil = 0;    // "back to normal" confirmation in the lane
 struct AlHist { char title[56]; time_t t; }; const int NHIST = 4; AlHist alHist[NHIST]; int nHist = 0;
+bool shOn = false; uint32_t shOkSince = 0; float shLast = NAN;   // shallow alarm: on, deep enough since, the last depth that came in
+bool shLost() { return shOn && !inst.depth.ok(); }   // on, and no depth any more (item 389)
 bool alListOpen = false; uint32_t alSig = 0, alPollAt = 0;
 // NOTIFICATIONS log (item 191, draft; renamed from MESSAGES, item 195): the newest NMSG notifications, in external memory (allocLists). Written from the main loop
 // only. NOTIFICATIONS view: tab 0 Now (the active alerts, as the ALERTS list was), tab 1 Today (this log).
@@ -65,7 +67,7 @@ String alEndWords(const AlMem &m) {
   if (!strcmp(m.key, "local.ancunsure")) return "Anchor mark check over";
   if (m.src == AS_ANCHOR) return !strcmp(m.key, "local.anchorgps") ? "Anchor watch: GPS back" : "Anchor: back inside the circle";
   if (m.src == AS_BOAT) return !strcmp(m.key, "local.boat") ? "No boat coming closer any more" : !strcmp(m.key, "local.boatais") ? "Boats close by: followed again" : "Boat note over";
-  if (m.src == AS_SHALLOW) return "Depth back to normal";
+  if (m.src == AS_SHALLOW) return cfg.alarmOn ? "Depth back to normal" : "Depth alarm switched off";
   if (m.src == AS_REEF) return "Reef advice over";
   String t = m.title; int s1 = t.indexOf(' '), s2 = s1 > 0 ? t.indexOf(' ', s1 + 1) : -1;
   return (s2 > 0 ? t.substring(0, s2) : t) + " back to normal";
@@ -196,19 +198,20 @@ void alertsCollect() {
     snprintf(a.title, sizeof a.title, "%s", ax.note == 1 ? ("Boat close: " + d).c_str() : ax.note == 2 ? ("Neighbor moving: " + d).c_str() : ax.note == 3 ? "No boats on AIS any more" : ax.note == 4 ? "Not following other boats" : ("Boat off AIS, last " + d).c_str());
     strlcpy(a.cause, a.title, sizeof a.cause); strlcpy(a.detail, "AIS", sizeof a.detail);
   }
-  // shallow alarm (instruments.ino), with hysteresis: clears 0.3 m deeper than the limit for 10 s
-  static bool shOn = false; static uint32_t shOkSince = 0;
+  // shallow alarm (instruments.ino), with hysteresis: clears 0.3 m deeper than the limit for 10 s.
+  // No depth any more (item 389, 26 Dec 2026; it used to end as "Depth back to normal"): the last one counts, so it stays on
+  if (inst.depth.ok()) shLast = inst.depth.v;
   if (shallowAlarm()) { shOn = true; shOkSince = 0; }
   else if (shOn) {
     if (!cfg.alarmOn) shOn = false;
-    else if (!inst.depth.ok() || inst.depth.v > cfg.shallow + 0.3f) { if (!shOkSince) shOkSince = millis() | 1; if (millis() - shOkSince > 10000) shOn = false; }
+    else if (shLast > cfg.shallow + 0.3f) { if (!shOkSince) shOkSince = millis() | 1; if ((int32_t)(millis() - shOkSince) > 10000) shOn = false; }   // signed: "| 1" can start 1 ms after now, which ended the alarm at once
     else shOkSince = 0;
   }
   if (shOn) {
     Alert &a = alNew("local.shallow", AS_SHALLOW, AL_ALARM);
-    String d = inst.depth.ok() ? depthTxt(inst.depth.v) + " " + huName() : String("--");
-    snprintf(a.title, sizeof a.title, "Shallow %s", d.c_str());
-    strlcpy(a.cause, "Shallow water", sizeof a.cause); strlcpy(a.big, d.c_str(), sizeof a.big);
+    bool lost = shLost(); String d = depthTxt(shLast) + " " + huName();
+    snprintf(a.title, sizeof a.title, lost ? "Depth lost, last %s" : "Shallow %s", d.c_str());
+    strlcpy(a.cause, lost ? "Depth lost" : "Shallow water", sizeof a.cause); snprintf(a.big, sizeof a.big, lost ? "Last %s" : "%s", d.c_str());
     snprintf(a.detail, sizeof a.detail, "below keel, alarm at %s %s", depthTxt(cfg.shallow).c_str(), huName());
     strlcpy(a.act1, "Check depth and course", sizeof a.act1);
   }
@@ -407,6 +410,7 @@ void alDrawFullStrip(const Alert &a) {
   } else {   // shallow
     l1 = "Below " + depthTxt(cfg.shallow) + " " + huName() + " limit \xC2\xB7 " + mmss(since);
     l2 = depthRateTxt();
+    if (shLost()) { l1 = a.title; l2 = "Alarm at " + depthTxt(cfg.shallow) + " " + huName() + " \xC2\xB7 " + mmss(since); }
   }
   int tw = a.src == AS_BOAT ? 186 : 310;   // the boat alarm has Dismiss too
   txt(F_SUB, 0xffffff, 26, 437, fitText(F_SUB, l1, tw));
@@ -422,7 +426,7 @@ void alDrawFrame(bool loud) {
 }
 // the red label top left, over the screen's title
 void alDrawFullLabel(const Alert &a, int others) {
-  String s = !strcmp(a.key, "local.anchorgps") ? String("NO GPS") : a.src == AS_ANCHOR ? "DRAGGING " + String(a.big) : a.src == AS_BOAT ? "BOAT " + String(a.big) : "SHALLOW " + String(a.big);
+  String s = !strcmp(a.key, "local.anchorgps") ? String("NO GPS") : a.src == AS_ANCHOR ? "DRAGGING " + String(a.big) : a.src == AS_BOAT ? "BOAT " + String(a.big) : shLost() ? String("DEPTH LOST") : "SHALLOW " + String(a.big);
   int w = max(textW(F_PRES, s) + 36, textW(F_ITXT, page == P_ANCHOR ? "ANCHOR" : "DEPTH (ft)") + 8);   // covers the title
   cv->fillRoundRect(12, 8, w + 4, 46, 23, C(A_RED));   // covers the title; no clearing round it: a wind label next to it stays whole
   txt(F_PRES, 0xffffff, 14 + w / 2, 40, s, 1);
@@ -571,15 +575,19 @@ void alCtxAnchor(int cx) {
   }
   txt(F_SUB, SUBT, cx, 370, isnan(anDist) ? String("No GPS") : radTxt(anDist) + " " + huName() + " from anchor", 1);
 }
-void alCtxDepth(int cx) {
-  txt(F_PRES, MUT, cx, 56, "DEPTH", 1);
-  txt(F_BIG, TXT, cx, 240, inst.depth.ok() ? depthTxt(inst.depth.v) : String("--"), 1);
-  txt(F_SUB, MUT, cx, 272, String(huName()) + " below keel", 1);
+void alCtxDepth(int cx) {   // red while the shallow alarm is on; no depth any more: the last one, and that it is old
+  bool lost = shLost();
+  txt(F_PRES, shOn ? A_RED_T : MUT, cx, 56, lost ? "DEPTH LOST" : shOn ? "SHALLOW" : "DEPTH", 1);
+  if (shOn) alRRect(cx - 104, 150, 208, 180, 14, A_RED, 3);
+  txt(F_BIG, shOn ? A_RED_T : TXT, cx, 240, lost ? depthTxt(shLast) : inst.depth.ok() ? depthTxt(inst.depth.v) : String("--"), 1);
+  txt(F_SUB, shOn ? A_RED_T : MUT, cx, 272, lost ? String(huName()) + ", last reading" : String(huName()) + " below keel", 1);
+  if (shOn) txt(F_SUB, MUT, cx, 306, "Alarm at " + depthTxt(cfg.shallow) + " " + huName(), 1);
 }
 void alDrawSplit(const Alert &a, int others) {
   bool left = a.side < 0; int px = left ? 0 : 240, cx = left ? 360 : 120;
   cv->fillRect(left ? 240 : 0, 0, 240, 480, C(BG));
-  if (a.src == AS_SK && a.side) engMini(a.side < 0 ? 1 : 0, cx, 230);   // the other engine
+  if (shOn) alCtxDepth(cx);   // another alarm on top of a shallow alarm: the depth stays in sight (item 389)
+  else if (a.src == AS_SK && a.side) engMini(a.side < 0 ? 1 : 0, cx, 230);   // the other engine
   else if (a.src == AS_REEF) alCtxWind(cx);
   else if (a.src == AS_ANCHOR) alCtxAnchor(cx);
   else if (a.src == AS_SHALLOW) alCtxDepth(cx);
@@ -623,6 +631,7 @@ void alDrawEmergency(const Alert &a) {
   txt(F_TITLE, 0xffffff, 240, 126, c1, 1); if (c2.length()) txt(F_TITLE, 0xffffff, 240, 156, c2, 1);
   if (a.big[0]) txt(F_BIG, 0xffffff, 240, 290, a.big, 1);
   txt(F_SUB, A_RED_P, 240, 326, fitText(F_SUB, a.detail, 420), 1);
+  if (shOn) txt(F_TITLE, 0xffffff, 240, 368, (shLost() ? "Depth lost, last " : "Shallow ") + depthTxt(shLast) + " " + huName(), 1);   // item 389
   alRRect(120, 390, 240, 56, 10, 0xffffff, 2); txt(F_PRES, 0xffffff, 240, 425, "Hold to silence", 1);
 }
 // ---------------------------------------------------------------- ALERTS list

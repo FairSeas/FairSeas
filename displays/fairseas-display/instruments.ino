@@ -135,9 +135,12 @@ void nmeaLine(char *s) {
     if (!isnan(fld(5))) inst.sog.set(fld(5)); if (!isnan(fld(1))) inst.cog.set(fld(1));
   } else if (!strcmp(ty, "DPT")) {                // depth below transducer, offset (negative = to keel)
     float d = fld(1), o = fld(2);
-    if (!isnan(d)) inst.depth.set(d + ((!isnan(o) && o < 0) ? o : 0));
+    if (!isnan(d)) {
+      inst.depth.set(d + ((!isnan(o) && o < 0) ? o : 0)); inst.depTrans.set(d);
+      if (!isnan(o) && o > 0) inst.depSurf.set(d + o);   // positive: measured to the waterline
+    }
   } else if (!strcmp(ty, "DBT")) {
-    if (!inst.depth.ok(3000) && !isnan(fld(3))) inst.depth.set(fld(3));
+    if (!isnan(fld(3))) { inst.depTrans.set(fld(3)); if (!inst.depth.ok(3000)) inst.depth.set(fld(3)); }
   } else if (!strcmp(ty, "MTW")) {
     if (!isnan(fld(1))) inst.wtemp.set(fld(1));
   } else if (!strcmp(ty, "HDT")) {

@@ -118,7 +118,8 @@ void handleBench() {
 // /shot?page=&theme=&nodata=1: the same moment drawn twice, old drawing then smooth (mode 4), as two packed pictures:
 // [length, 4 bytes][picture][length][picture]. Nothing changes between them: the main loop waits meanwhile.
 // nodata=1 draws the instrument screens as if nothing had arrived; alert=1..4 adds made-up alerts (marked SIM, only
-// drawn, then forgotten). Otherwise saver, alerts and toasts are left out.
+// drawn, then forgotten). rode=N[&depth=M] draws the Anchor alarm pop-up as at anchor (ask=1: right after the drop) with N m of rode just set and M m of
+// water (item 390): only drawn, no anchor is set or sent. Otherwise saver, alerts and toasts are left out.
 void handleShot() {
   if (!web.authenticate("fairseas", otaPw.c_str())) { web.requestAuthentication(); return; }
   int keepPage = page, keepMode = gfxMode, keepTheme = cfg.theme; bool nd = web.arg("nodata") == "1";
@@ -137,12 +138,19 @@ void handleShot() {
       strlcpy(t.title, l == 3 ? "Test emergency" : l == 2 ? "Test alarm: bilge high" : "Test watch: battery low", sizeof t.title);
       strlcpy(t.cause, "Drawing test", sizeof t.cause); strlcpy(t.big, l == 2 ? "12 cm" : "11.9 V", sizeof t.big);
       strlcpy(t.detail, "preview only, nothing sent", sizeof t.detail); strlcpy(t.act1, "Nothing to do", sizeof t.act1); } }
+  float rode = constrain(web.arg("rode").toFloat(), 0.0f, 100.0f), kRad = anPopRad; int kOn = cfg.anchorOn, kAhead = anPopAhead, kHu = cfg.hu; bool kPop = anPop, kAsk = anAsk; float kAx = ax.depth;
+  if (rode > 0) {
+    page = P_ANCHOR; cfg.anchorOn = 1; cfg.hu = 0; anPop = true; anAsk = web.arg("ask") == "1"; anPopAhead = lroundf(rode);
+    ax.depth = NAN; inst.depth.force(web.hasArg("depth") ? web.arg("depth").toFloat() : NAN); inst.depth.demo = true;
+    float z = anchorAlarmAt(rode); if (!isnan(z)) anPopRad = z;
+  }
   uint8_t *a = nullptr; uint32_t la = 0, lb = 0;
   for (int m = 0; m < 2; m++) {
     gfxMode = m ? GFX_PARTS : GFX_OLD; flushForceAll = true; partsStale = true; render();
     uint32_t n = encodeRle(cv->getFramebuffer());
     if (!m) { la = n; a = n ? (uint8_t *)ps_malloc(n) : nullptr; if (a) memcpy(a, rleBuf, n); } else lb = n;
   }
+  if (rode > 0) { cfg.anchorOn = kOn; cfg.hu = kHu; anPop = kPop; anAsk = kAsk; anPopAhead = kAhead; anPopRad = kRad; ax.depth = kAx; inst = ki; }
   if (nd) { inst = ki; eng[0] = ke[0]; eng[1] = ke[1]; }
   if (al) { memcpy(AL, kAL, NAL * sizeof(Alert)); nAL = kn; memcpy(ALM, kM, NALM * sizeof(AlMem)); nALM = kmn; shotAlerts = false; }   // as if it never was
   benchOn = false; benchHold = keepHold; cfg.theme = keepTheme; page = keepPage; gfxMode = keepMode;

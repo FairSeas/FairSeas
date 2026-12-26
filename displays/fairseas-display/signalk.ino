@@ -150,23 +150,33 @@ volatile uint32_t skWindOtherAt = 0;
 // After connecting, Signal K first sends the last value it has of everything, however old: an engine "started" left by the
 // emulator hours ago, then the real "stopped", which looked like an engine just switched off (items 228, 232). So for the
 // first 15 s the engine readings older than 30 s are left out. "Now" is the server's own clock, from its hello message.
-static int64_t skSrvS = 0; static uint32_t skSrvAt = 0; static bool skUpdOld = false;
+static int64_t skSrvS = 0; static uint32_t skSrvAt = 0; static int32_t skUpdAge = 0;
+float skS2T = NAN, skT2K = NAN, skDraft = NAN;   // surface to sounder, sounder to keel, draft (m), where Signal K knows them (item 389)
 static int64_t skTime(const char *s) {   // "2026-12-18T17:15:24.451Z" -> seconds, 0 = not a time
   int y, mo, d, h, mi, se; if (!s || sscanf(s, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &h, &mi, &se) != 6) return 0;
   y -= mo <= 2; int era = y / 400, yoe = y - era * 400, doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1, doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
   return ((int64_t)era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se;
 }
-static bool skOldAtStart(const char *ts) {
-  int64_t t = skTime(ts); if (!t || !skSrvS || millis() - skSrvAt > 15000) return false;
-  return skSrvS + (int64_t)((millis() - skSrvAt) / 1000) - t > 30;
+static int32_t skAgeAtStart(const char *ts) {   // seconds, 0 = not known, or connected longer than 15 s
+  int64_t t = skTime(ts); if (!t || !skSrvS || millis() - skSrvAt > 15000) return 0;
+  return (int32_t)constrain(skSrvS + (int64_t)((millis() - skSrvAt) / 1000) - t, (int64_t)0, (int64_t)1000000000);
 }
 static bool skEnginePath(const char *p) {   // not the learned vibration and the gear: those may only be sent when they change
   if (!strncmp(p, "propulsion.", 11)) return !strstr(p, ".vibration.") && !strstr(p, ".gear");
   return !strncmp(p, "electrical.alternators.", 23) || !strncmp(p, "environment.bilge.", 18);
 }
+// Values that come all the time while they are live (item 389): right after connecting an old position, depth, heading or
+// autopilot state showed as the current one for 5 s, and an old deep reading would end a shallow alarm.
+static bool skLivePath(const char *p) {
+  static const char *const L[] = {"navigation.position", "navigation.speed", "navigation.courseOverGround", "navigation.heading", "navigation.attitude", "navigation.rateOfTurn",
+                                  "navigation.gnss.satellites", "environment.wind.", "environment.depth.below", "steering.autopilot."};
+  for (const char *l : L) if (!strncmp(p, l, strlen(l))) return true;
+  return false;
+}
 void skValue(const char *p, JsonVariant v) {
   if (!p) return;
-  if (skUpdOld && skEnginePath(p)) return;
+  if (skUpdAge > 10 && skLivePath(p)) return;
+  if (skUpdAge > 30 && (skEnginePath(p) || !strcmp(p, "environment.water.temperature"))) return;
   if (!strncmp(p, "environment.wind.", 17) && !(skUpdSrc && !strcmp(skUpdSrc, "fairseas-ecowitt.ws85"))) { skWindOtherAt = millis(); if (!skWindOtherAt) skWindOtherAt = 1; }
   if (!strncmp(p, "notifications.", 14)) { if (v.is<JsonObject>()) skNote(p + 14, v); return; }
   if (!strncmp(p, "propulsion.", 11)) { skEngine(p + 11, v); return; }
@@ -193,6 +203,7 @@ void skValue(const char *p, JsonVariant v) {
     skValues = skValues + 1; skLastData = millis(); if (!skLastData) skLastData = 1;
     return;
   }
+  if (!strcmp(p, "design.draft")) { float d = v["maximum"] | (v["current"] | NAN); if (d > 0 && d < 20) skDraft = d; return; }
   if (!strcmp(p, "navigation.attitude")) {   // heel / pitch from the GPS box (fairseas-gnss plugin), COMPASS screen
     if (v["roll"].is<float>()) inst.roll.set(skDeg(v["roll"].as<float>()));
     if (v["pitch"].is<float>()) inst.pitch.set(skDeg(v["pitch"].as<float>()));
@@ -219,7 +230,10 @@ void skValue(const char *p, JsonVariant v) {
         inst.hdg.set(fmodf(skHdgMag + (isnan(skVar) ? 0 : skVar) + 720, 360));
     }
     else if (!strcmp(p, "environment.depth.belowKeel")) inst.depth.set(x);
-    else if (!strcmp(p, "environment.depth.belowTransducer")) { if (!inst.depth.ok(3000)) inst.depth.set(x); }
+    else if (!strcmp(p, "environment.depth.belowTransducer")) { inst.depTrans.set(x); if (!inst.depth.ok(3000)) inst.depth.set(x); }
+    else if (!strcmp(p, "environment.depth.belowSurface")) inst.depSurf.set(x);
+    else if (!strcmp(p, "environment.depth.surfaceToTransducer")) skS2T = x;
+    else if (!strcmp(p, "environment.depth.transducerToKeel")) skT2K = x;
     else if (!strcmp(p, "environment.water.temperature")) inst.wtemp.set(x - 273.15f);
     else if (!strcmp(p, "navigation.gnss.satellites")) inst.sats.set(x);
     else if (!strcmp(p, "navigation.rateOfTurn")) inst.rot.set(skDeg(x));   // rad/s -> deg/s (COMPASS)
@@ -235,10 +249,10 @@ void skDelta(const char *json, size_t len) {
   JsonArray ups = doc["updates"].as<JsonArray>();
   if (ups.isNull()) { int64_t t = skTime(doc["timestamp"].as<const char *>()); if (t) { skSrvS = t; skSrvAt = millis(); } return; }   // the server's hello message (with its time), or something else
   for (JsonObject u : ups) {
-    skUpdSrc = u["$source"].as<const char *>(); skUpdOld = skOldAtStart(u["timestamp"].as<const char *>());
+    skUpdSrc = u["$source"].as<const char *>(); skUpdAge = skAgeAtStart(u["timestamp"].as<const char *>());
     for (JsonObject val : u["values"].as<JsonArray>()) skValue(val["path"].as<const char *>(), val["value"]);
   }
-  skUpdSrc = nullptr; skUpdOld = false;
+  skUpdSrc = nullptr; skUpdAge = 0;
 }
 
 // ---------------------------------------------------------------- minimal WebSocket client (RFC 6455)
@@ -285,6 +299,7 @@ const char *SK_SUB =
   "{\"path\":\"navigation.rateOfTurn\",\"policy\":\"instant\",\"minPeriod\":500},"
   "{\"path\":\"environment.wind.*\",\"policy\":\"instant\",\"minPeriod\":200},"
   "{\"path\":\"environment.depth.*\",\"policy\":\"instant\",\"minPeriod\":250},"
+  "{\"path\":\"design.draft\",\"policy\":\"instant\",\"minPeriod\":5000},"   // for the scope (item 389)
   "{\"path\":\"environment.water.temperature\",\"policy\":\"instant\",\"minPeriod\":5000},"
   "{\"path\":\"steering.autopilot.*\",\"policy\":\"instant\",\"minPeriod\":100},"
   "{\"path\":\"fairseas.emulator.mode\",\"policy\":\"instant\",\"minPeriod\":1000},"

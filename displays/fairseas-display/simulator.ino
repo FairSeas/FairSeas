@@ -85,7 +85,7 @@ void emuTaskFn(void *) {
   }
 }
 void emuAsk(const char *req) {   // req "" = status only
-  if (!emuTask) xTaskCreatePinnedToCore(emuTaskFn, "emu", 8192, nullptr, 1, &emuTask, 0);
+  if (!emuTask) taskExt(emuTaskFn, "emu", 8192, &emuTask);
   if (req && req[0]) strlcpy(emuReq, req, sizeof emuReq);
   emuAskedAt = millis();
   xTaskNotifyGive(emuTask);

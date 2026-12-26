@@ -47,8 +47,10 @@ anchor on a display, on the page or in a chart app. A better spot is suggested b
 ```
 height         = depth + bow height
 farthest reach = √(rode² − height²) + GPS to bow
-alarm distance = farthest reach + margin
+alarm distance = rode + 20%, but at least farthest reach + 5 m
 ```
+
+The [displays](../../displays/GUIDE.md#anchor-watch) and the boat page use the same rule. So 30 m of rode gives 36 m.
 
 | Case | What happens |
 |---|---|
@@ -149,7 +151,7 @@ The plugin answers as `anchoralarm`, the name Freeboard looks for, at `POST /plu
 |---|---|
 | `dropAnchor` | `radius`, `rodeLength`, `depth`, all optional |
 | `setRodeLength` | `length`, and optional `depth` |
-| `setRadius` | `radius`. Without it: boat distance now plus the margin |
+| `setRadius` | `radius`. Without it: boat distance now plus the margin from the setup (4.6 m) |
 | `setManualAnchor` | `rodeLength`, optional `anchorDepth`. Places the mark ahead of the boat. Needs a heading |
 | `setAnchorPosition` | `position` with `latitude` and `longitude` |
 | `raiseAnchor`, `silence` | Nothing |

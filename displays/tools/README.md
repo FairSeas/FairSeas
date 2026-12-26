@@ -194,11 +194,12 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | `nmea_age_s` | Seconds since the last NMEA 0183 data |
 | `signalk`, `signalk_state`, `signalk_ip` | Signal K server, the connection, and the address it found |
 | `signalk_age_s`, `signalk_values` | Seconds since the last Signal K value, and how many came in |
-| `free_internal`, `min_internal`, `big_internal` | Free memory in bytes: now, the lowest so far, and the largest piece |
+| `free_internal`, `min_internal`, `big_internal` | Free internal memory in bytes: now, the lowest so far, and the largest piece. Weather downloads work in the external memory after 2026.12.25f |
 | `page`, `start` | [Screen](#screen-numbers) showing now, and the start screen |
 | `screens` | The screens switched on, as a hexadecimal number with one bit per screen |
 | `sail`, `reef_alarm` | Sail plan as a number, and reef alarm on (1) or off (0) |
 | `shallow_alarm`, `shallow_m` | Shallow alarm on or off, and its depth in meters |
+| `depth_waterline_m` | Depth from the waterline in meters, used for the scope. `null` when it isn't known |
 | `rot` | How far the picture is turned, in degrees |
 | `anchor_watch` | State of the anchor watch, `off` when it is not used |
 | `anchor_spot` | From 2026.12.22c, [Adjust anchor location](../GUIDE.md#adjust-anchor-location): `off`, `no fit yet`, `too little swing`, `no clear circle`, `circle too large`, `mark is right`, `waits`, `suggested` or `answered` |
@@ -263,7 +264,7 @@ Add one of these to `/screen`. It shows in that one picture, and the display the
 | `/gfx` | Drawing times and free memory. `?reset=1` starts measuring again |
 | `/gfx?demo=1` | Made-up moving values, for measuring. `demo=0` ends it |
 | `/bench?page=4&n=50` | Draws a screen 50 times with made-up values and gives the times. The display waits meanwhile. Also takes `mode`, `theme`, `move=1` (values that move) and `pic=1` (the picture instead of the times) |
-| `/shot?page=3` | Old and new drawing of the same moment, in the compact format. Also takes `theme`, `nodata=1` (as if no data came in) and `alert=1` to `4` (a made-up watch, alarm, emergency, or all three) |
+| `/shot?page=3` | Old and new drawing of the same moment, in the compact format. Also takes `theme`, `nodata=1` (as if no data came in) and `alert=1` to `4` (a made-up watch, alarm, emergency, or all three). `rode=30&depth=3.5` draws the Anchor alarm pop-up as if at anchor, in meters, and `ask=1` as it looks right after a drop. No anchor is set |
 | `/resync?mode=7` | Puts the picture back if it has shifted sideways. 7 rebuilds the panel driver. 1, 2, 3, 4 and 6 are milder, for testing; 2 is used if you leave `mode` out |
 
 Use `demo`, `bench` and `shot` for testing only, not while you depend on the display.
