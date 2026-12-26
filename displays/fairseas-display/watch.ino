@@ -2,7 +2,7 @@
 //  Anchor watch: the ANCHOR screen (Monitor role) and the anchor alarm.
 //  Hold the anchor icon about 1 s: drop the anchor at the bow (the GPS position, and from there ahead to the bow when a
 //  heading is known), or raise it. Then "How much rode is out?": the rode sets the alarm distance and never moves the
-//  mark (20 Dec 2026). Tap the plot: pop-up with the alarm distance (slider), the rode and Auto. The anchor state is
+//  mark (20 Dec 2026). Tap the plot: pop-up with the zone and the rode (sliders). The anchor state is
 //  saved, so it survives a restart, and shared with the other displays (sync.ino).
 //  Boats close by come from the Pi (sync.ino): drawn on the plot, the closing one with its distance.
 //  Alarm: the boat more than the radius from the anchor for 5 s in a row; it clears after 10 s back inside.
@@ -13,7 +13,7 @@
 
 const int AN_TRK = 360;                                     // track: one point every 10 s, last hour
 const uint32_t AN_OUT_MS = 5000, AN_IN_MS = 10000, AN_MUTE = 120000, AN_GPS_MAX = 10000;
-double *anTrkLa = nullptr, *anTrkLo = nullptr; float *anTrkHd = nullptr;   // track + the heading at each point (AN_TRK, external memory: allocLists)
+double *anTrkLa = nullptr, *anTrkLo = nullptr;   // track (AN_TRK, external memory: allocLists)
 int anTrkHead = 0, anTrkN = 0;
 bool anAlarm = false; uint32_t anOutSince = 0, anInSince = 0, anMuteUntil = 0, anAlarmAt = 0; time_t anAlarmClock = 0;
 // GPS lost while the anchor is down (item 63): gpsOk() goes false after 10 s without a fix; 5 s more -> alarm.
@@ -28,6 +28,10 @@ void anchorTrackReset() { anTrkHead = anTrkN = 0; }
 SpotCalc spc; bool spOn = false; double spLa = 0, spLo = 0, spLa0 = 0, spLo0 = 0; float spR = 0;   // spOn: a spot waits for Move / Keep
 uint32_t spT0 = 0, spNext = 0; SpotWhy spWhy = SW_NONE; int spAns = 0;   // spAns: how the last one ended, 0 withdrawn, 2 kept, 3 moved
 const uint32_t SPOT_C = 0xb58cff;   // the suggested spot's own colour
+// "Adjust anchor" in the pop-up (items 374, 375): a best guess at any time (anchor_guess.h), moved by hand, then Move or Keep
+SpotGuess gu; const int GU_KEEP = 48; GuessObs guOb[GU_KEEP + 1]; int guN = 0, guCnt = 0; float guE = 0, guNo = 0, guHs = 0, guHc = 0; uint32_t guT = 0, guLast = 0;
+bool adjOn = false, adjWait = false, adjHand = false, adjDrag = false; double adjLa = 0, adjLo = 0; int adjKind = 0;   // kind: 0 nothing to go on, 1 rough, 2 best guess, 3 good fit
+uint32_t adjAt = 0, adjMs = 0; float adjRng = 0, adjK = 1, adjRot = 0, adjPx = 0, adjPy = 0, adjX0 = 0, adjY0 = 0; int adjCy = 190;   // as last drawn
 
 void anchorAlarmClear() { anAlarm = false; anOutSince = anInSince = 0; anGpsLost = false; anNoGpsSince = 0; }
 bool anAsk = false; int anAskRode = 0; uint32_t anAskAt = 0; float anLastRode = 24.384f;   // "How much rode is out?" after a drop, in the shown unit
@@ -57,80 +61,8 @@ void anchorMoveTo(double la, double lo) {
   cfg.aLat = la; cfg.aLon = lo; anchorAlarmClear(); spOff(); saveConfig();
   Serial.printf("Anchor moved %.0f m\n", hypot((la - oLa) * 110540.0, (lo - oLo) * 111320.0 * cos(la * DEG_TO_RAD)));
 }
-// direction from the boat to the anchor: the bow (the boat lies to its chain), else into the wind
-float rodeBearing() { if (inst.hdg.ok()) return inst.hdg.v; return twdNow(); }
-bool anchorRodeOk() { return cfg.anchorOn && gpsOk() && !isnan(rodeBearing()); }
-const int AN_SHOW = 180, AN_FIT_N = 90, AN_FIT_MIN = 60;   // track drawn: last 30 min; Auto uses the last 15 min, needs 10
+const int AN_SHOW = 180;   // track drawn: last 30 min
 int anTrkRecent() { return min(anTrkN, AN_SHOW); }
-int anFitN() { return min(anTrkN, AN_FIT_N); }
-bool anchorFitOk() { return cfg.anchorOn && anFitN() >= AN_FIT_MIN; }
-// where the anchor is, from the last 15 min of track:
-// 1) the bow points at the anchor: each track point + its heading is a line towards it; the anchor is the point
-//    nearest to all those lines (least squares). Needs headings that swung at least ~+-8 deg.
-// 2) else a least-squares circle through the track (Kasa fit), if the arc is long enough;
-// 3) else a rode length into the wind from the middle of the track.
-// Returns 1 = from the swing (1 or 2), 2 = rode from the middle, 0 = failed.
-int anchorFitCentre(double &la, double &lo) {
-  int n = anFitN(); if (n < AN_FIT_MIN) return 0;
-  double aLa, aLo; anchorPos(aLa, aLo);
-  { double A11 = 0, A12 = 0, A22 = 0, b1 = 0, b2 = 0; int m = 0;
-    for (int j = 0; j < n; j++) {
-      int i = (anTrkHead - n + j + AN_TRK) % AN_TRK; if (isnan(anTrkHd[i])) continue;
-      float x, y; anchorXY(anTrkLa[i], anTrkLo[i], x, y);
-      double dx = sin(anTrkHd[i] * DEG_TO_RAD), dy = cos(anTrkHd[i] * DEG_TO_RAD);
-      double m11 = 1 - dx * dx, m12 = -dx * dy, m22 = 1 - dy * dy;   // I - d d^T
-      A11 += m11; A12 += m12; A22 += m22; b1 += m11 * x + m12 * y; b2 += m12 * x + m22 * y; m++;
-    }
-    if (m >= AN_FIT_MIN / 2) {
-      double tr = A11 + A22, det = A11 * A22 - A12 * A12, lmin = tr / 2 - sqrt(max(0.0, tr * tr / 4 - det));
-      if (lmin / m > 0.02) {   // the headings spread enough (smallest eigenvalue ~ sin^2 of the spread)
-        double ccx = (A22 * b1 - A12 * b2) / det, ccy = (A11 * b2 - A12 * b1) / det;
-        // sanity: ahead of the boat on average, and 3..150 m away
-        double ahead = 0;
-        for (int j = 0; j < n; j++) {
-          int i = (anTrkHead - n + j + AN_TRK) % AN_TRK; if (isnan(anTrkHd[i])) continue;
-          float x, y; anchorXY(anTrkLa[i], anTrkLo[i], x, y);
-          ahead += (ccx - x) * sin(anTrkHd[i] * DEG_TO_RAD) + (ccy - y) * cos(anTrkHd[i] * DEG_TO_RAD);
-        }
-        ahead /= m;
-        if (ahead > 3 && ahead < 150) { la = aLa + ccy / 110540.0; lo = aLo + ccx / (111320.0 * cos(aLa * DEG_TO_RAD)); return 1; }
-      }
-    }
-  }
-  double Sx = 0, Sy = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0, Sz = 0;
-  for (int j = 0; j < n; j++) {
-    int i = (anTrkHead - n + j + AN_TRK) % AN_TRK; float x, y; anchorXY(anTrkLa[i], anTrkLo[i], x, y);
-    double z = (double)x * x + (double)y * y;
-    Sx += x; Sy += y; Sxx += x * x; Syy += y * y; Sxy += x * y; Sxz += x * z; Syz += y * z; Sz += z;
-  }
-  double mx = Sx / n, my = Sy / n;
-  // normal equations for x^2 + y^2 + D x + E y + F = 0
-  double A[3][4] = {{Sxx, Sxy, Sx, -Sxz}, {Sxy, Syy, Sy, -Syz}, {Sx, Sy, (double)n, -Sz}};
-  bool solved = true;
-  for (int c = 0; c < 3 && solved; c++) {
-    int p = c; for (int r = c + 1; r < 3; r++) if (fabs(A[r][c]) > fabs(A[p][c])) p = r;
-    if (fabs(A[p][c]) < 1e-9) { solved = false; break; }
-    for (int k = 0; k < 4; k++) { double t = A[c][k]; A[c][k] = A[p][k]; A[p][k] = t; }
-    for (int r = 0; r < 3; r++) if (r != c) { double f = A[r][c] / A[c][c]; for (int k = c; k < 4; k++) A[r][k] -= f * A[c][k]; }
-  }
-  if (solved) {
-    double D = A[0][3] / A[0][0], E = A[1][3] / A[1][1], F = A[2][3] / A[2][2];
-    double ccx = -D / 2, ccy = -E / 2, r2 = ccx * ccx + ccy * ccy - F;
-    // how far round the circle the track goes: mean of the unit vectors from the centre (1 = all in one spot)
-    double ux = 0, uy = 0;
-    for (int j = 0; j < n; j++) {
-      int i = (anTrkHead - n + j + AN_TRK) % AN_TRK; float x, y; anchorXY(anTrkLa[i], anTrkLo[i], x, y);
-      double d = hypot(x - ccx, y - ccy); if (d > 0.01) { ux += (x - ccx) / d; uy += (y - ccy) / d; }
-    }
-    double spread = hypot(ux, uy) / n;
-    if (r2 > 25 && r2 < 200.0 * 200.0 && spread < 0.97) {   // radius 5..200 m and an arc of roughly +-14 deg or more
-      la = aLa + ccy / 110540.0; lo = aLo + ccx / (111320.0 * cos(aLa * DEG_TO_RAD)); return 1;
-    }
-  }
-  float b = twdNow(); if (isnan(b)) b = rodeBearing(); if (isnan(b)) return 0;
-  double mLa = aLa + my / 110540.0, mLo = aLo + mx / (111320.0 * cos(aLa * DEG_TO_RAD));
-  { float r = anchorReach(cfg.aRode); offsetPos(mLa, mLo, cfg.aRode > 0 && !isnan(r) ? r : 30, b, la, lo); }; return 2;
-}
 // the rode out (pop-ups, /setup?rode=N): it sets the alarm distance, the mark stays where the anchor went down
 bool anchorSetRode(float m) {
   if (!cfg.anchorOn) return false;
@@ -142,12 +74,6 @@ bool anchorSetRode(float m) {
 // the pop-ups step the rode by 5 in the shown unit (m or ft)
 float rodeUnitToM(int u) { return cfg.hu ? u / 3.28084f : (float)u; }
 int rodeMToUnit(float m) { return 5 * (int)lroundf(hgtV(m) / 5); }
-// pop-up "Auto" (and /setup?anchor=auto): 0 = not possible, 1 = circle centre, 2 = rode upwind of the track middle
-int anchorAutoCentre() {
-  if (!anchorFitOk()) return 0;
-  double la, lo; int m = anchorFitCentre(la, lo); if (!m) return 0;
-  anchorMoveTo(la, lo); Serial.printf("Anchor auto-centred (%s)\n", m == 1 ? "from the swing" : "rode upwind of the track"); return m;
-}
 // position relative to the anchor in metres (x east, y north)
 void anchorXY(double la, double lo, float &x, float &y) {
   double aLa, aLo; anchorPos(aLa, aLo);
@@ -194,7 +120,7 @@ void anchorUpdate() {
   // track when no anchor is down); dropping the anchor starts it afresh (the swing track and Auto use it)
   if (gpsOk() && (millis() - lastTrk >= 10000 || !anTrkN)) {
     lastTrk = millis();
-    anTrkLa[anTrkHead] = gpsLa; anTrkLo[anTrkHead] = gpsLo; anTrkHd[anTrkHead] = inst.hdg.ok() ? inst.hdg.v : NAN;
+    anTrkLa[anTrkHead] = gpsLa; anTrkLo[anTrkHead] = gpsLo;
     anTrkHead = (anTrkHead + 1) % AN_TRK; if (anTrkN < AN_TRK) anTrkN++;
   }
   anchorPiCheck();
@@ -234,7 +160,7 @@ void anchorUpdate() {
 uint32_t spotMs() { return millis(); }
 int spotHour() { time_t t = time(nullptr); if (t < 1700000000) return -1; struct tm lt; localtime_r(&t, &lt); return lt.tm_hour; }   // -1 = clock not set yet
 void spOff() { if (spOn) { spOn = false; spAns = 0; Serial.println("Anchor spot: suggestion taken back"); } }
-void spotReset() { spOff(); spc.reset(); spT0 = 0; spWhy = SW_NONE; cfg.aSpot = 0; }   // a new anchoring
+void spotReset() { adjOff(); guN = guCnt = 0; guT = 0; spOff(); spc.reset(); spT0 = 0; spWhy = SW_NONE; cfg.aSpot = 0; }   // a new anchoring
 void spotRel(double la, double lo, float &x, float &y) { y = (la - spLa0) * 110540.0; x = (lo - spLo0) * 111320.0 * cos(spLa0 * DEG_TO_RAD); }
 float spotReach() { return cfg.aRad - cfg.aMarg; }
 void spotJudge() {
@@ -253,6 +179,7 @@ void spotPoll() {   // from anchorUpdate(), with the anchor down and a GPS posit
   if (anDragOn()) { if (spOn) { spOff(); render(); } spc.run = 0; }
   if (!spc.busy && (int32_t)(now - spNext) >= 0) { spNext += SP_EVERY; if (!cfg.aSpot && !spc.start()) spWhy = SW_SWING; }
   if (spc.step(40)) spotJudge();   // about 8 ms of work a time, a fit takes some 12 s
+  guSample(now);
 }
 // at 22:00 with nothing suggested: say that the mark couldn't be checked, silently
 bool spotUnsure() { return cfg.anchorOn && !spOn && !cfg.aSpot && spT0 && spotMs() - spT0 >= SP_MIN && spotHour() == SP_TO - 1 && (spWhy == SW_SWING || spWhy == SW_ROUGH) && !anDragOn(); }
@@ -276,6 +203,97 @@ void spotFromSync(int st, double la, double lo, float r, double mLa, double mLo)
   } else if ((st == 2 || st == 3) && !cfg.aSpot) { if (spOn) { spOn = false; spAns = st; } cfg.aSpot = 1; saveConfig(); render(); }
 }
 String spotText() { return !cfg.anchorOn ? "off" : spOn ? "suggested" : cfg.aSpot ? "answered" : spWhy == SW_SWING ? "too little swing" : spWhy == SW_ROUGH ? "no clear circle" : spWhy == SW_LONG ? "circle too large" : spWhy == SW_NEAR ? "mark is right" : spWhy == SW_OK ? "waits" : "no fit yet"; }
+// ---- Adjust (items 374, 375, 25 Dec 2026): the button in the Anchor alarm pop-up. Always gives a purple circle: a best guess from the
+// swing, the rode and the bow, or the mark itself when there is nothing to go on. It can be dragged. The
+// mark in use, and its alarm, stay as they are until Move. Not during any alarm; closes by itself after a minute.
+// Which way the anchor lies: the heading, as 10-minute averages, with wind from ahead (6 kts, within 15 deg of the bow).
+// Never the wind direction alone: a wind sensor turns with the boat, so without a compass it can't tell.
+void guSample(uint32_t now) {
+  if (now - guLast < 10000) return; guLast = now;
+  if (!guT) guT = now | 1;
+  float a = NAN, s = NAN, h = NAN; if (!trueWind(a, s) && inst.awa.ok() && inst.aws.ok()) { a = inst.awa.v; s = inst.aws.v; }   // at anchor apparent ~ true
+  if (inst.hdg.ok() && !isnan(a) && s >= 5.8f && fabsf(fmodf(a + 900, 360) - 180) <= 15) h = inst.hdg.v;
+  if (inst.sog.ok() && inst.sog.v > 2) h = NAN;   // under way: not lying to the anchor
+  if (!isnan(h)) {
+    if (!guCnt) guE = guNo = guHs = guHc = 0;
+    float x, y; spotRel(gpsLa, gpsLo, x, y); guE += x; guNo += y; guHs += sinf(h * DEG_TO_RAD); guHc += cosf(h * DEG_TO_RAD); guCnt++;
+  }
+  if (now - guT < 600000UL) return;
+  guT = now | 1; if (guCnt >= 12) { if (guN >= GU_KEEP) { int k = 0; for (int i = 0; i < guN; i += 2) guOb[k++] = guOb[i]; guN = k; } guOb[guN++] = guObs(); }
+  guCnt = 0;
+}
+GuessObs guObs() { return GuessObs{guE / guCnt, guNo / guCnt, atan2f(guHs, guHc) * 57.29578f, guCnt < 12 ? 20.0f : 12.0f}; }
+bool adjCan() { return cfg.anchorOn && page == P_ANCHOR && !settingsModal() && gpsOk() && !anDragOn() && !anAlarm && !anNoGpsOn() && !alAnyAlarm(); }
+void adjOff() { adjOn = adjWait = adjHand = adjDrag = false; gu.busy = false; }
+void adjStart() {
+  if (!cfg.anchorOn) { toast("Drop the anchor first"); return; }
+  if (adjOn || adjWait) return;
+  if (!adjCan() || !gu.w || !gu.T || !spT0 || !spc.n) { toast(gpsOk() ? "Not possible now" : "No GPS position"); return; }
+  int n = guN; if (guCnt >= (guN ? 6 : 3)) guOb[n++] = guObs();   // the last minutes count too (one spare place)
+  float x, y, r = cfg.aRode > 0 ? anchorReach(cfg.aRode) : NAN; if (isnan(r)) r = spotReach();
+  spotRel(gpsLa, gpsLo, x, y); gu.start(spc.px, spc.py, spc.n, x, y, guOb, n, r);
+  anPop = anAsk = false; adjWait = true; adjAt = adjMs = millis(); render();
+}
+void adjShow() {   // the guess is ready
+  adjWait = false; adjMs = millis() - adjMs; if (!adjCan()) { render(); return; }
+  adjKind = !gu.no && gu.conf < 0.6f ? 0 : gu.no && gu.conf >= 0.7f ? 3 : gu.conf >= 0.3f ? 2 : 1;   // without a direction a weak guess is often on the wrong side
+  if (!adjKind) anchorPos(adjLa, adjLo);
+  else { adjLa = spLa0 + gu.y / 110540.0; adjLo = spLo0 + gu.x / (111320.0 * cos(spLa0 * DEG_TO_RAD)); }
+  adjOpen(); Serial.printf("Anchor adjust: %s\n", adjText().c_str()); render();
+}
+float adjDist() { float x, y; anchorXY(adjLa, adjLo, x, y); return hypotf(x, y); }
+void adjOpen() { adjOn = true; adjHand = adjDrag = false; adjAt = millis(); adjRng = max(cfg.aRad, adjDist() * 1.1f); }   // zoomed out when it lies outside the circle
+// 0 = fine, 1 = part of the track would be outside the new circle, 2 = the boat itself
+int adjOut() {
+  float gx, gy, x, y; anchorXY(adjLa, adjLo, gx, gy); anchorXY(gpsLa, gpsLo, x, y); if (hypotf(x - gx, y - gy) > cfg.aRad) return 2;
+  spotRel(adjLa, adjLo, x, y); int n = 0; for (int i = 0; i < spc.n; i++) if (hypotf(spc.px[i] - x, spc.py[i] - y) > cfg.aRad && ++n > 1) return 1;   // one alone: a GPS jump
+  return 0;
+}
+void adjAnswer(bool move) {
+  if (!adjOn) return;
+  if (move) {
+    if (!adjCan()) { toast("Not possible now"); return; }
+    if (adjOut() == 2) { toast("The boat is outside that circle"); adjAt = millis(); return; }
+    double mLa = cfg.aLat, mLo = cfg.aLon; bool sp = spOn;   // a suggestion waiting on the displays is answered with it
+    adjOff(); spOn = false; if (sp) { spAns = 3; cfg.aSpot = 1; }
+    anchorMoveTo(adjLa, adjLo); if (sp) syncSendSpot(3, adjLa, adjLo, spR, mLa, mLo);
+    Serial.println("Anchor adjust: moved"); toast("Anchor mark moved");
+  } else { adjOff(); if (spOn) spotAnswer(false); }
+  render();
+}
+// from loop(), every time round: dragging the purple anchor, and closing. Returns the gesture that is left for the others
+int adjTouch(int g) {
+  if ((adjOn || adjWait) && (!adjCan() || (adjOn && !T.down && millis() - adjAt > 60000UL))) { adjOff(); render(); return g; }
+  if (adjWait && gu.step(40)) adjShow();   // about a second for all of it
+  if (adjWait && millis() - adjAt > 20000UL) { adjOff(); toast("Not possible now"); return g; }
+  bool see = page == P_ANCHOR && (adjOn || (spOn && adjCan())) && !anPop && !anAsk;
+  if (!see) return g;
+  if (T.down && !adjDrag && T.sy < 330 && hypotf(T.sx - adjPx, T.sy - adjPy) < 38 && hypotf(T.lx - T.sx, T.ly - T.sy) > 6) {
+    if (!adjOn) { adjLa = spLa; adjLo = spLo; adjKind = 3; adjOpen(); render(); }   // the automatic suggestion can be moved too
+    adjDrag = true; adjX0 = adjPx; adjY0 = adjPy;
+  }
+  if (adjDrag) {
+    static uint32_t last = 0; adjAt = millis();
+    if (!T.down || millis() - last > 70) {
+      float px = constrain(adjX0 + T.lx - T.sx, 24.0f, 456.0f), py = constrain(adjY0 + T.ly - T.sy, 56.0f, 318.0f);
+      float x = (px - 240) / adjK, y = (adjCy - py) / adjK, d = hypotf(x, y); if (d > adjRng) { x *= adjRng / d; y *= adjRng / d; }
+      float c = cosf(adjRot * DEG_TO_RAD), s = sinf(adjRot * DEG_TO_RAD); double la, lo; anchorPos(la, lo);
+      double nLa = la + (y * c - x * s) / 110540.0, nLo = lo + (x * c + y * s) / (111320.0 * cos(la * DEG_TO_RAD));
+      if (nLa != adjLa || nLo != adjLo) { adjLa = nLa; adjLo = nLo; adjHand = true; last = millis(); render(); }
+    }
+    if (!T.down) adjDrag = false;
+    return 0;
+  }
+  if (!adjOn) return g;
+  if (T.down) adjAt = millis();
+  return g == 3 || (g == 4 && anchorHoldTarget(T.sx, T.sy)) ? g : 0;   // taps, and raising the anchor
+}
+String adjText() {
+  if (adjWait) return "working";
+  if (!adjOn) return "off";
+  String s = adjHand ? "by hand" : adjKind == 3 ? "good fit" : adjKind == 2 ? "best guess" : adjKind == 1 ? "rough guess" : "no guess";
+  s += ", chance " + String(gu.conf, 2) + ", " + String(adjDist(), 0) + " m from the mark, " + String(gu.no) + " directions, " + String((unsigned)adjMs) + " ms"; return s;
+}
 // ---- the Pi as the main anchor watch (item 74). The heartbeat ($PFSAW, sync.ino) gives the Pi's verdict; while it
 // comes (within AN_PI_ALIVE_MS) and matches this display's anchor, that verdict is what shows and sounds; otherwise
 // this display's own check (anAlarm / anGpsLost, which always keeps running). No usable heartbeat for AN_PI_LOST_MS
@@ -411,6 +429,7 @@ float anchorPlotRot(float twd) {
   if (!cfg.anchorOn || !gpsOk()) return isnan(twd) ? 0 : twd;
   if (!(anRotLa == cfg.aLat) || !(anRotLo == cfg.aLon)) { anRot = NAN; anRotLa = cfg.aLat; anRotLo = cfg.aLon; }   // anchor dropped / moved
   if (isnan(anRot)) anRot = isnan(twd) ? 0 : twd;
+  if (adjOn) return anRot;   // the picture doesn't turn under the finger (item 374)
   float e, n; anchorXY(gpsLa, gpsLo, e, n); float d = hypotf(e, n);
   if (d < 3) return anRot;   // too close to the anchor to tell
   auto dev = [](float b, float rot) { return fmodf(b - (rot + 180) + 720 + 180, 360) - 180; };   // from straight down
@@ -479,6 +498,7 @@ void drawAnchorPage() {
     if (m * 1.15f > rng) rng = m * 1.15f;
   }
   for (int i = 0; i < nNear; i++) if (nearB[i].st == 2 && boatAlarmOn()) { float x, y; XY(nearB[i].la, nearB[i].lo, x, y); float m = hypotf(x, y) * 1.1f; if (m > rng) { rng = m; boatFit = true; } }
+  if (on && adjOn && adjRng > rng) { rng = adjRng; boatFit = true; }
   const float k = (float)R2 / rng;   // px per metre inside the circle
   auto SP = [&](float x, float y, float &px, float &py) {   // metres (wind-up) -> screen
     float d = hypotf(x, y), r = d * k;
@@ -623,9 +643,11 @@ void drawAnchorPage() {
       txt(F_ILAB, th().num, mx, my + 7, s, 1);
     }
   }
-  if (on && spOn) {   // the suggested spot and its circle; the mark in use stays as it is until Move
-    float gx, gy, px, py; XY(spLa, spLo, gx, gy); SP(gx, gy, px, py);
+  if (on && (spOn || adjOn)) {   // the suggested spot (or the one being adjusted) and its circle; the mark in use stays as it is until Move
+    float gx, gy, px, py; XY(adjOn ? adjLa : spLa, adjOn ? adjLo : spLo, gx, gy); SP(gx, gy, px, py);
+    adjPx = px; adjPy = py; adjK = k; adjRot = rot; adjCy = ay;   // for the finger (adjTouch)
     for (int a = 0; a < 360; a += 9) { float x0, y0, x1, y1; polarPt(lroundf(px), lroundf(py), a, cfg.aRad * k, x0, y0); polarPt(lroundf(px), lroundf(py), a + 5, cfg.aRad * k, x1, y1); if (max(y0, y1) < AN_LBL_Y - 17) tline(x0, y0, x1, y1, 3, SPOT_C); }
+    if (adjOn) { arcBand(lroundf(px), lroundf(py), 29, 32, 0, 360, SPOT_C); }   // a handle for the finger
     tline(cx, ay, px, py, 2, SPOT_C); anchorIcon(lroundf(px), lroundf(py), SPOT_C, 1.0f);
   }
   for (int i = nNear - 1; i >= 0; i--) {   // boats close by, the nearest last; beyond the circle in the band outside it, like the own boat
@@ -731,86 +753,77 @@ void anchorAskTap(int x, int y) {
 }
 
 // ---------------------------------------------------------------- radius / nudge pop-up (same look as the shallow alarm)
-const int AS_X0 = 76, AS_X1 = 404, AS_Y = 206, AP_Y0 = 60, AP_Y1 = 420;
-// rows: radius (slider, 5 m or 5 ft steps) / [Zoom] (on = blue: 35% bigger circle) / Rode [-5] 35 m [+5] [Auto] / Cancel OK.
-// Rode: the alarm distance above follows it (20 Dec 2026; it no longer moves the anchor); Auto: the anchor from the
-// swing track (after 10 min at anchor)
-const Btn B_ZOOM{116, 232, 198, 44};
-const Btn B_ANM{116, 288, 52, 44}, B_ANP{262, 288, 52, 44}, B_AAUTO{326, 288, 98, 44}, B_ACANCEL{64, 352, 168, 44}, B_ASAVE{248, 352, 168, 44};
+const int AP_Y0 = 60, AP_Y1 = 420;
+const TapeBox T_ZONE{56, 114, 368, 72}, T_RODE{56, 198, 368, 72};
+// rows: Zone and Rode (sideways sliders, 1 m or 5 ft steps, item 377) / [Adjust anchor] [Zoom view] (on = blue: 35% bigger circle) / Cancel OK.
+// Rode: the zone above follows it (20 Dec 2026; it no longer moves the anchor). Adjust anchor
+// (item 375, was "Auto") saves what was changed here, then shows a best guess that can be dragged.
+const Btn B_ADJ{56, 288, 178, 44}, B_ZOOM{246, 288, 178, 44};
+const Btn B_ACANCEL{56, 352, 178, 44}, B_ASAVE{246, 352, 178, 44};
 bool anPopRodeSet = false; int anPopZoom = 0;
 // radius slider range in the shown unit: 10..150 m, or 35..490 ft
 int radLo() { return cfg.hu ? 35 : 10; }
 int radHi() { return cfg.hu ? 490 : 150; }
+int anStep() { return cfg.hu ? 5 : 1; }   // one step of both sliders, in the shown unit
+int zoneN() { return constrain((int)lroundf(hgtV(anPopRad) / anStep()), radLo() / anStep(), radHi() / anStep()); }
+int rodeN() { return constrain((int)lroundf((float)(anPopAhead ? anPopAhead : rodeMToUnit(anLastRode)) / anStep()), 5 / anStep(), rodeMax() / anStep()); }
 void drawAnchorPopup() {
   cv->fillRoundRect(40, AP_Y0, 400, AP_Y1 - AP_Y0, 22, C(0xf26b4f));
   cv->fillRoundRect(42, AP_Y0 + 2, 396, AP_Y1 - AP_Y0 - 4, 20, C(0x16202f));
   txt(F_ITXT, TXT, 240, 100, "Anchor alarm", 1);
-  txt(u8g2_font_logisoso58_tf, 0xff8a80, 240, 172, radTxt(anPopRad) + " " + huName(), 1);
-  float t = constrain((hgtV(anPopRad) - radLo()) / (float)(radHi() - radLo()), 0.0f, 1.0f); int kx = AS_X0 + lroundf(t * (AS_X1 - AS_X0));
-  cv->fillRoundRect(AS_X0, AS_Y - 5, AS_X1 - AS_X0, 10, 5, C(0x2a3448));
-  cv->fillRoundRect(AS_X0, AS_Y - 5, max(10, kx - AS_X0), 10, 5, C(0xf26b4f));
-  cv->fillCircle(kx, AS_Y, 17, C(0x0b111c)); cv->fillCircle(kx, AS_Y, 15, C(0xffffff));
-  txt(F_SUB, TXT, 56, 262, "View");
-  button(B_ZOOM, anPopZoom ? "Zoom on" : "Zoom", anPopZoom != 0);
-  bool nOk = cfg.anchorOn, fOk = anchorFitOk();
-  uint32_t nc = nOk ? (anPopRodeSet ? 0xff8a80 : TXT) : MUT;
-  txt(F_SUB, nOk ? TXT : MUT, 56, 318, "Rode");
-  button(B_ANM, "-5", false); button(B_ANP, "+5", false);
-  txt(F_PRES, nc, (B_ANM.x + B_ANM.w + B_ANP.x) / 2, 318, nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), 1);
-  if (fOk) button(B_AAUTO, "Auto", false);
-  else {   // greyed until there are 10 minutes of track: shows the minutes still to go
-    cv->drawRoundRect(B_AAUTO.x, B_AAUTO.y, B_AAUTO.w, B_AAUTO.h, 10, C(0x2a3448));
-    int left = cfg.anchorOn ? max(1, (AN_FIT_MIN - anFitN() + 5) / 6) : 0;
-    txt(F_SUB, MUT, B_AAUTO.x + B_AAUTO.w / 2, B_AAUTO.y + 30, cfg.anchorOn ? String("Auto ") + left + "m" : String("Auto"), 1);
-  }
+  bool nOk = cfg.anchorOn, aOk = nOk && !anDragOn() && !anAlarm; int st = anStep();
+  tapeDraw(T_ZONE, tapeLook(0xff8a80, true), "Zone", radTxt(anPopRad) + " " + huName(), true, zoneN(), radLo() / st, radHi() / st, 8, 1, 5);
+  tapeDraw(T_RODE, tapeLook(BLU, nOk), "Rode", nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), nOk, rodeN(), 5 / st, rodeMax() / st, 8, 1, 5);
+  cv->fillRoundRect(B_ADJ.x, B_ADJ.y, B_ADJ.w, B_ADJ.h, 12, C(aOk ? SPOT_C : BTN_LINE)); cv->fillRoundRect(B_ADJ.x + 2, B_ADJ.y + 2, B_ADJ.w - 4, B_ADJ.h - 4, 10, C(aOk ? 0x241a3d : BTN_BG));
+  txt(F_PRES, aOk ? TXT : MUT, B_ADJ.x + B_ADJ.w / 2, B_ADJ.y + 29, "Adjust anchor", 1);
+  button(B_ZOOM, "Zoom view", anPopZoom != 0);
   button(B_ACANCEL, "Cancel", false); button(B_ASAVE, "OK", true);
 }
-bool anchorSliderZone(int x, int y) { return anPop && x >= AS_X0 - 30 && x <= AS_X1 + 30 && y >= AS_Y - 30 && y <= AS_Y + 26; }
-void anchorSliderTouch(bool down, int x) {
-  if (!down) return;
-  float t = constrain((float)(x - AS_X0) / (AS_X1 - AS_X0), 0.0f, 1.0f);
-  int u = radLo() + 5 * (int)lroundf(t * (radHi() - radLo()) / 5.0f);   // 5 m or 5 ft steps
-  float v = cfg.hu ? u / 3.28084f : (float)u;
-  static uint32_t last = 0;
-  if (fabsf(v - anPopRad) > 0.01f) { anPopRad = v; anPopAt = millis(); if (millis() - last > 60) { last = millis(); render(); } }
+bool anchorSliderZone(int x, int y) { return anPop && x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1; }   // the whole pop-up: no page swipes from it
+void anchorSliderTouch() {   // from loop() for touches that start in the pop-up
+  int st = anStep(); bool ch = false;
+  if (T.down) anPopAt = millis();
+  if (T_ZONE.hit(T.sx, T.sy)) {
+    int n = zoneN(), m = tapeDrag(n, radLo() / st, radHi() / st, 8);
+    if (m != n) { anPopRad = rodeUnitToM(m * st); ch = true; }
+  } else if (T_RODE.hit(T.sx, T.sy) && cfg.anchorOn) {
+    int n = rodeN(), m = tapeDrag(n, 5 / st, rodeMax() / st, 8);
+    if (m != n) {
+      anPopAhead = m * st; anPopRodeSet = true; ch = true;
+      float r = anchorAlarmAt(rodeUnitToM(anPopAhead)); if (cfg.aFrom && !isnan(r)) anPopRad = r;   // the zone follows
+    }
+  }
+  tapeRender(ch);
+}
+bool anchorPopSave() {   // false = not saved, the pop-up stays
+  bool ch = fabsf(anPopRad - cfg.aRad) > 0.01f || anPopRodeSet || anPopZoom != cfg.aZoom;
+  if (anPopRodeSet && !anchorSetRode(rodeUnitToM(anPopAhead))) { toast("Shorter than the depth"); return false; }
+  cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = false;   // what the slider shows counts, also when it was moved after the rode
+  if (anPopRodeSet) toast("Rode " + String(anPopAhead) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
+  if (ch) { saveConfig(); Serial.printf("Anchor alarm %.1f m, rode %d m, zoom %d%%\n", cfg.aRad, cfg.aAhead, cfg.aZoom); }
+  return true;
 }
 void anchorTap(int x, int y) {
   if (anAsk) { anchorAskTap(x, y); return; }
   if (anPop) {
     anPopAt = millis();
-    if (B_ASAVE.hit(x, y)) {
-      bool ch = fabsf(anPopRad - cfg.aRad) > 0.01f || anPopRodeSet || anPopZoom != cfg.aZoom;
-      if (anPopRodeSet && !anchorSetRode(rodeUnitToM(anPopAhead))) { toast("Shorter than the depth"); return; }
-      cfg.aRad = anPopRad; cfg.aZoom = anPopZoom; anPop = false;   // what the slider shows counts, also when it was moved after the rode
-      if (anPopRodeSet) toast("Rode " + String(anPopAhead) + " " + huName() + " \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName());
-      if (ch) saveConfig();
-      if (ch) Serial.printf("Anchor alarm %.1f m, rode %d m, zoom %d%%\n", cfg.aRad, cfg.aAhead, cfg.aZoom);
-      render(); return;
-    }
-    if (B_AAUTO.hit(x, y)) {
+    if (B_ASAVE.hit(x, y)) { if (anchorPopSave()) render(); return; }
+    if (B_ADJ.hit(x, y)) {   // what was changed here counts for the guess too (the rode)
       if (!cfg.anchorOn) { toast("Drop the anchor first"); return; }
-      if (!anchorFitOk()) { toast("Needs 10 minutes of swinging at anchor"); return; }
-      cfg.aRad = anPopRad; int m = anchorAutoCentre();
-      if (!m) { toast("Can't work out the anchor yet"); return; }
-      anPop = false;
-      toast(m == 1 ? "Anchor moved to the centre of the swing" : "Little swing: anchor set a rode length upwind");
-      render(); return;
+      if (anchorPopSave()) adjStart();
+      return;
     }
     if (B_ZOOM.hit(x, y)) { anPopZoom = anPopZoom ? 0 : 35; render(); return; }
-    if (B_ANM.hit(x, y) || B_ANP.hit(x, y)) {
-      if (!cfg.anchorOn) { toast("Drop the anchor first"); return; }
-      anPopAhead = constrain((anPopAhead ? anPopAhead : rodeMToUnit(anLastRode)) + (B_ANM.hit(x, y) ? -5 : 5), 5, rodeMax()); anPopRodeSet = true;
-      float r = anchorAlarmAt(rodeUnitToM(anPopAhead)); if (cfg.aFrom && !isnan(r)) anPopRad = r;   // the alarm distance follows
-      render(); return;
-    }
+    if (T_RODE.hit(x, y) && !cfg.anchorOn) { toast("Drop the anchor first"); return; }
     if (B_ACANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= AP_Y0 && y < AP_Y1)) { anPop = false; render(); }
     return;
   }
+  if (adjOn) return;   // only Move / Keep and dragging (item 374)
   if (anchorHoldTarget(x, y)) { toast(cfg.anchorOn ? "Hold the anchor to raise it" : "Hold the anchor to drop it"); return; }
   if (!cfg.uLock && y >= CB_LBL_Y - 40 && (x < 160 || x >= 320)) { cfg.hu ^= 1; render(); saveConfig(); return; }   // RODE / DEPTH: m <-> ft
   if (y >= CB_LBL_Y - 40) return;   // SCOPE: nothing to switch
   if (y >= 84) {   // the plot: radius / rode / auto pop-up
-    anPop = true; anPopRad = cfg.aRad; anPopAhead = cfg.aRode > 0 ? rodeMToUnit(cfg.aRode) : 0; anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
+    anPop = true; anPopRad = cfg.aRad; anPopAhead = cfg.aRode > 0 ? (int)lroundf(hgtV(cfg.aRode)) : 0; anPopRodeSet = false; anPopZoom = cfg.aZoom; anPopAt = millis(); render(); }
 }
 // drop / raise (from a hold on the icon, or /setup?anchor=drop|up)
 bool anchorDrop() {
@@ -824,7 +837,7 @@ bool anchorDrop() {
   toast("Anchor down \xC2\xB7 alarm " + radTxt(cfg.aRad) + " " + huName()); saveConfig(); return true;
 }
 void anchorRaise() {
-  cfg.anchorOn = 0; anchorAlarmClear(); anchorPopClose(); spOff();   // the track goes on (sailing track on this screen)
+  cfg.anchorOn = 0; anchorAlarmClear(); anchorPopClose(); adjOff(); spOff();   // the track goes on (sailing track on this screen)
   Serial.println("Anchor up"); toast("Anchor up"); saveConfig();
 }
 bool anchorHold(int x, int y) {

@@ -629,8 +629,9 @@ void speedTap(int x, int y) { if (cfg.uLock || !B_TITLE.hit(x, y)) return; cfg.s
 // Tap anywhere to switch m <-> ft; tap the bell to set the alarm (0 = off, up to 10 m).
 const Btn B_DBELL{404, 0, 76, 64};                              // tap area around the bell
 const float DA_MAX = 10.0f;                                     // alarm slider 0 (off) .. 10 m
-const int DS_X0 = 76, DS_X1 = 404, DS_Y = 290;                  // pop-up slider track
-const Btn B_DCANCEL{64, 330, 168, 54}, B_DSAVE{248, 330, 168, 54};
+const TapeBox T_DEPTH{56, 188, 368, 72};                        // the sideways slider (item 378): 0.1 m or 0.5 ft steps, 0 = off
+const int DP_Y0 = 124, DP_Y1 = 348;                             // the pop-up
+const Btn B_DCANCEL{56, 282, 178, 44}, B_DSAVE{246, 282, 178, 44};
 
 String depthTxt(float m) { float v = hgtV(m); return v >= 9.95f ? String((int)lroundf(v)) : String(v, 1); }   // no decimal from 10
 String speedTxt(float ms) { float v = spdV(ms); return v >= 9.95f || v < 0.05f ? String((int)lroundf(v)) : String(v, 1); }  // boat speed: no decimal from 10, "0" not "0.0" (item 45)
@@ -676,17 +677,17 @@ void depthTrend() {
   if (!isnan(px)) { cv->fillCircle(lroundf(px), lroundf(py), 4, C(th().num)); cv->drawCircle(lroundf(px), lroundf(py), 4, C(th().trend)); }
   if (n >= 2) trendMinMax(hiX, hiY, depthTxt(mn), loX, loY, depthTxt(mx), Y0, Y1);   // shallowest above, deepest below
 }
+float dStep() { return cfg.hu ? 0.5f / 3.28084f : 0.1f; }   // one step, in metres
+int depthN() { return lroundf(dAlarmVal / dStep()); }
+int depthNMax() { return (int)(DA_MAX / dStep() + 0.01f); }
 void drawDepthAlarmPopup() {
-  bool on = dAlarmVal > 0.05f;
-  cv->fillRoundRect(40, 108, 400, 296, 22, C(on ? 0xf26b4f : 0x3a4558));
-  cv->fillRoundRect(42, 110, 396, 292, 20, C(0x16202f));
-  txt(F_ITXT, TXT, 240, 152, "Shallow alarm", 1);
-  txt(u8g2_font_logisoso58_tf, on ? 0xff8a80 : NODATA, 240, 244, on ? depthTxt(dAlarmVal) + " " + huName() : String("Off"), 1);
-  float t = dAlarmVal / DA_MAX; int kx = DS_X0 + lroundf(t * (DS_X1 - DS_X0));
-  cv->fillRoundRect(DS_X0, DS_Y - 5, DS_X1 - DS_X0, 10, 5, C(0x2a3448));
-  if (on) cv->fillRoundRect(DS_X0, DS_Y - 5, max(10, kx - DS_X0), 10, 5, C(0xf26b4f));
-  cv->fillCircle(kx, DS_Y, 17, C(0x0b111c)); cv->fillCircle(kx, DS_Y, 15, C(0xffffff));
-  txt(F_TICK, 0x8090a6, DS_X0, DS_Y + 32, "Off"); txt(F_TICK, 0x8090a6, DS_X1, DS_Y + 32, depthTxt(DA_MAX), 2);
+  bool on = dAlarmVal > 0.05f; float v = hgtV(dAlarmVal);
+  cv->fillRoundRect(40, DP_Y0, 400, DP_Y1 - DP_Y0, 22, C(on ? 0xf26b4f : 0x3a4558));
+  cv->fillRoundRect(42, DP_Y0 + 2, 396, DP_Y1 - DP_Y0 - 4, 20, C(0x16202f));
+  txt(F_ITXT, TXT, 240, 166, "Shallow alarm", 1);
+  TapeLook k = tapeLook(0xff8a80, on); k.ink = TXT; if (!on) k.num = 0x8ea3b8;   // off can still be slid up
+  String s = !on ? String("Off") : (v >= 9.95f && fabsf(v - lroundf(v)) < 0.05f ? String((int)lroundf(v)) : String(v, 1)) + " " + huName();
+  tapeDraw(T_DEPTH, k, "Depth", s, true, depthN(), 0, depthNMax(), 8, 1, cfg.hu ? 4 : 5);
   button(B_DCANCEL, "Cancel", false); button(B_DSAVE, "OK", true);
 }
 void drawDepthPage() {
@@ -706,13 +707,14 @@ void drawDepthPage() {
   if (dAlarmEdit) drawDepthAlarmPopup();
 }
 // slider drag while the pop-up is open (called from loop() for touches that start on the slider)
-bool depthSliderZone(int x, int y) { return dAlarmEdit && x >= DS_X0 - 30 && x <= DS_X1 + 30 && y >= DS_Y - 34 && y <= DS_Y + 34; }
-void depthSliderTouch(bool down, int x) {
-  if (!down) return;
-  float t = constrain((float)(x - DS_X0) / (DS_X1 - DS_X0), 0.0f, 1.0f);
-  float v = roundf(t * DA_MAX * 10) / 10;   // 0.1 m steps; 0 = off
-  static uint32_t last = 0;
-  if (v != dAlarmVal) { dAlarmVal = v; dAlarmAt = millis(); if (millis() - last > 60) { last = millis(); render(); } }
+bool depthSliderZone(int x, int y) { return dAlarmEdit && x >= 40 && x < 440 && y >= DP_Y0 && y < DP_Y1; }   // the whole pop-up: no page swipes from it
+void depthSliderTouch() {
+  bool ch = false; if (T.down) dAlarmAt = millis();
+  if (T_DEPTH.hit(T.sx, T.sy)) {
+    int n = depthN(), m = tapeDrag(n, 0, depthNMax(), 8);
+    if (m != n) { dAlarmVal = m * dStep(); ch = true; }
+  }
+  tapeRender(ch);
 }
 void depthTap(int x, int y) {
   if (dAlarmEdit) {
@@ -724,7 +726,7 @@ void depthTap(int x, int y) {
       Serial.printf("Shallow alarm %s, %.1f m\n", cfg.alarmOn ? "on" : "off", cfg.shallow);
       toast(cfg.alarmOn ? "Alarm on" : "Alarm off"); saveConfig(); return;
     }
-    if (B_DCANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= 108 && y < 404)) { dAlarmEdit = false; render(); }   // Cancel, or tap outside
+    if (B_DCANCEL.hit(x, y) || !(x >= 40 && x < 440 && y >= DP_Y0 && y < DP_Y1)) { dAlarmEdit = false; render(); }   // Cancel, or tap outside
     return;
   }
   if (B_DBELL.hit(x, y)) { dAlarmVal = cfg.alarmOn ? min(cfg.shallow, DA_MAX) : 0; dAlarmEdit = true; dAlarmAt = millis(); render(); return; }

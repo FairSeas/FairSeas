@@ -29,6 +29,7 @@ const os = require('os')
 module.exports = function (app) {
   const plugin = { id: 'fairseas-gnss', name: 'FairSeas GNSS satellites', description: 'Satellites in view / used in the fix, as a web page' }
   plugin.schema = { type: 'object', properties: { port: { type: 'number', title: 'Web page port', default: 3011 },
+    anchorWatch: { type: 'boolean', title: 'Anchor watch in this plugin (switch off when the anchor alarm service runs)', default: true },
     boxUrl: { type: 'string', title: 'GPS box address (heading)', default: 'http://192.168.1.140' } } }
   // Heading (12 Dec 2026, item 93): the GPS box (NodeMCU) also works out the heading from its compass + gyro (item 92).
   // Its /compass JSON is read every 2 s (read only) for this page; the heading itself reaches Signal K as NMEA HDM
@@ -341,7 +342,7 @@ module.exports = function (app) {
     onNmea = handle
     app.on('nmea0183', onNmea)
     startServer((opts && opts.port) || 3011)
-    startAnchor()
+    if (!opts || opts.anchorWatch !== false) startAnchor()   // off when fairseas-anchord keeps the watch: never two at once
     boxUrl = (opts && opts.boxUrl) || 'http://192.168.1.140'
     compassPoll(); compassTimer = setInterval(compassPoll, 1000)   // 1 s since item 123 (heel / pitch to the displays)
   }

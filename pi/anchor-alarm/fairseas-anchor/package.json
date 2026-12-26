@@ -1,0 +1,9 @@
+{
+  "name": "fairseas-anchor",
+  "version": "0.1.0",
+  "description": "Setup and control of the FairSeas anchor alarm, and the boats close by on AIS",
+  "main": "index.js",
+  "keywords": ["signalk-node-server-plugin", "signalk-webapp"],
+  "signalk": { "displayName": "FairSeas Anchor" },
+  "license": "MIT"
+}

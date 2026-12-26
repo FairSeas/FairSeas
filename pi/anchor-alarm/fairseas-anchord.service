@@ -1,0 +1,18 @@
+[Unit]
+Description=FairSeas anchor alarm (its own watch, doesn't need Signal K)
+After=network.target
+# never give up, also after many quick crashes
+StartLimitIntervalSec=0
+
+[Service]
+User=pi
+StateDirectory=fairseas-anchor
+ExecStart=/usr/bin/node /home/pi/fairseas-anchor/fairseas-anchord.js /home/pi/fairseas-anchor/config.json
+Restart=always
+RestartSec=1
+WatchdogSec=15
+WatchdogSignal=SIGKILL
+NotifyAccess=all
+
+[Install]
+WantedBy=multi-user.target

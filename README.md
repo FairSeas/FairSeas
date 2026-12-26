@@ -27,6 +27,7 @@ See every screen in the **[display guide](displays/GUIDE.md)**, or design your o
 | GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
 | Weather station | Wind, rain and air pressure from an Ecowitt WS85. Keeps wind on the displays at anchor with the boat's instruments off | [signalk-plugins](signalk-plugins/README.md#weather-station) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
+| Anchor alarm on the Pi | A watch that goes on when Signal K stops, with a page and a warning for boats close by. Tested, not yet used on a boat at anchor | [pi/anchor-alarm](pi/anchor-alarm/README.md) |
 | Raspberry Pi extras | [Boat emulator](pi/emulator/README.md), Grafana dashboards, Signal K health check | [pi](pi) |
 | Boat page | Navigation and monitoring page for a tablet or laptop on board | [boat-page](boat-page) |
 | Weather app | Forecast, sea state and tides for phone and tablet. Runs in the browser, nothing to install: **[open the Weather app](https://fairseas.github.io/FairSeas/weather-app/)** | [weather-app](weather-app) |

@@ -300,10 +300,12 @@ weather screens always stay on.
 |---|---|---|
 | <img src="screens/anchor-normal.png" width="240" alt="Anchor screen, normal colors"> | <img src="screens/anchor-day.png" width="240" alt="Anchor screen, day colors"> | <img src="screens/anchor-night.png" width="240" alt="Anchor screen, night colors"> |
 
-<img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with radius, zoom and rode">
+<img src="screens/taps-anchor.png" width="300" alt="Anchor screen with numbered tap areas"> <img src="screens/alarm-anchor.png" width="300" alt="Anchor alarm pop-up with sliders for zone and rode, and the buttons Adjust anchor and Zoom view">
 
 1. **Drop:** hold the **anchor icon (1)** for 1 second as the anchor goes down. The anchor is marked at the bow: the GPS
    position, moved forward by the distance from the GPS to the bow when the heading is known.
+   **Just after a display has started or reconnected, wait a minute first:** it can briefly show an old position as current
+   (known problem in 2026.12.25f).
 2. **"How much rode is out?"** comes up at once. Set the rode from the bow to the anchor, bridle included, with -5 and +5,
    and tap **OK** (or **Later**). It shows the alarm distance this gives, the depth and the scope.
 3. **The alarm distance** is the farthest the boat can get with the chain pulled straight from the anchor to the bow,
@@ -313,15 +315,13 @@ weather screens always stay on.
 
    The defaults are bow height 5 ft (1.5 m), GPS to bow 6 ft (1.8 m) and a margin of 15 ft (4.6 m). Depth is from the
    waterline; without a depth the longest reach is used.
-4. **Change it later:** tap **the plot (2)**. Change the rode with -5 and +5 and the alarm distance follows, or drag the
-   slider to set the alarm distance yourself (10 to 150 m), and tap **OK**. The rode never moves the anchor mark.
-   **Auto** moves the mark to where the anchor really is, worked out from how the boat swings. Available after 10 minutes
-   at anchor.
-5. **Adjust anchor location** (from 2026.12.22c): when the boat's swing shows that the anchor lies somewhere else, the display
-   suggests a new spot in purple. Tap **Move** or **Keep**. More [below](#adjust-anchor-location).
+4. **Change it later:** tap **the plot (2)**. Slide **Rode**, and the **Zone** (the alarm distance) follows. Or slide the
+   zone yourself, 10 to 150 m, and tap **OK**. The rode never moves the anchor mark. [How the sliders work](#sliders).
+5. **Adjust the anchor mark:** the display suggests a better spot in purple by itself, or tap **Adjust anchor** in the same
+   pop-up when you like. Nothing moves until you tap **Move**. More [below](#adjust-anchor-location).
 6. **Raise:** hold the icon again. This also stops the watch.
 
-Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom** in the pop-up makes the circle larger.
+Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom view** in the pop-up makes the circle larger.
 
 | On the screen | Meaning |
 |---|---|
@@ -354,20 +354,39 @@ A boat at anchor swings along an arc with the anchor at its center. If the mark 
 The suggestion comes between 07:00 and 23:00, from an hour after the drop, and once for each anchoring.
 
 - **Move** puts the mark at the new spot. **Keep** leaves it. One answer counts for all displays.
-- The mark never moves by itself, and there is no suggestion during a drag alarm.
+- **The mark never moves by itself.** Without an answer it stays where it is.
+- **During a drag alarm** there is no suggestion and Move is blocked, so the watch can't follow a dragging anchor.
 - **Before you tap Move,** make sure the anchor isn't dragging: a slow drag can look like a swing.
 - At 22:00, "Anchor mark not checked" means the swing was too small or unclear. The drag alarm works as usual.
 
-It was tuned on 60 recorded stays: about half got a suggestion, and most, not all, were better than the old mark. It has not been
-tested on a boat at anchor yet. [How it works, and the calibration](anchor-watch/README.md).
+**Adjust anchor, when you want it** (from 2026.12.25f; it replaces the Auto button)
+
+<img src="screens/adjust-anchor.png" width="300" alt="Anchor screen with a purple anchor and circle, the text Good fit, drag it, 23 m from the mark, and the buttons Move and Keep">
+
+1. Tap the plot, then **Adjust anchor**. The display shows its best guess in purple after a second or so.
+2. **Drag the purple anchor** if you know better.
+3. Tap **Move** or **Keep**. After a minute without a touch it closes, and the mark stays.
+
+| It says | Meaning |
+|---|---|
+| Good fit | The swing shows the anchor clearly |
+| Best guess | Likely, but check it |
+| Rough guess | Little to go on yet |
+| Place it yourself | Not enough swing. Drag the anchor to where you dropped it |
+
+Move is refused if the boat would be outside the new circle. The first minutes at anchor give a rough guess; it gets better as
+the boat swings, and with a heading from a compass.
+
+The suggestion that comes by itself was tuned on 60 recorded stays: about half got a suggestion, and most, not all, were better than the old mark. It has not been
+tested on a boat at anchor yet, and neither has Adjust anchor. [How it works, and the calibration](anchor-watch/README.md).
 
 > **Depth and scope:** the scope needs the depth from the waterline. If the boat only sends depth below the keel, the scope
 > reads higher than it is.
 
 ### Boats close by
 
-**Boats close by** need the FairSeas Anchor plugin on the Pi, which follows the boats on AIS. The plugin is still being
-tested and is not published yet; everything else on this page works without it. With it: when another boat comes
+**Boats close by** need the [anchor alarm on the Pi](../pi/anchor-alarm/README.md), which follows the boats on AIS. It has
+not been used on a boat at anchor yet; everything else on this page works without it. With it: when another boat comes
 closer and will soon be within its limit, the display gives a red **OTHER BOAT** alarm with its distance, direction and
 the minutes until it is here. While the boat is inside its limit, the alarm stays on, also when it moves away again; it
 ends once the boat is outside its limit. **Silence** (2 minutes) or **Dismiss** (from 2026.12.20c): Dismiss ends that
@@ -375,9 +394,10 @@ alarm, and it comes back if the boat gets 10 m (33 ft) closer.
 
 ## Shallow alarm
 
-<img src="screens/alarm-shallow.png" width="300" alt="Shallow alarm pop-up with a slider">
+<img src="screens/alarm-shallow.png" width="300" alt="Shallow alarm pop-up with the depth in the middle of a sideways slider">
 
-On Depth, tap the **bell**, drag the slider and tap **OK**. The range is 0.1 to 10 m; all the way to the left is off. The
+On Depth, tap the **bell**, [slide](#sliders) to the depth you want and tap **OK**. The range is 0.1 to 10 m, and below that it
+says **Off**. The
 bell is red when the alarm is on and grey when it is off.
 
 The alarm opens the Depth screen with a red frame. It clears when the depth has been 0.3 m deeper than the limit for 10
@@ -460,16 +480,21 @@ Settings is always the last screen. The six tabs on the left stay in place, so e
 ### Display tab
 
 - **Name:** for example Helm or Saloon. It is also the display's name on the network after a restart.
-- **Brightness:** slide the bar. It never goes below 5%, so you can always read the screen.
+- **Brightness:** [slide](#sliders). It never goes below 5%, so you can always read the screen.
 - **Colors:** Normal, Day or Night, the same as swiping down.
 - **Rotation:** turns the picture 90° per tap, for a display mounted on its side. Tap **Keep** within 10 seconds, or it turns
   back.
 - **Start screen:** the first screen after a start. Each tap picks the next one.
 - **Version:** see [Which version it runs](#which-version-it-runs).
 
-**Brightness from any screen:** press and hold about 1 second. The bar closes 4 seconds after your last touch.
+**Brightness from any screen:** press and hold about 1 second. The slider closes 4 seconds after your last touch.
 
-<img src="screens/brightness.png" width="300" alt="Brightness bar over the Wind screen, with a button for the start screen">
+<img src="screens/brightness.png" width="300" alt="Brightness slider over the Position screen, with a button for the start screen">
+
+### Sliders
+
+From 2026.12.25f, the zone, rode, shallow alarm and brightness use the same slider. The number stands in the middle and the scale
+moves under your finger, like a tape: **slide left for more, right for less**. Lift and slide again to go further.
 
 ### Screens tab
 

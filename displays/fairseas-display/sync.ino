@@ -163,6 +163,7 @@ void syncApply(char **f, int n) {   // $PFSSY, from, seq, sail, reef, mute s, sh
   if (n >= 14) {   // anchor watch
     int on = atoi(f[8]) ? 1 : 0; double la = atol(f[9]) / 1e7, lo = atol(f[10]) / 1e7; int h10 = atoi(f[13]);
     bool moved = on && (!cfg.anchorOn || fabs(la - cfg.aLat) > 1e-6 || fabs(lo - cfg.aLon) > 1e-6);
+    if (moved || !on) adjOff();   // the spot being adjusted here belonged to the old mark
     if (on && !cfg.anchorOn) spotReset();   // dropped on another display: a new anchoring
     else if (moved || !on) spOff();
     cfg.anchorOn = on;

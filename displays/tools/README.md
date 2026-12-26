@@ -202,6 +202,7 @@ The log includes the Wi-Fi name, the place you chose and the anchor's position. 
 | `rot` | How far the picture is turned, in degrees |
 | `anchor_watch` | State of the anchor watch, `off` when it is not used |
 | `anchor_spot` | From 2026.12.22c, [Adjust anchor location](../GUIDE.md#adjust-anchor-location): `off`, `no fit yet`, `too little swing`, `no clear circle`, `circle too large`, `mark is right`, `waits`, `suggested` or `answered` |
+| `anchor_adjust` | From 2026.12.25f, Adjust anchor: `off`, `working`, or the guess with its fit and distance from the mark, such as `good fit, chance 0.92, 23 m from the mark` |
 | `reset`, `restarts` | Why it last started, and the latest 6 starts with their time |
 | `unexpected_restarts` | Starts after a crash, a watchdog or low voltage. Planned restarts are not counted. Before version 2026.12.18 some were |
 | `sk_notes_dropped` | Signal K notifications it had no room for |
@@ -247,7 +248,7 @@ Add one of these to `/screen`. It shows in that one picture, and the display the
 | `start` | `start=3` | First screen after a start |
 | `rot` | `rot=90` | Turns the picture: 0, 90, 180 or 270 |
 | `signalk` | `signalk=boatpi.local` | Address of the Signal K server, or `off` |
-| `anchor` | `anchor=drop` | `drop` starts the anchor watch here, **`up` ends it**, `auto` finds the center from the track |
+| `anchor` | `anchor=drop` | `drop` starts the anchor watch here, **`up` ends it**. `auto` shows the best guess for the anchor on the Anchor screen, which must be open; nothing moves before someone taps **Move** (before 2026.12.25 it moved the mark at once) |
 | `aradius` | `aradius=40` | Alarm circle, 10 to 150 m |
 | `rode` | `rode=30` | Meters of rode from the bow to the anchor. Sets the alarm distance from it; the anchor mark stays where it is |
 | `azoom` | `azoom=1` | Zooms the anchor plot in. `0` zooms out |

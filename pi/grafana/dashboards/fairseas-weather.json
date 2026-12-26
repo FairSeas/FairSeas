@@ -1,96 +1,843 @@
 {
   "uid": "FairSeas-weather",
   "title": "FairSeas · Weather",
-  "description": "Rain from the Ecowitt WS85 (piezo rain sensor, via the GW1200 gateway, read every 30 s). Added 8 Dec 2026 (item 36).",
-  "tags": ["FairSeas"],
+  "description": "Rain and wind from the Ecowitt WS85, via the GW1200 gateway.",
+  "tags": [
+    "FairSeas"
+  ],
   "timezone": "browser",
   "editable": true,
   "graphTooltip": 1,
   "refresh": "30s",
-  "time": { "from": "now-24h", "to": "now" },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
   "schemaVersion": 39,
-  "templating": { "list": [] },
-  "annotations": { "list": [] },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
   "links": [
-    { "type": "dashboards", "tags": ["FairSeas"], "asDropdown": true, "title": "FairSeas" },
-    { "type": "link", "title": "GNSS satellites", "url": "http://192.168.1.161:3011/", "targetBlank": true, "icon": "external link",
-      "tooltip": "Satellites in view and used in the fix (sky plot + table)", "asDropdown": false, "includeVars": false, "keepTime": false, "tags": [] }
+    {
+      "type": "dashboards",
+      "tags": [
+        "FairSeas"
+      ],
+      "asDropdown": true,
+      "title": "FairSeas"
+    },
+    {
+      "type": "link",
+      "title": "GNSS satellites",
+      "url": "http://192.168.1.161:3011/",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "Satellites in view and used in the fix (sky plot + table)",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
   ],
   "panels": [
     {
-      "id": 1, "type": "row", "title": "Rain (WS85)", "collapsed": false, "panels": [],
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 }
+      "id": 1,
+      "type": "row",
+      "title": "Rain (WS85)",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
     },
     {
-      "id": 2, "type": "stat", "title": "Raining now",
+      "id": 2,
+      "type": "stat",
+      "title": "Raining now",
       "description": "Rain rate in the last reading (the WS85 reports mm per hour).",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 0, "y": 1, "w": 4, "h": 4 },
-      "targets": [{ "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-        "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainRate\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 3600000.0}))" }],
-      "fieldConfig": { "defaults": { "unit": "mm/h", "decimals": 1, "noValue": "-",
-        "color": { "mode": "thresholds" },
-        "thresholds": { "mode": "absolute", "steps": [ { "color": "#9aa7bd", "value": null }, { "color": "#4fc3f7", "value": 0.1 }, { "color": "#ffb347", "value": 10 }, { "color": "#ff8a80", "value": 30 } ] } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "" }, "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
-    },
-    {
-      "id": 3, "type": "stat", "title": "Rain today",
-      "description": "Since midnight (the gateway's day counter).",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
-      "targets": [{ "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-        "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainDay\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0}))" }],
-      "fieldConfig": { "defaults": { "unit": "lengthmm", "decimals": 1, "noValue": "-", "color": { "mode": "fixed", "fixedColor": "#4fc3f7" } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "" }, "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
-    },
-    {
-      "id": 4, "type": "stat", "title": "Rain in the selected time",
-      "description": "Growth of the WS85 year counter over the selected time range.",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 8, "y": 1, "w": 4, "h": 4 },
-      "targets": [{ "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-        "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\n  |> spread()\n  |> map(fn: (r) => ({_value: float(v: r._value) * 1000.0}))" }],
-      "fieldConfig": { "defaults": { "unit": "lengthmm", "decimals": 1, "noValue": "-", "color": { "mode": "fixed", "fixedColor": "#4fc3f7" } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "" }, "colorMode": "value", "graphMode": "none", "textMode": "value", "justifyMode": "center" }
-    },
-    {
-      "id": 5, "type": "stat", "title": "This week / month / year",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 12, "y": 1, "w": 12, "h": 4 },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
       "targets": [
-        { "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainWeek\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Week\"}))\n  |> group(columns: [\"name\"])" },
-        { "refId": "B", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainMonth\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Month\"}))\n  |> group(columns: [\"name\"])" },
-        { "refId": "C", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Year\"}))\n  |> group(columns: [\"name\"])" }
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainRate\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 3600000.0}))"
+        }
       ],
-      "fieldConfig": { "defaults": { "displayName": "${__field.labels.name}", "unit": "lengthmm", "decimals": 1, "noValue": "-", "color": { "mode": "fixed", "fixedColor": "#9aa7bd" } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "" }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name", "justifyMode": "center", "orientation": "vertical" }
+      "fieldConfig": {
+        "defaults": {
+          "unit": "mm/h",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#9aa7bd",
+                "value": null
+              },
+              {
+                "color": "#4fc3f7",
+                "value": 0.1
+              },
+              {
+                "color": "#ffb347",
+                "value": 10
+              },
+              {
+                "color": "#ff8a80",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
     },
     {
-      "id": 6, "type": "timeseries", "title": "Rain rate",
+      "id": 3,
+      "type": "stat",
+      "title": "Rain today",
+      "description": "Since midnight (the gateway's day counter).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainDay\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "lengthmm",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4fc3f7"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Rain in the selected time",
+      "description": "Growth of the WS85 year counter over the selected time range.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\n  |> spread()\n  |> map(fn: (r) => ({_value: float(v: r._value) * 1000.0}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "lengthmm",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4fc3f7"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "This week / month / year",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainWeek\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Week\"}))\n  |> group(columns: [\"name\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainMonth\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Month\"}))\n  |> group(columns: [\"name\"])"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -2h)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1000.0, name: \"Year\"}))\n  |> group(columns: [\"name\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.name}",
+          "unit": "lengthmm",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#9aa7bd"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Rain rate",
       "description": "mm per hour, highest reading per interval.",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 9 },
-      "targets": [{ "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-        "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainRate\" and r._field == \"value\")\n  |> group()\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 3600000.0, name: \"Rain rate\"}))\n  |> group(columns: [\"name\"])" }],
-      "fieldConfig": { "defaults": { "displayName": "${__field.labels.name}", "unit": "mm/h", "min": 0, "decimals": 1,
-        "color": { "mode": "fixed", "fixedColor": "#4fc3f7" },
-        "custom": { "drawStyle": "bars", "lineWidth": 1, "fillOpacity": 60, "showPoints": "never", "spanNulls": false } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom", "calcs": ["max"] }, "tooltip": { "mode": "multi" } }
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainRate\" and r._field == \"value\")\n  |> group()\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 3600000.0, name: \"Rain rate\"}))\n  |> group(columns: [\"name\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.name}",
+          "unit": "mm/h",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4fc3f7"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     },
     {
-      "id": 7, "type": "timeseries", "title": "Rain accumulated",
+      "id": 7,
+      "type": "timeseries",
+      "title": "Rain accumulated",
       "description": "The WS85's year counter, shown from 0 at the start of the selected time range (so it also runs across midnight).",
-      "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 9 },
-      "targets": [{ "refId": "A", "datasource": { "type": "influxdb", "uid": "influxdb-boat" },
-        "query": "raw = from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\nf0 = raw |> first() |> findRecord(fn: (key) => true, idx: 0)\nmm = (tables=<-) => tables |> map(fn: (r) => ({_time: r._time, _value: (float(v: r._value) - float(v: f0._value)) * 1000.0, name: \"Rain\"}))\nunion(tables: [raw |> first() |> mm(), raw |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false) |> mm()])\n  |> group(columns: [\"name\"])\n  |> sort(columns: [\"_time\"])" }],
-      "fieldConfig": { "defaults": { "displayName": "${__field.labels.name}", "unit": "lengthmm", "min": 0, "decimals": 1,
-        "color": { "mode": "fixed", "fixedColor": "#4fc3f7" },
-        "custom": { "drawStyle": "line", "lineInterpolation": "stepAfter", "lineWidth": 2, "fillOpacity": 15, "showPoints": "never", "spanNulls": 3600000 } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "raw = from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.rainYear\" and r._field == \"value\")\n  |> group()\nf0 = raw |> first() |> findRecord(fn: (key) => true, idx: 0)\nmm = (tables=<-) => tables |> map(fn: (r) => ({_time: r._time, _value: (float(v: r._value) - float(v: f0._value)) * 1000.0, name: \"Rain\"}))\nunion(tables: [raw |> first() |> mm(), raw |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false) |> mm()])\n  |> group(columns: [\"name\"])\n  |> sort(columns: [\"_time\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.name}",
+          "unit": "lengthmm",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4fc3f7"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": 3600000
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Wind (WS85)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Wind now",
+      "description": "As the WS85 measures it. Under way that is the apparent wind.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windSpeed\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityknot",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#7bd56f"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Gust now",
+      "description": "The latest gust from the WS85.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 15,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windGust\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityknot",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ffb347"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Highest gust today",
+      "description": "Since midnight (the gateway's day counter).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 15,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windGustDailyMax\" and r._field == \"value\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityknot",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ffb347"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Highest gust in the selected time",
+      "description": "Follows the time range at the top right.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 15,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windGust\" and r._field == \"value\")\n  |> group()\n  |> max()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityknot",
+          "decimals": 1,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#ffb347"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Direction now",
+      "description": "Where the wind comes from, true. Right only while the WS85 is set up for how it is mounted: with its mark to the north at the dock, or to the bow with a compass heading.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 15,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: -10m)\n  |> filter(fn: (r) => r._measurement == \"environment.wind.directionTrue\" and r._field == \"value\" and r.source == \"fairseas-ecowitt.ws85\")\n  |> group()\n  |> last()\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 57.29578}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "degree",
+          "decimals": 0,
+          "noValue": "-",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4fc3f7"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Wind and gusts",
+      "description": "Average wind and highest gust per interval, in knots.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windSpeed\" and r._field == \"value\")\n  |> group()\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384, name: \"Wind\"}))\n  |> group(columns: [\"name\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.outside.ws85.windGust\" and r._field == \"value\")\n  |> group()\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 1.94384, name: \"Gust\"}))\n  |> group(columns: [\"name\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.name}",
+          "unit": "velocityknot",
+          "decimals": 1,
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "pointSize": 3,
+            "spanNulls": 300000
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Wind"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7bd56f"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Gust"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ffb347"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Wind direction",
+      "description": "Where the wind comes from, true. Right only while the WS85 is set up for how it is mounted: with its mark to the north at the dock, or to the bow with a compass heading.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-boat"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-boat"
+          },
+          "query": "from(bucket: \"FairSeas\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"environment.wind.directionTrue\" and r._field == \"value\" and r.source == \"fairseas-ecowitt.ws85\")\n  |> group()\n  |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: float(v: r._value) * 57.29578, name: \"Direction\"}))\n  |> group(columns: [\"name\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.name}",
+          "unit": "degree",
+          "decimals": 0,
+          "min": 0,
+          "max": 360,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "always",
+            "pointSize": 3,
+            "spanNulls": 300000,
+            "drawStyle": "points"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Direction"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#4fc3f7"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ]
 }

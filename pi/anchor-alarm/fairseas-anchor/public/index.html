@@ -1,0 +1,201 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FairSeas Anchor</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0a1016;color:#e8eef3;font:15px/1.4 "Segoe UI",Roboto,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px}header h1{font-size:18px;margin:0 auto 0 0}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:10px;padding:0 14px 14px;max-width:1180px}
+section{background:#101922;border-radius:10px;padding:14px 18px}h2{font-size:12px;letter-spacing:.08em;color:#93a7b8;margin:0 0 6px;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:8px;min-height:44px;border-top:1px solid #1b2833;padding:4px 0}.row:first-of-type{border:0}.row>:first-child{flex:1}.row>button:first-child{flex:none}
+small{color:#93a7b8;display:block}.v{font-weight:600;text-align:right}.ok{color:#5ee0a6}.warn{color:#f5c451}.bad{color:#ff8a70}.u{min-width:18px}
+button,input,select{font:inherit;font-weight:600;color:#e8eef3;background:#0a1016;border:1px solid #2c3d4b;border-radius:8px;padding:8px 12px;min-height:40px}
+input{width:92px;text-align:right}input[type=checkbox]{width:24px;height:24px;min-height:0}button{cursor:pointer;white-space:nowrap}button.go{background:#4fb0ff;color:#04121f;border:0}button.red{border-color:#ff8a70;color:#ff8a70;margin-left:auto;touch-action:none;user-select:none}
+button:disabled,input:disabled,select:disabled{opacity:.45;cursor:default}:focus-visible{outline:2px solid #4fb0ff;outline-offset:2px}
+.chip{border:1px solid #2c3d4b;border-radius:99px;padding:3px 12px;font-size:13px}[hidden]{display:none!important}.btns{flex-wrap:wrap}
+#alarm{display:none;margin:0 14px 10px;max-width:1152px;background:#5a1710;border-radius:10px;padding:14px 18px;font-size:18px;font-weight:600;align-items:center;gap:12px;flex-wrap:wrap}#alarm span{flex:1 1 220px}
+#msg{min-height:22px;padding:0 16px 6px;color:#f5c451}.boat{border-top:1px solid #1b2833;display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 0}.boat:first-child{border:0}.boat>div{flex:1;min-width:0}.dot{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #93a7b8}.head{display:flex;align-items:center}.head h2{flex:1}.head button{min-height:32px;padding:2px 10px;font-size:13px}svg{width:100%;max-height:360px;display:block;background:#0a1016;border-radius:8px}a{color:#4fb0ff}
+</style></head><body>
+<header><h1>FairSeas Anchor</h1><span class="chip" id="cSvc">Alarm service</span><span class="chip" id="cGps">GPS</span><span class="chip" id="cLogin">View only</span></header>
+<div id="alarm" role="alert"><span id="aTxt"></span><button id="bKeep">Keep watching</button><button id="bStale">Raise it</button><button id="bSil">Silence 2 min</button><button id="bDis" hidden>Dismiss</button></div>
+<div id="msg" role="status"></div>
+<main>
+<section><h2>Anchor</h2>
+ <div class="row"><span>Now</span><span class="v" id="now">--</span></div>
+ <div class="row"><label for="rode">Rode out<small>Bow to anchor, bridle included</small></label><input id="rode" type="number" inputmode="decimal" min="0"><span class="u"></span></div>
+ <div class="row"><label for="dep">Depth<small id="depS"></small></label><input id="dep" type="number" inputmode="decimal" min="0"><span class="u"></span></div>
+ <div class="row"><label for="rad">Alarm distance<small id="radS"></small></label><button id="bRad">Set</button><input id="rad" type="number" inputmode="decimal"><span class="u"></span></div>
+ <div class="row"><span>Scope<small>With the bow height</small></span><span class="v" id="scope">--</span></div>
+ <div class="row btns"><button class="go" id="bDrop">Drop anchor here</button><button id="bRode">Set rode</button><button class="red" id="bUp">Hold to raise</button></div>
+</section>
+<section><div class="head"><h2>Swing since the drop</h2><button id="bZoom" aria-pressed="false">Show boats</button></div><svg id="plot" viewBox="-150 -150 300 300" role="img" aria-label="Alarm circle, boat, track and other boats"></svg></section>
+<section id="boatCard"><h2>Boats close by, nearest risk first</h2><div id="boats"></div><small id="boatS">Distance from hull to hull. Boats without AIS are not shown.</small></section>
+<section><h2>Your boat</h2>
+ <div class="row"><label for="boatLength">Boat length</label><input class="s" id="boatLength" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="bowHeight">Bow height above water</label><input class="s" id="bowHeight" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="gpsToBow">GPS box behind the bow</label><input class="s" id="gpsToBow" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="sounderDepth">Depth sounder below the waterline</label><input class="s" id="sounderDepth" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="units">Units on this page</label><select class="s" id="units"><option value="ft">Feet</option><option value="m">Meters</option></select></div>
+</section>
+<section><h2>Alarm</h2>
+ <div class="row"><label for="fromRode">Alarm distance from the rode</label><input class="s" id="fromRode" type="checkbox"></div>
+ <div class="row"><label for="margin">Extra margin</label><input class="s" id="margin" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="fixedDistance">Distance when no rode is given</label><input class="s" id="fixedDistance" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><span></span><button class="go save">Save setup</button></div>
+</section>
+<section><h2>Other boats</h2>
+ <div class="row"><label for="ais">AIS on this boat</label><select class="s" id="ais"><option value="both">Sends and receives</option><option value="receive">Receives only</option><option value="none">None</option></select></div>
+ <div class="row"><label for="mmsi">Your AIS number (MMSI)<small>So your own boat isn't in the list</small></label><input class="s" id="mmsi" inputmode="numeric" maxlength="9" style="width:120px"></div>
+ <div class="row"><label for="limitAuto">Limit is 4 times the boat's length<small id="limS"></small></label><input class="s" id="limitAuto" type="checkbox"></div>
+ <div class="row" id="rowLim"><label for="limitFixed">Limit for other boats</label><input class="s" id="limitFixed" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><label for="nearer">Boats that already lie closer<small>Limit nearer than they came by themselves</small></label><input class="s" id="nearer" type="checkbox"></div>
+ <div class="row" id="rowNear"><label for="nearerBy">This much nearer</label><input class="s" id="nearerBy" type="number" step="any"><span class="u"></span></div>
+ <div class="row" id="rowLearn"><label for="learnMin">Time to learn that distance</label><input class="s" id="learnMin" type="number"><span>min</span></div>
+ <div class="row"><label for="actMin">Time to act<small>Alarm this long before the limit is reached</small></label><input class="s" id="actMin" type="number"><span>min</span></div>
+ <div class="row"><label for="within">Follow boats within</label><input class="s" id="within" type="number" step="any"><span class="u"></span></div>
+ <div class="row"><span></span><button class="go save">Save setup</button></div>
+</section>
+<section><h2>Check before you sleep</h2>
+ <div class="row"><span>Alarm service</span><span class="v" id="kSvc"></span></div>
+ <div class="row"><span>Position</span><span class="v" id="kGps"></span></div>
+ <div class="row"><span>Heading<small>Places the mark at the bow</small></span><span class="v" id="kHdg"></span></div>
+ <div class="row"><span>Saved for a restart</span><span class="v" id="kSave"></span></div>
+ <div class="row"><span>Displays</span><span class="v" id="kDsp"></span></div>
+ <div class="row"><span>Other boats<small id="kAisS"></small></span><span class="v" id="kAis"></span></div>
+</section>
+<section><h2>Changes</h2><div id="log"></div></section>
+</main>
+<script>
+'use strict'
+const $ = (i) => document.getElementById(i), P = '/plugins/anchoralarm', NUM = ['bowHeight', 'gpsToBow', 'sounderDepth', 'margin', 'fixedDistance', 'boatLength', 'limitFixed', 'nearerBy', 'within'], MIN = ['learnMin', 'actMin'], BOX = ['fromRode', 'limitAuto', 'nearer'], PICK = ['units', 'ais', 'mmsi']
+let wide = false, V = null, filled = false, level = '', typedRode = false, typedRad = false
+const k = () => V && V.options.units === 'm' ? 1 : 0.3048, unit = () => k() === 1 ? 'm' : 'ft'
+const out = (m) => m == null ? '--' : Math.round(m / k()) + ' ' + unit(), field = (m) => String(Math.round(m / k() * 10) / 10)
+const val = (i) => $(i).value === '' ? undefined : Number($(i).value) * k()
+const say = (t, good) => { $('msg').textContent = t; $('msg').style.color = good ? '#5ee0a6' : '' }
+const set = (i, t, c) => { $(i).textContent = t; $(i).classList.remove('ok', 'warn', 'bad'); if (c) $(i).classList.add(c) }
+const canWrite = () => level === 'admin' || level === 'readwrite'
+
+async function post (path, body, done) {
+  let r, o = {}
+  try { r = await fetch(P + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, { by: 'page' })) }) } catch (e) { say('No contact with the Pi. Look at a display to see if anything changed.'); return false }
+  try { o = JSON.parse(await r.text()) } catch (e) {}
+  if (r.ok) say(o.saved === false ? done + ' But it could not be saved for a restart.' : done, o.saved !== false)
+  else say(r.status === 401 || r.status === 403 ? 'Not allowed. Log in with a user that may change things.' : o.message || 'Not done (' + r.status + ')')
+  await load(); return r.ok
+}
+async function login () {
+  try {
+    const s = await (await fetch('/skServer/loginStatus')).json()
+    level = s.authenticationRequired === false ? 'admin' : s.status === 'loggedIn' ? s.userLevel : ''
+    if (canWrite()) $('cLogin').textContent = 'Logged in'; else $('cLogin').innerHTML = 'View only, <a href="/admin/#/login">log in</a>'
+  } catch (e) {}
+}
+function fill () { const o = V.options; for (const i of NUM) $(i).value = field(o[i]); for (const i of MIN) $(i).value = o[i]; for (const i of BOX) $(i).checked = o[i]; for (const i of PICK) $(i).value = o[i]; filled = true }
+async function load () {
+  try { const r = await fetch(P + '/view', { signal: AbortSignal.timeout(5000) }); if (!r.ok) throw new Error(); V = await r.json() } catch (e) {
+    for (const i of ['cSvc', 'kSvc', 'now']) set(i, 'No contact with the Pi', 'bad')
+    $('alarm').style.display = 'none'; $('plot').style.opacity = 0.3; return
+  }
+  if (!filled) fill()
+  draw()
+}
+function draw () {
+  const s = V.service || {}, a = s.anchor, run = V.serviceRuns, on = !!(run && a && a.on), gps = run && s.gps && s.gps.age < 10
+  document.querySelectorAll('.u').forEach((e) => { e.textContent = unit() })
+  set('cSvc', run ? 'Alarm service runs' : 'Alarm service not running', run ? 'ok' : 'bad'); set('cGps', gps ? s.gps.source : 'No GPS', gps ? 'ok' : 'bad')
+  set('now', !run ? 'Unknown, check a display' : !a ? 'Waiting for the displays' : !on ? 'Anchor up' : s.stale ? 'Old anchor found' : s.alarm === 'drag' ? 'OUTSIDE, ' + out(s.distance) + ' out' : s.alarm ? 'NO GPS' : s.distance == null ? 'Waiting for GPS' : 'Watching, ' + out(s.distance) + ' out', !run || s.alarm ? 'bad' : on && s.distance != null ? 'ok' : 'warn')
+  const sb = s.boats || {}, ba = run && sb.alarm
+  $('alarm').style.display = run && (s.alarm || s.stale || ba) ? 'flex' : 'none'
+  const quiet = s.silenceLeft ? '. Silent for ' + s.silenceLeft + ' s' : ''
+  $('aTxt').textContent = s.stale ? 'The saved anchor is ' + out(s.stale.meters) + ' away. Is it still down?' : s.alarm === 'drag' ? 'Anchor alarm: ' + (s.distance == null ? 'no GPS now' : out(s.distance) + ' from the anchor, limit ' + out(a.radius)) + toward() + quiet : s.alarm ? 'No GPS: the anchor watch is blind' + quiet : ''
+  if (ba && !s.stale) $('aTxt').textContent += (s.alarm ? ' — ' : '') + (ba.inside ? 'Boat inside the limit: ' + out(ba.gap) + ' to the ' + ba.dir : 'Boat closing from the ' + ba.dir + ': ' + out(ba.gap) + ', here in about ' + ba.min + ' min') + (ba.count > 1 ? '. ' + ba.count + ' boats' : '') + (s.alarm ? '' : quiet)
+  $('bDis').hidden = !(ba && !s.stale)
+  $('bKeep').hidden = $('bStale').hidden = !s.stale; $('bSil').hidden = !!s.stale
+  const f = document.activeElement
+  if (on && f !== $('rode') && !typedRode) $('rode').value = a.rode ? field(a.rode) : ''
+  if (f !== $('rad') && !typedRad) $('rad').value = on ? Math.round(a.radius / k()) : ''
+  $('dep').placeholder = V.depth == null ? '' : field(V.depth); $('depS').textContent = V.depth == null ? 'No sounder now: type it in' : 'From the sounder, or type it in'
+  $('scope').textContent = V.scope ? V.scope + ' : 1' : '--'
+  $('radS').textContent = V.options.fromRode ? 'Follows the rode, in steps of 1 m' : 'Fixed, in steps of 1 m'
+  const w = canWrite() && run
+  for (const b of ['bStale', 'bKeep', 'bSil', 'bDis']) $(b).disabled = !w
+  for (const b of ['bRode', 'bRad', 'bUp']) $(b).disabled = !w || !on
+  $('bDrop').disabled = !w || on; document.querySelectorAll('.save').forEach((e) => { e.disabled = level !== 'admin' }); document.querySelectorAll('.s').forEach((e) => { e.disabled = level !== 'admin' })
+  const up = s.uptime
+  set('kSvc', !run ? 'Not running' : 'Running ' + (up > 172800 ? Math.round(up / 86400) + ' days' : up > 7200 ? Math.round(up / 3600) + ' hours' : Math.round(up / 60) + ' min'), run ? 'ok' : 'bad')
+  set('kGps', gps ? s.gps.source + ', ' + Math.round(s.gps.age) + ' s ago' : 'None', gps ? 'ok' : 'bad')
+  set('kHdg', V.heading == null ? 'None: mark at the GPS' : Math.round((V.heading * 180 / Math.PI + 360) % 360) + '°', V.heading == null ? 'warn' : 'ok')
+  set('kSave', !run ? 'Unknown' : s.saveError ? 'NOT SAVED' : 'Yes', !run || s.saveError ? 'bad' : 'ok')
+  set('kDsp', !run ? 'Unknown' : s.displaysHeard ? 'Heard' : 'Not heard yet', run && s.displaysHeard ? 'ok' : 'warn')
+  boats(run, sb, w)
+  $('log').replaceChildren(...(s.events || []).slice(-8).reverse().map((e) => { const d = document.createElement('small'); d.textContent = new Date(e.utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '  ' + e.text.replace(/(\d+(?:\.\d+)?) m\b/g, (x, n) => out(Number(n))); return d }))
+  plot(on, run, a, s)
+}
+const toward = () => { const t = V.near && V.near.toward; return t ? '. Toward a boat ' + out(t.gap) + ' to the ' + t.dir : '' }
+const COL = { closing: '#ff6a4d', moving: '#f5c451', ok: '#5ee0a6', new: '#5ee0a6', passing: '#93a7b8', lost: '#93a7b8', ignored: '#93a7b8' }
+const ago = (t) => t < 90 ? t + ' s ago' : Math.round(t / 60) + ' min ago'
+function about (b) {
+  const r = b.rate === null ? 0 : b.rate * 60, up = b.upwind ? 'Upwind. ' : ''
+  if (b.status === 'lost') return 'No report for ' + Math.round(b.age / 60) + ' min. Last known place'
+  const st = { closing: 'Coming closer' + (r < -0.5 ? ', ' + out(-r) + ' a minute' : ''), moving: 'Has left its place', ok: 'Lies at its place', new: 'Just seen, not followed yet', passing: 'Under way', ignored: 'Ignored until it leaves' }[b.status]
+  return up + st + '. Reported ' + ago(b.age) + (b.sizeKnown ? '' : '. Size unknown, ' + out(b.length) + ' assumed')
+}
+function boats (run, sb, w) {
+  const n = V.near, o = V.options, L = n ? n.boats : [], none = o.ais === 'none'
+  $('boatCard').hidden = none; $('limS').textContent = n ? 'Now ' + out(n.limit) + ', hull to hull' : ''
+  for (const [r, on] of [['rowLim', !$('limitAuto').checked], ['rowNear', $('nearer').checked], ['rowLearn', $('nearer').checked]]) $(r).hidden = !on
+  set('kAis', none ? 'Not followed' : !n ? 'Starting' : sb.lost ? 'Not followed now' : n.quiet ? 'None on AIS any more' : !o.mmsi ? 'Type in your MMSI' : L.length ? L.length + ' on AIS' : 'None on AIS', none || sb.lost || (n && n.quiet) || !o.mmsi ? 'warn' : 'ok')
+  $('kAisS').textContent = o.ais === 'both' ? 'AIS unit on, and not in silent mode?' : o.ais === 'receive' ? 'Other boats can\'t see you on AIS' : 'No AIS on this boat'
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e }
+  if ($('boats').contains(document.activeElement)) return   // not under the finger or the keyboard
+  $('boats').replaceChildren(...(L.length ? L.map((b) => {
+    const d = el('div', 'boat'), dot = el('span', 'dot'), t = el('div'), v = el('span', 'v', out(b.gap)), g = el('button', '', b.status === 'ignored' ? 'Follow' : 'Ignore')
+    dot.style.borderColor = COL[b.status]; if (!['lost', 'ignored', 'passing'].includes(b.status)) dot.style.background = COL[b.status]; v.style.color = ['closing', 'lost'].includes(b.status) ? COL[b.status] : ''
+    t.append(el('span', '', b.name || 'No name'), el('small', '', about(b))); g.disabled = !w; g.setAttribute('aria-label', g.textContent + ' ' + (b.name || 'this boat'))
+    g.onclick = async () => { g.blur(); await post('/ignoreBoat', { id: b.id, ignore: b.status !== 'ignored' }, b.status === 'ignored' ? 'Followed again.' : 'No alarm from this boat until it leaves or you raise the anchor.') }
+    d.append(dot, t, v, g); return d
+  }) : [el('small', '', !run ? 'Unknown' : n && n.quiet ? 'No boats on AIS any more. That is not "all clear".' : 'No boats on AIS within ' + out(o.within) + '.')]))
+}
+function plot (on, run, a, s) {
+  let h = ''; $('plot').style.opacity = 1
+  if (on) {
+    const c = Math.cos(a.latitude * Math.PI / 180), B = V.near ? V.near.boats : []
+    const far = Math.max(0, ...B.filter((b) => b.status !== 'passing').map((b) => Math.hypot((b.longitude - a.longitude) * c, b.latitude - a.latitude) * 111195)), show = wide || B.some((b) => b.status === 'closing')
+    const z = 110 / Math.max(a.radius, s.distance > a.radius ? s.distance * 0.9 : 0, show ? Math.min(far * 0.9, 900) : 0)
+    const xy = (la, lo) => [((lo - a.longitude) * 111195 * c * z).toFixed(1), (-(la - a.latitude) * 111195 * z).toFixed(1)], R = (a.radius * z).toFixed(1)
+    h += `<circle r="${R}" fill="none" stroke="#ff5a3a" stroke-width="2" stroke-dasharray="7 5"/>`
+    if (V.track.length > 1) h += `<polyline fill="none" stroke="#93a7b8" points="${V.track.map((p) => xy(p[0], p[1]).join()).join(' ')}"/>`
+    h += '<clipPath id="pc"><rect x="-150" y="-150" width="300" height="300"/></clipPath><g clip-path="url(#pc)">'
+    for (const b of B) {   // other boats: hull to scale (but never tiny), track, distance
+      const [x, y] = xy(b.latitude, b.longitude), k = Math.max(0.5, b.length * z / 20), C = COL[b.status], off = b.status === 'lost' || b.status === 'ignored'; if (Math.abs(x) > 150 || Math.abs(y) > 150) continue
+      if (b.track.length > 1) h += `<polyline fill="none" stroke="${C}" stroke-opacity=".6" points="${b.track.map((p) => xy(p[0], p[1]).join()).join(' ')}"/>`
+      h += `<path transform="translate(${x} ${y}) rotate(${(b.heading * 180 / Math.PI).toFixed(0)}) scale(${k.toFixed(2)})" d="M0-10C4-5 4 2 3 10H-3C-4 2-4-5 0-10Z" fill="${off ? 'none' : C}" stroke="${C}" stroke-width="${off ? 1.5 : 0}" stroke-dasharray="${off ? '2 2' : 'none'}"/><text x="${+x + (x > 90 ? -8 : 8)}" y="${+y + 4}" text-anchor="${x > 90 ? 'end' : 'start'}" fill="${C}" font-size="9">${out(b.gap)}</text>`
+    }
+    h += '</g>'
+    if (s.boat) { const [x, y] = xy(s.boat.latitude, s.boat.longitude); h += `<line x2="${x}" y2="${y}" stroke="#e8eef3" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="5" fill="#4fb0ff"/>` }
+    h += `<path d="M-5 0H5M0-5V5" stroke="#e8eef3" stroke-width="2"/><text x="-140" y="-134" fill="#ff8a70" font-size="11">Alarm ${out(a.radius)}</text><text x="140" y="-134" text-anchor="end" fill="#93a7b8" font-size="11">N ↑</text>`
+  } else h = `<text text-anchor="middle" fill="#93a7b8" font-size="13">${run ? 'Anchor up' : 'No data'}</text>`
+  $('plot').innerHTML = h
+}
+const rodeAndDepth = () => { const b = {}, r = val('rode'), d = val('dep'); if (r) b.rodeLength = r; if (d !== undefined) b.depth = d; return b }
+const clean = () => { typedRode = typedRad = false; if (V) draw() }
+$('rode').oninput = () => { typedRode = true }; $('rad').oninput = () => { typedRad = true }
+$('bDrop').onclick = async () => { if (await post('/dropAnchor', rodeAndDepth(), 'Anchor down.')) clean() }
+$('bRode').onclick = async () => { const b = rodeAndDepth(); if (!b.rodeLength) return say('Type the rode first.'); if (await post('/setRodeLength', b, 'Rode set.')) clean() }
+$('bRad').onclick = async () => { const r = val('rad'); if (!r) return say('Type the distance first.'); if (await post('/setRadius', { radius: r }, 'Alarm distance set.')) clean() }
+$('bSil').onclick = () => post('/silence', {}, 'Silent for 2 minutes.')
+$('bDis').onclick = () => post('/dismissBoat', {}, 'Boat alarm dismissed. It comes back if that boat gets ' + out(10) + ' closer.')
+$('bStale').onclick = () => post('/raiseStale', {}, 'Old anchor raised.')
+$('bKeep').onclick = () => post('/keepStale', {}, 'Watching.')
+let hold = null; const up = $('bUp')
+const letGo = () => { clearTimeout(hold); hold = null; up.textContent = 'Hold to raise' }
+const press = () => { if (hold || up.disabled) return; up.textContent = 'Keep holding…'; hold = setTimeout(() => { letGo(); post('/raiseAnchor', {}, 'Anchor up. The watch is off.') }, 2000) }
+up.onpointerdown = press; for (const e of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) up.addEventListener(e, letGo)
+up.onkeydown = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press() } }; up.onkeyup = letGo; up.oncontextmenu = (e) => e.preventDefault()
+$('bZoom').onclick = () => { wide = !wide; $('bZoom').textContent = wide ? 'Show swing' : 'Show boats'; $('bZoom').setAttribute('aria-pressed', wide); draw() }
+for (const i of ['limitAuto', 'nearer']) $(i).addEventListener('change', () => V && draw())
+for (const e of document.querySelectorAll('.save')) e.onclick = async () => {
+  const b = {}; for (const i of BOX) b[i] = $(i).checked; for (const i of PICK) b[i] = $(i).value; for (const i of MIN) b[i] = Number($(i).value)
+  for (const i of NUM) if ($(i).value !== field(V.options[i])) b[i] = val(i)   // untouched ones keep their exact value
+  if (await post('/settings', b, 'Setup saved. The alarm distance changes with the next drop or rode.')) { fill(); draw() }
+}
+login().then(load); setInterval(load, 2000); setInterval(login, 60000)
+</script></body></html>

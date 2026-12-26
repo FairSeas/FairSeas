@@ -268,10 +268,12 @@ bool alFullHere() { int f = alFullIdx(); return f >= 0 && page == alFullPage(AL[
 const Btn B_FULL_SIL{348, 418, 116, 46};   // the same gap on the right as above and below (item 296)
 const Btn B_FULL_DIS{226, 418, 116, 46};   // boat alarm only
 int alEmergIdx() { for (int i = 0; i < nAL; i++) if (AL[i].lvl == AL_EMERG && !alSilenced(AL[i])) return i; return -1; }
-// the lane: the first alert that isn't taking the whole screen; -2 = green confirmation; -1 = nothing (page dots)
+// the lane: the first alert that isn't taking the whole screen; -3 = the anchor being adjusted; -2 = green confirmation; -1 = nothing (page dots)
 const Btn B_SP_MOVE{288, 420, 84, 42}, B_SP_KEEP{378, 420, 84, 42};
 bool alSpotStrip(const Alert &a) { return page == P_ANCHOR && !strcmp(a.key, "local.ancspot"); }
+bool alAnyAlarm() { for (int i = 0; i < nAL; i++) if (AL[i].lvl >= AL_ALARM) return true; return false; }
 int alLaneIdx() {
+  if ((adjOn || adjWait) && page == P_ANCHOR) return -3;   // the spot being adjusted (item 374); any alarm ends that first
   if (page == P_ANCHOR && spOn) {   // Move / Keep go before other advice here, never before an alarm
     int s = -1; for (int i = 0; i < nAL; i++) { if (AL[i].lvl >= AL_ALARM) { s = -1; break; } if (alSpotStrip(AL[i]) && !alSilenced(AL[i])) s = i; }
     if (s >= 0) return s;
@@ -426,12 +428,29 @@ void alDrawFullLabel(const Alert &a, int others) {
   txt(F_PRES, 0xffffff, 14 + w / 2, 40, s, 1);
   if (others > 0) txt(F_ILAB, A_RED_T, 14 + w + 12, 40, "+" + String(others) + (others > 1 ? " alarms" : " alarm"));
 }
+void drawSpotBtns() {   // Move / Keep
+  cv->fillRoundRect(B_SP_MOVE.x, B_SP_MOVE.y, B_SP_MOVE.w, B_SP_MOVE.h, 9, C(SPOT_C)); txt(F_PRES, 0x160d2b, B_SP_MOVE.x + B_SP_MOVE.w / 2, B_SP_MOVE.y + 29, "Move", 1);
+  alRRect(B_SP_KEEP.x, B_SP_KEEP.y, B_SP_KEEP.w, B_SP_KEEP.h, 9, SPOT_C, 2); txt(F_PRES, 0xffffff, B_SP_KEEP.x + B_SP_KEEP.w / 2, B_SP_KEEP.y + 29, "Keep", 1);
+}
+void drawAdjStrip() {
+  if (adjWait) {
+    cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(0x241a3d)); alRRect(LN_X, LN_Y, LN_W, LN_H, 12, SPOT_C, 2);
+    txt(F_PRES, 0xffffff, 240, 448, "Finding the anchor...", 1); return;
+  }
+  int o = adjOut(); const uint32_t amb = 0xffb020; String d = radTxt(adjDist()) + " " + huName() + " from the mark";
+  String t = d; if (o == 2) t = "Boat is outside"; else if (o) t = "Track goes outside"; else if (!adjHand) t = adjKind ? String("Drag it: ") + d : String("Drag the anchor");
+  cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(0x241a3d)); alRRect(LN_X, LN_Y, LN_W, LN_H, 12, SPOT_C, 2);
+  txt(F_PRES, 0xffffff, 28, 438, adjHand ? "Moved by hand" : adjKind == 3 ? "Good fit" : adjKind == 2 ? "Best guess" : adjKind == 1 ? "Rough guess" : "Place it yourself");
+  txt(F_SUB, o ? amb : 0xd9c8ff, 28, 460, fitText(F_SUB, t, 256));
+  drawSpotBtns();
+}
 bool alertsDrawLane() {
   if (benchOn && !shotAlerts) return false;
   if (!alLaneAllowed()) return false;
   if (alFullHere()) { cv->fillRect(0, LN_Y - 4, 480, 480 - (LN_Y - 4), C(themedPage() ? th().bg : BG)); alDrawFullStrip(AL[alFullIdx()]); return true; }
   int li = alLaneIdx(); if (li == -1) return false;
   cv->fillRect(0, LN_Y - 4, 480, 480 - (LN_Y - 4), C(themedPage() ? th().bg : BG));   // clear under the lane
+  if (li == -3) { drawAdjStrip(); return true; }
   if (li == -2) {   // cleared: green confirmation
     cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(A_GRN_BG)); alRRect(LN_X, LN_Y, LN_W, LN_H, 12, A_GRN, 2);
     tline(36, 441, 46, 451, 4, A_GRN); tline(46, 451, 64, 431, 4, A_GRN);
@@ -443,8 +462,7 @@ bool alertsDrawLane() {
   if (alSpotStrip(a)) {   // answered here, where the suggested circle shows
     cv->fillRoundRect(LN_X, LN_Y, LN_W, LN_H, 12, C(0x241a3d)); alRRect(LN_X, LN_Y, LN_W, LN_H, 12, SPOT_C, 2);
     txt(F_PRES, 0xffffff, 28, 438, "Adjust anchor location"); txt(F_SUB, 0xd9c8ff, 28, 460, String(a.detail) + (badge ? " \xC2\xB7 +" + String(others) + " more" : String("")));
-    cv->fillRoundRect(B_SP_MOVE.x, B_SP_MOVE.y, B_SP_MOVE.w, B_SP_MOVE.h, 9, C(SPOT_C)); txt(F_PRES, 0x160d2b, B_SP_MOVE.x + B_SP_MOVE.w / 2, B_SP_MOVE.y + 29, "Move", 1);
-    alRRect(B_SP_KEEP.x, B_SP_KEEP.y, B_SP_KEEP.w, B_SP_KEEP.h, 9, SPOT_C, 2); txt(F_PRES, 0xffffff, B_SP_KEEP.x + B_SP_KEEP.w / 2, B_SP_KEEP.y + 29, "Keep", 1);
+    drawSpotBtns();
     return true;
   }
   bool anyAlarm = false; for (int i = 0; i < nAL; i++) if (i != li && AL[i].lvl >= AL_ALARM) anyAlarm = true;
@@ -486,6 +504,7 @@ bool alertsDrawLane() {
 bool alertsLaneTap(int x, int y) {
   if (!alLaneAllowed() || y < LN_Y - 4) return false;
   int li = alLaneIdx(); if (li == -1) return false;
+  if (li == -3) { if (B_SP_MOVE.hit(x, y)) adjAnswer(true); else if (B_SP_KEEP.hit(x, y)) adjAnswer(false); return true; }
   if (li == -2) return true;   // green: nothing to open
   const Alert &a = AL[li]; bool badge = nAL > 1;
   if (alSpotStrip(a)) { if (B_SP_MOVE.hit(x, y)) spotAnswer(true); else if (B_SP_KEEP.hit(x, y)) spotAnswer(false); return true; }
@@ -519,6 +538,7 @@ bool alertsSwipe(int sx, int sy) {
   }
   if (!alertsLaneActive() || sy < LN_Y - 4) return false;
   int li = alLaneIdx();
+  if (li == -3) return true;
   if (li == -2) { alGreenUntil = 0; render(); return true; }
   const Alert &a = AL[li];
   if (a.src == AS_LINK) toast("Goes when the Pi is back");

@@ -40,6 +40,7 @@
 #include <Update.h>
 #include "ui_types.h"
 #include "anchor_spot.h"
+#include "anchor_guess.h"
 #include "smooth.h"
 #include "smooth_fonts.h"
 volatile bool benchHold = false; uint32_t stripsDone = 0;
@@ -1151,7 +1152,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.22c";
+const char *FW_VERSION = "2026.12.25f";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1337,7 +1338,7 @@ void handleInfo() {
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
              ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"min_internal\":" + heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) + ",\"big_internal\":" + heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
              ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +
-             "\",\"anchor_spot\":\"" + spotText() + "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
+             "\",\"anchor_spot\":\"" + spotText() + "\",\"anchor_adjust\":\"" + adjText() + "\",\"reset\":\"" + resetWhy + "\",\"unexpected_restarts\":" + resetBad + ",\"sk_notes_dropped\":" + skNoteDropped + ",\"restarts\":\"" + resetHist + "\"}\n";
   web.sendHeader("Cache-Control", "no-store"); web.send(200, "application/json", s);
 }
 // /setup?name=Helm&role=navigate,weather&screens=1,2,3&signalk=boatpi.local : set up a display from the PC (OTA login). role = one or more of
@@ -1369,9 +1370,9 @@ void handleSetup() {
   if (web.hasArg("aradius")) cfg.aRad = constrain(web.arg("aradius").toFloat(), 10.0f, 150.0f);
   if (web.hasArg("azoom")) cfg.aZoom = web.arg("azoom").toInt() ? 35 : 0;
   if (web.hasArg("anchor")) { if (web.arg("anchor") == "drop") anchorDrop(); else if (web.arg("anchor") == "up" && cfg.anchorOn) anchorRaise(); }
-  // rode=N: N m of rode out, which sets the alarm distance (pop-up "Rode"); anchor=auto: centre of the swing track (pop-up "Auto")
+  // rode=N: N m of rode out, which sets the alarm distance (pop-up "Rode"); anchor=auto: best guess for the anchor, as the Adjust button (item 374): shown on the ANCHOR screen, nothing moves before Move
   if (web.hasArg("rode")) anchorSetRode(web.arg("rode").toFloat());
-  if (web.hasArg("anchor") && web.arg("anchor") == "auto") anchorAutoCentre();
+  if (web.hasArg("anchor") && web.arg("anchor") == "auto") adjStart();
   // the saved start screen is kept even if this role hides it (start-up then opens the first visible screen)
   if (!pageAllowed(page)) page = firstPage();
   if (wantsWeather() && !W.ok) refresh();
@@ -1542,6 +1543,7 @@ void loop() {
   if (wakeTouch) { g = 0; if (!T.down) wakeTouch = false; }
   saverPoll();
   alertsPoll();   // collect alerts (Signal K notifications, reef, anchor, shallow); redraw when they change
+  g = adjTouch(g);   // ANCHOR: the purple circle is dragged by hand; no swipes meanwhile (item 374)
   if ((g == 1 || g == 2) && alertsSwipe(T.sx, T.sy)) g = 0;   // swipe over the lane / an ALERTS row: hide that alert
   if (alertsBlocking()) {   // split-screen alarm / emergency / alert list over any screen: only their buttons work
     if (g == 3) alertsOverlayTap(T.sx, T.sy);
@@ -1552,11 +1554,12 @@ void loop() {
   if (g == 4 && page == P_AUTO && autoHold(T.sx, T.sy)) g = 0;   // autopilot: hold wheel = engage/standby, hold Tack = tack
   if (g == 4 && page == P_ANCHOR && anchorHold(T.sx, T.sy)) g = 0;   // anchor: hold the icon = drop / raise
   if (autoHoldShowing() || anchorHoldShowing()) { static uint32_t lastHoldDraw = 0; if (millis() - lastHoldDraw > 60) { lastHoldDraw = millis(); render(); } }   // hold progress
-  if (brPopShown()) { brPopTouch(T.down, T.sx, T.sy, T.lx, g); g = 0; }   // brightness bar up: its touches only
-  if (g == 4 && !settingsModal() && !brightnessZone(T.sx, T.sy)) { brPopOpen(); g = 0; }   // press and hold: brightness bar + start screen (item 271)
-  if (brightnessZone(T.sx, T.sy)) { brightnessTouch(T.down, T.lx); g = 0; }   // Settings > Display: brightness bar drag
-  if (!settingsModal() && page == P_ANCHOR && anchorSliderZone(T.sx, T.sy)) { anchorSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // radius slider drag
-  if (!settingsModal() && page == P_DEPTH && depthSliderZone(T.sx, T.sy)) { depthSliderTouch(T.down, T.lx); if (g != 3) g = 0; }   // alarm slider drag; no swipes or hold here (a tap is harmless)
+  if (brPopShown()) { if (!wakeTouch) brPopTouch(T.down, T.sx, T.sy, g); g = 0; }   // brightness bar up: its touches only
+  if (g == 4 && !settingsModal() && !brightnessZone(T.sx, T.sy) && !(page == P_DEPTH && depthPopupOpen())) { brPopOpen(); g = 0; }   // press and hold: brightness bar + start screen (item 271)
+  bool slide = !wakeTouch && !alertsBlocking();   // not under an alarm, nor with the touch that wakes the screen
+  if (slide && brightnessZone(T.sx, T.sy)) { brightnessTouch(); g = 0; }   // Settings > Display: brightness slider
+  if (slide && !settingsModal() && page == P_ANCHOR && anchorSliderZone(T.sx, T.sy)) { anchorSliderTouch(); if (g != 3) g = 0; }   // radius slider drag
+  if (slide && !settingsModal() && page == P_DEPTH && depthSliderZone(T.sx, T.sy)) { depthSliderTouch(); if (g != 3) g = 0; }   // alarm slider drag; no swipes or hold here (a tap is harmless)
   if (settingsModal()) { if (g == 3) settingsTap(T.sx, T.sy); }   // settings dialogs: taps only, no swiping
   else if (g == 5 && (themedPage() || engThemedPage())) cycleTheme();   // swipe down on the instrument, ENGINES and Engine room screens: Normal -> Day -> Night
   else if (g == 6 && page != P_NOTIF) alListOpenFromSwipe();            // swipe up on any screen: NOTIFICATIONS (Back returns; item 208)

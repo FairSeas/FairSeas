@@ -82,6 +82,10 @@ all of this holds:
 
 The calculation is in [`anchor_spot.h`](../fairseas-display/anchor_spot.h).
 
+**Asking for it yourself:** from version 2026.12.25f, **Adjust anchor** in the Anchor alarm pop-up shows a best guess at any time, says
+how good it is, and lets you drag it before you tap Move. It weighs all the spots that fit the track, the rode and, with a compass,
+the direction the bow pointed. The calculation is in [`anchor_guess.h`](../fairseas-display/anchor_guess.h).
+
 ## Calibration on 60 real stays
 
 The limits above were chosen by playing back 60 recorded stays at anchor in time order, as if the display had been there.

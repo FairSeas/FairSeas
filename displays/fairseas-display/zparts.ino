@@ -158,6 +158,43 @@ void handleShot() {
 // The ESP32 package doesn't allow fixed variables there, so they are made here, first thing in setup().
 void allocLists() {
   AL = psNew<Alert>(NAL); ALM = psNew<AlMem>(NALM); skNotes = psNew<Alert>(SK_NOTES); MSG = psNew<Msg>(NMSG);
-  anTrkLa = psNew<double>(AN_TRK); anTrkLo = psNew<double>(AN_TRK); anTrkHd = psNew<float>(AN_TRK);
+  anTrkLa = psNew<double>(AN_TRK); anTrkLo = psNew<double>(AN_TRK);
   spc.px = psNew<float>(SP_CAP); spc.py = psNew<float>(SP_CAP); spc.bx = psNew<float>(SP_BUF); spc.by = psNew<float>(SP_BUF); spc.bd = psNew<float>(SP_BUF); spc.bs = psNew<float>(SP_BUF);
+  gu.T = psNew<float>(GU_R * GU_D); gu.w = psNew<float>(GU_CELLS);
+}
+
+// ---------------------------------------------------------------- the sideways slider (items 377, 378, 25 Dec 2026)
+// The number stays in the middle and the scale moves with the finger: left = more, right = less (item 380), from anywhere on it.
+// Values are whole steps (n); px = pixels per step, tick = steps per mark, major = steps per long mark.
+// Used by the Anchor alarm (Zone, Rode), the Shallow alarm and the brightness (Settings, and holding any screen).
+TapeLook tapeLook(uint32_t col, bool on) { return TapeLook{0x18243a, on ? col : 0x33415c, on ? (uint32_t)TXT : (uint32_t)MUT, on ? col : (uint32_t)MUT, 0x8ea3b8, 0x4a5a75}; }
+void tapeDraw(const TapeBox &b, const TapeLook &k, const String &label, const String &val, bool scale, int n, int lo, int hi, int px, int tick, int major) {
+  cv->fillRoundRect(b.x, b.y, b.w, b.h, 12, C(k.edge)); cv->fillRoundRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4, 10, C(k.bg));
+  int cx = b.x + b.w / 2, by = b.y + b.h - 4;
+  if (scale) {
+    int side = (b.w / 2 - 12) / px, a = max(lo, n - side), z = min(hi, n + side);
+    for (int i = a; i <= z; i++) {
+      if (i % tick) continue;
+      bool m = i % major == 0; int x = cx + (i - n) * px, h = m ? 13 : 7;   // higher values to the right
+      cv->fillRect(x - 1, by - h, 2, h, C(m ? k.major : k.minor));
+    }
+    tri(cx - 7, by - 9, cx + 7, by - 9, cx, by + 1, k.num);
+  }
+  txt(F_SUB, k.ink, b.x + 14, b.y + 34, label);
+  txt(u8g2_font_logisoso42_tf, k.num, cx, b.y + 50, val, 1);
+}
+// the step the finger is at now. The same number back = nothing changed.
+int tapeDrag(int cur, int lo, int hi, int px) {
+  static uint32_t key = 0; static float from = 0;   // one touch: the step it started on
+  if (!T.down) return cur;
+  if (key != T.t0) { key = T.t0; from = cur; }
+  float d = (float)(T.sx - T.lx) / px, r = from + d;   // left = more: the scale moves with the finger
+  if (r < lo) { from = lo - d; r = lo; } else if (r > hi) { from = hi - d; r = hi; }   // at an end: turning back works at once
+  return fabsf(r - cur) < 0.6f ? cur : constrain((int)lroundf(r), lo, hi);   // a little slack: no flicker between two steps
+}
+// redraw while sliding, at most 20x a second, and always the last value
+void tapeRender(bool changed) {
+  static bool dirty = false; static uint32_t last = 0;
+  if (changed) dirty = true;
+  if (dirty && (!T.down || millis() - last > 50)) { dirty = false; render(); last = millis(); }
 }

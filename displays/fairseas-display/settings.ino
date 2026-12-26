@@ -349,30 +349,19 @@ void smallButton(int top, const String &l, bool en = true, int w = 104) {
 
 // ---- tab 0: Display
 const int D_NAME = 56, D_BRIGHT = 106, D_COLORS = 206, D_ROT = 256, D_START = 306, D_VER = 402;
-const int BR_X0 = SET_L + 30, BR_X1 = SET_R - 40, BR_Y = D_BRIGHT + 58;
+const TapeBox T_BRIGHT{SET_L, D_BRIGHT + 5, SET_R - SET_L, 72};   // the sideways slider (item 378)
 const char *const COLOR_NAME[3] = {"Normal", "Day", "Night"};
 int pctToDuty(int p) { return max(3, (int)lroundf(255 * powf(p / 100.0f, 1.8f))); }   // roughly even steps to the eye
 void setBacklight(int pct) { ledcWrite(PIN_BL, pctToDuty(constrain(pct, 5, 100))); }
-void brightBar(int x0, int x1, int cy, int th, uint32_t track, uint32_t fill, uint32_t knob, uint32_t sun) {   // suns at both ends
-  int sx = x0 - 18, bx = x1 + 22;
-  disc(sx, cy, 4, mix(track, sun, 0.6f));
-  for (int a = 0; a < 360; a += 45) { float a0, b0, a1, b1; polarPt(sx, cy, a, 6, a0, b0); polarPt(sx, cy, a, 8, a1, b1); tline(a0, b0, a1, b1, 2, mix(track, sun, 0.6f)); }
-  disc(bx, cy, 7, sun);
-  for (int a = 0; a < 360; a += 45) { float a0, b0, a1, b1; polarPt(bx, cy, a, 10, a0, b0); polarPt(bx, cy, a, 14, a1, b1); tline(a0, b0, a1, b1, 2.5f, sun); }
-  int kx = x0 + (cfg.bright - 5) * (x1 - x0) / 95;
-  cv->fillRoundRect(x0, cy - th / 2, x1 - x0, th, th / 2, C(track));
-  cv->fillRoundRect(x0, cy - th / 2, max(th, kx - x0), th, th / 2, C(fill));
-  cv->fillCircle(kx, cy, th + 5, C(knob));
-}
+void brightTape(const TapeBox &b, const TapeLook &k) { tapeDraw(b, k, "Brightness", String(cfg.bright) + "%", true, cfg.bright, 5, 100, 4, 2, 10); }   // 4 px per %: nearly the whole range in one slide
+bool brightSlide() { int n = tapeDrag(cfg.bright, 5, 100, 4); if (n == cfg.bright) return false; cfg.bright = n; setBacklight(n); return true; }
 String startName() { return cfg.startPage >= 0 && cfg.startPage < NSCREENS ? String(PAGE_NAME[cfg.startPage]) : String("SETTINGS"); }
 void drawTabDisplay() {
   rowLabel(D_NAME, I_PENCIL, "Name", "");
   txt(F_ROW, cfg.dname.length() ? TXT : MUT, SET_R - 116, D_NAME + 32, fitText(F_ROW, cfg.dname.length() ? cfg.dname : String("Not set"), 150), 2);
   smallButton(D_NAME, "Change"); rowSep(D_BRIGHT);
-  rIcon(I_SUN, SET_L + 10, D_BRIGHT + 22, MUT, 0.9f); txt(F_PRES, TXT, SET_L + 30, D_BRIGHT + 28, "Brightness");
-  txt(F_PRES, TXT, SET_R, D_BRIGHT + 28, String(cfg.bright) + "%", 2);
-  brightBar(BR_X0, BR_X1, BR_Y, 10, 0x2a3448, BLU, 0xffffff, 0xffc93c);
-  txt(F_TICK, SUBT, SET_L + 30, D_BRIGHT + 90, "Hold any screen for this bar"); rowSep(D_COLORS);
+  brightTape(T_BRIGHT, tapeLook(BLU, true));
+  txt(F_TICK, SUBT, SET_L + 14, D_BRIGHT + 93, "Or hold any screen for this slider"); rowSep(D_COLORS);
   rowLabel(D_COLORS, I_CONTRAST, "Colors", ""); seg(D_COLORS + 25, COLOR_NAME, 3, cfg.theme, true, BLU); rowSep(D_ROT);
   rowLabel(D_ROT, I_ROTATE, "Rotation", ""); smallButton(D_ROT, String(cfg.rot) + "\xC2\xB0"); rowSep(D_START);
   rowLabel(D_START, I_HOME, "Start screen", ""); smallButton(D_START, startName(), true, 150);
@@ -381,14 +370,12 @@ void drawTabDisplay() {
   String v = String(FW_VERSION) + " \xC2\xB7 up " + (up < 60 ? String(up) + " min" : String(up / 60) + " h") + " \xC2\xB7 " + String((unsigned)resetBad) + " restarts";
   rowLabel(D_VER, I_INFO, "Version", ""); txt(F_TICK, SUBT, SET_R, D_VER + 31, fitText(F_TICK, v, 250), 2);
 }
-bool brightnessZone(int x, int y) { return page == P_SETTINGS && setTab == 0 && !settingsModal() && x >= SET_L && x <= SET_R && y >= BR_Y - 26 && y <= BR_Y + 26; }
-bool brDirty = false; uint32_t brLastDraw = 0;
-void brightnessTouch(bool down, int x) {   // called from loop() while a touch that started on the bar is active
-  if (down) {
-    int pct = constrain(5 + (x - BR_X0) * 95 / (BR_X1 - BR_X0), 5, 100);
-    if (pct != cfg.bright) { cfg.bright = pct; setBacklight(pct); brDirty = true; }
-    if (brDirty && millis() - brLastDraw > 50) { render(); brLastDraw = millis(); }
-  } else if (brDirty) { brDirty = false; render(); saveConfig(); }   // finger lifted: show the final value and save once
+bool brightnessZone(int x, int y) { return page == P_SETTINGS && setTab == 0 && !settingsModal() && T_BRIGHT.hit(x, y); }
+bool brDirty = false;
+void brightnessTouch() {   // called from loop() while a touch that started on the slider is active
+  bool ch = brightSlide(); if (ch) brDirty = true;
+  tapeRender(ch);
+  if (!T.down && brDirty) { brDirty = false; saveConfig(); }   // finger lifted: save once
 }
 void tabDisplayTap(int x, int y) {
   if (smallBtn(D_NAME).hit(x, y)) { openKeyboard(2, cfg.dname); return; }
@@ -612,7 +599,8 @@ void settingsSetTab(int t) { setTab = constrain(t, 0, 5); modal = M_NONE; }   //
 // below it (holding a screen used to set the start screen straight away). Closes 4 s after the last touch or on a
 // tap outside the box.
 bool brPop = false, brPopWait = false, brPopDirty = false; uint32_t brPopAt = 0; int brPopPage = 0;
-const int BP_X = 30, BP_Y = 140, BP_W = 420, BP_H = 210, BP_X0 = 90, BP_X1 = 380, BP_BY = 226;
+const int BP_X = 30, BP_Y = 140, BP_W = 420, BP_H = 210;
+const TapeBox T_BP{56, 170, 368, 72};
 const Btn B_BP_START{60, 272, 360, 50};
 bool brPopShown() { return brPop; }
 void brPopOpen() { brPop = true; brPopWait = true; brPopAt = millis(); brPopPage = page; Serial.println("Brightness bar"); render(); }
@@ -622,23 +610,18 @@ void brPopDraw() {
   const Theme &t = th(); bool day = cfg.theme == 1, night = cfg.theme == 2;
   uint32_t bg = t.bg, ink = night ? t.title : day ? 0x111821 : TXT, edge = night ? t.ringMinor : day ? 0x9cc0e6 : BTN_LINE;
   cv->fillRoundRect(BP_X - 2, BP_Y - 2, BP_W + 4, BP_H + 4, 20, C(edge)); cv->fillRoundRect(BP_X, BP_Y, BP_W, BP_H, 18, C(bg));
-  txt(F_PRES, ink, BP_X + 24, BP_Y + 34, "Brightness"); txt(F_PRES, ink, BP_X + BP_W - 24, BP_Y + 34, String(cfg.bright) + "%", 2);
-  brightBar(BP_X0, BP_X1, BP_BY, 16, night ? 0x2a0606 : day ? 0xd6dde4 : 0x2a3448, night ? t.title : BLU, night ? t.title : day ? 0x1565c0 : 0xffffff, night ? t.title : 0xffc93c);
+  uint32_t c = night ? t.title : day ? 0x1565c0 : BLU;
+  brightTape(T_BP, TapeLook{night ? 0x1c0404u : day ? 0xe6ecf2u : 0x18243au, c, ink, c, night ? t.title : day ? 0x5a6b85u : 0x8ea3b8u, night ? 0x5a1010u : day ? 0xa9b6c6u : 0x4a5a75u});
   if (brPopPage < NSCREENS) {
     bool is = cfg.startPage == brPopPage; const Btn &b = B_BP_START;
     cv->fillRoundRect(b.x, b.y, b.w, b.h, 12, C(edge)); cv->fillRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 11, C(bg));
     txt(F_PRES, ink, 240, b.y + 32, is ? String(PAGE_NAME[brPopPage]) + " is the start screen" : "Make " + String(PAGE_NAME[brPopPage]) + " the start screen", 1);
   }
 }
-void brPopTouch(bool down, int sx, int sy, int lx, int g) {   // from loop() while the box is up
+void brPopTouch(bool down, int sx, int sy, int g) {   // from loop() while the box is up
   if (brPopWait) { if (!down) brPopWait = false; return; }   // the hold that opened it: wait for the finger to lift
   if (down) brPopAt = millis();
-  bool onBar = sx >= BP_X && sx < BP_X + BP_W && abs(sy - BP_BY) < 36;
-  if (down && onBar) {
-    int pct = constrain(5 + (lx - BP_X0) * 95 / (BP_X1 - BP_X0), 5, 100);
-    if (pct != cfg.bright) { cfg.bright = pct; setBacklight(pct); brPopDirty = true; if (millis() - brLastDraw > 50) { render(); brLastDraw = millis(); } }
-    return;
-  }
+  if (T_BP.hit(sx, sy)) { bool ch = brightSlide(); if (ch) brPopDirty = true; tapeRender(ch); return; }
   if (g != 3) return;
   if (brPopPage < NSCREENS && B_BP_START.hit(sx, sy)) { cfg.startPage = brPopPage; saveConfig(); Serial.printf("Start screen: %s\n", PAGE_NAME[brPopPage]); render(); return; }
   if (sx < BP_X || sx >= BP_X + BP_W || sy < BP_Y || sy >= BP_Y + BP_H) brPopClose();

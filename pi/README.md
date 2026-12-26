@@ -3,6 +3,7 @@
 | Folder | Does |
 |---|---|
 | [`emulator`](emulator/README.md) | Simulates the boat's instruments, engines and autopilot in Signal K, for testing without sailing |
+| [`anchor-alarm`](anchor-alarm/README.md) | Anchor watch that goes on without Signal K, with a page and a warning for boats close by. Tested, not yet used on a boat at anchor |
 | [`grafana`](#grafana-dashboards) | Builds dashboards from the InfluxDB history |
 | [`signalk-health`](#signal-k-health-check) | Restarts Signal K if it stops answering for about three minutes |
 
@@ -19,7 +20,7 @@ Install [Signal K](https://signalk.org/) on the Pi first. Then, in its admin pag
    | For | Type | Port |
    |---|---|---|
    | The boat's own data, from a gateway | NMEA 0183 | 10110, or the port your gateway uses |
-   | [GPS box](../gps-box/README.md#connect-it-to-signal-k) | NMEA 0183 | 10112 |
+   | [GPS box](../gps-box/README.md#connect-it-to-signal-k) | NMEA 0183 | 10112, or 10114 with the [anchor alarm service](anchor-alarm/README.md#install) |
    | [Emulator](emulator/README.md#install) | NMEA 0183 and Signal K | 10113 and 10111 |
 
 3. **Plugins:** see [how to install them](../signalk-plugins/README.md#install).
@@ -40,13 +41,14 @@ The Pi needs no screen or keyboard. Connect from a laptop with `ssh pi@boatpi.lo
 | Stop the emulator | `curl "http://localhost:3010/set?mode=off"`, then `sudo systemctl stop fairseas-emulator` |
 | Follow the emulator log | `journalctl -u fairseas-emulator -f` |
 | Restart the boat page | `sudo systemctl restart fairseas-bridge` |
+| See if the anchor alarm runs | `systemctl status fairseas-anchord`, if you [installed it](anchor-alarm/README.md#install) |
 | Free disk space | `df -h /` |
 | Temperature | `vcgencmd measure_temp` |
 | Restart the Pi | `sudo reboot` |
 | Switch off safely | `sudo shutdown now`, then wait for the green light to stop before you cut the power |
 
 Press Ctrl+C to leave a log. Restarting Signal K or the Pi stops the data to all displays for a minute or so, and the
-anchor watch with it. Don't do it while you depend on them.
+anchor watch in the GPS plugin with it. Don't do it while you depend on them.
 
 ## Web addresses on the Pi
 
@@ -75,6 +77,8 @@ Everything must be on the same network. These help if you use a firewall, or if 
 | UDP 1457 | Buttons on the Auto screen to the simulated autopilot |
 | UDP 1458 | Settings the displays share, and the anchor watch between the displays and the Pi |
 | UDP 1459 | Readings from the engine box |
+| UDP 10112, 10114 | GPS box to the anchor alarm service, and from there to Signal K |
+| TCP 3012, 3013 | Anchor alarm service and plugin, on the Pi itself only |
 | TCP 80 | Web pages of the displays and the GPS box |
 | TCP 45000 | The weather station's gateway, read by its plugin |
 
@@ -103,3 +107,6 @@ Needs Grafana, and InfluxDB with the history from Signal K.
 1. Change the bucket name `FairSeas` in `build-dashboards.js` to yours.
 2. On the Pi, in the `grafana` folder, run `bash install.sh`. It makes the dashboards and restarts Grafana.
 3. Run `bash test-queries.sh` to try every query. It prints `ok` or `ERROR` for each one.
+
+To open it: `http://boatpi.local:3001/`, then **Dashboards**. Grafana normally uses port 3000, like Signal K. If both run on the same Pi,
+set `http_port = 3001` in `/etc/grafana/grafana.ini` and restart Grafana.

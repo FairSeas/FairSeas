@@ -66,7 +66,9 @@ The blue light blinks briefly once a second with a position, slowly without one,
 | Position accuracy | `navigation.gnss.horizontalAccuracy`, `.verticalAccuracy` | Plugin |
 | Magnetic variation | `navigation.magneticVariation` | Plugin |
 
-The plugin also keeps the anchor watch for the FairSeas displays. See the [display guide](../displays/GUIDE.md).
+The plugin also keeps a simple anchor watch for the FairSeas displays. See the [display guide](../displays/GUIDE.md#anchor-watch).
+Switch it off in the plugin's settings (**Anchor watch in this plugin**) if you use the
+[anchor alarm service](../pi/anchor-alarm/README.md) instead. Never run both.
 
 ## Low power at anchor
 

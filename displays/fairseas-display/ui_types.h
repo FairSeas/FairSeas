@@ -68,3 +68,6 @@ struct Ico {
   int Y(float y) { return (int)lroundf(oy + y * s); }
   int R(float r) { int v = (int)lroundf(r * s); return v < 1 ? 1 : v; }
 };
+// the sideways slider (item 378): colours, and where it is
+struct TapeLook { uint32_t bg, edge, ink, num, major, minor; };
+struct TapeBox { int x, y, w, h; bool hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
