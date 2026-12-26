@@ -1,6 +1,7 @@
 // FairSeas bridge page (items 82-87): SAILING / MOTORING / STATIONARY views (changed only by a tap), POSITION + WIND +
 // SPEED + DEPTH rows with 15-minute logs, engines / engine room / autopilot strip, alarms like the displays.
-// View only: reads the Signal K stream; never writes to Signal K, the displays or the boat network.
+// Reads the Signal K stream; never writes to Signal K, the displays or the boat network. The STATIONARY view
+// (anchor.js) can change the anchor watch, through the bridge and the FairSeas Anchor plugin (20 Dec 2026).
 'use strict'
 const $ = (id) => document.getElementById(id)
 const KN = 1.943844, FT = 3.28084, D2R = Math.PI / 180
@@ -167,6 +168,9 @@ function activeAlarms() {   // highest first: anchor, shallow, then other alarm-
   const now = Date.now()
   for (const a of out) if (!alarmSince[a.key]) alarmSince[a.key] = now
   for (const k in alarmSince) if (!out.find(a => a.key === k)) { delete alarmSince[k]; delete silencedUntil[k] }
+  // Silence pressed elsewhere (a display, Signal K, another page) counts here too: the alarm service says how long is left
+  const q = window.FSA ? FSA.quietUntil() : 0
+  for (const a of out) if (q > now && (a.kind === 'anchor' || a.key === 'notifications.navigation.anchor.neighbor')) silencedUntil[a.key] = Math.max(silencedUntil[a.key] || 0, q)
   for (const a of out) a.silenced = (silencedUntil[a.key] || 0) > now
   return out
 }
@@ -398,7 +402,11 @@ function render() {
     const t = anchorAl.noGps ? 'NO GPS' : `DRAGGING ${distTxt(dist ?? NaN)}`
     html = html.replace('</svg>', pill(16 + (t.length * 10 + 28) / 2, 28, t, '#e5484d', '#fff', t.length * 10 + 28) + '</svg>')
   }
-  $('hero').innerHTML = html
+  // STATIONARY: the anchor on a chart, its own module (anchor.js), which keeps the chart between seconds
+  const statView = view === 'stat' && !detail && window.FSA
+  $('mid').hidden = !!statView; $('anv').hidden = !statView; document.body.classList.toggle('stat', !!statView)
+  if (window.FSA) FSA.tick(!!statView)
+  if (!statView) $('hero').innerHTML = html
   // alarm strip + frame + sound
   const top = alarms[0], strip = $('strip'), frame = $('frame')
   if (!top) { strip.hidden = true; frame.hidden = true; lastAlarmKey = null; return }
@@ -432,6 +440,8 @@ $('hero').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-b
 $('strip').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sil]'); if (!b) return
   for (const k in alarmSince) silencedUntil[k] = Date.now() + 120000   // Silence: 2 minutes, like the displays
+  // an anchor or boat alarm: Silence for everyone (displays, Signal K, this page), as on the displays
+  if (window.FSA && activeAlarms().some(a => a.kind === 'anchor' || a.key === 'notifications.navigation.anchor.neighbor')) FSA.silence()
   render()
 })
 window.addEventListener('resize', render)

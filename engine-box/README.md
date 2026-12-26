@@ -102,6 +102,8 @@ The displays show a probe by the last 4 digits of its id. To show a number inste
 - **The running limit needs tuning.** Set `RUN_RMS` in `vibration.ino` after measuring your engine stopped and running.
 - **History:** the box keeps the last 30 minutes, so a display that starts later still shows the whole graph. The history
   starts again after a power cut.
+- **If the box goes silent** while the engine runs, the displays say so after 45 seconds. See
+  [engine alerts](../signalk-plugins/README.md#engine-alerts).
 - **No encryption:** anyone on the boat's Wi-Fi can read the messages. Their formats are described at the top of each
   `.ino` file.
 - This is an extra pair of eyes, not a replacement for the engine's own alarms.

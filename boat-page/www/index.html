@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 <title>FairSeas</title>
 </head>
@@ -39,6 +40,47 @@
       <div class="r" id="r-depth"><div class="num"><span class="lb" id="lb-depth">DEPTH (ft)</span><span class="v" id="v-depth">--</span></div><svg class="log" id="l-depth" preserveAspectRatio="none"></svg></div>
     </section>
   </main>
+  <main id="anv" hidden>
+    <section id="amapw">
+      <div id="amap"></div>
+      <svg id="aov" aria-label="Anchor, alarm circle, the whole swing, your boat and the boats close by"></svg>
+      <div class="mtools">
+        <div class="seg"><button data-z="swing">Swing</button><button data-z="boats">Boats</button><button data-z="bay">Bay</button></div>
+        <div class="seg"><button data-c="chart">Chart</button><button data-c="plain">Plain</button></div>
+        <a id="a-sat" class="seg1" target="_blank" rel="noopener noreferrer" title="Opens Google Maps at this place">Satellite ↗</a>
+      </div>
+      <div class="mnorth">N ↑</div>
+      <div id="a-nochart" class="mnote" hidden>No chart now (no internet?): plain plot</div>
+      <div id="a-swing" class="mfoot" hidden></div>
+      <div class="mwarn">Not for navigation</div>
+    </section>
+    <section id="apanel">
+      <div class="card">
+        <h3 id="a-title">Anchor</h3>
+        <div class="row"><span>Now</span><span id="a-now" class="v">--</span></div>
+        <div id="a-boatal" class="alrow" hidden><span id="a-boataltxt"></span><button id="a-dismiss" title="Ends this alarm. It comes back if that boat gets 10 m (33 ft) closer">Dismiss</button></div>
+        <div id="a-stale" class="alrow" hidden><span id="a-staletxt"></span><button id="a-stalekeep">Keep watching</button><button id="a-staleup">Raise it</button></div>
+        <button id="a-sil" class="silbtn" hidden>Silence 2 min, everywhere</button>
+        <div class="row"><label for="a-rode">Rode out<small>Bow to anchor, bridle included</small></label><button id="a-rm" class="sq">-5</button><span class="inp"><input id="a-rode" type="number" inputmode="decimal" min="0"><i id="a-rodeu">ft</i></span><button id="a-rp" class="sq">+5</button><button id="a-rodeset" class="go" hidden>Set</button></div>
+        <div class="row"><label for="a-rad">Alarm distance<small id="a-radsub"></small></label><span class="inp"><input id="a-rad" type="number" inputmode="decimal" min="10"><i id="a-radu">ft</i></span><button id="a-radset" class="go" hidden>Set</button></div>
+        <div class="row"><span>Scope<small>With the bow height</small></span><span id="a-scope" class="v">--</span></div>
+        <div class="row"><span>Depth now<small>From the waterline</small></span><span id="a-depth" class="v">--</span></div>
+        <div class="row"><button id="a-drop" class="go wide">Drop anchor here</button><button id="a-raise" class="hold wide" hidden>Hold to raise anchor</button></div>
+        <div id="a-msg" role="status"></div>
+      </div>
+      <div class="card" id="c-boats">
+        <h3>Boats close by <small id="a-limit"></small></h3>
+        <div id="a-boats"></div>
+      </div>
+      <div class="card">
+        <h3>Changes</h3>
+        <div id="a-log" class="log2"></div>
+      </div>
+      <div id="a-lock" class="lockline"></div>
+    </section>
+    <div id="a-pin" class="dlg" hidden><div><b>PIN</b><p id="a-pinmsg"></p><input id="a-pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"><div><button id="a-pinno">Cancel</button><button id="a-pinok" class="go">Unlock</button></div></div></div>
+    <div id="a-move" class="dlg" hidden><div><b>Move the mark</b><p id="a-movetxt"></p><div><button id="a-moveno">Cancel</button><button id="a-moveok" class="go">Move mark</button></div></div></div>
+  </main>
   <footer id="sys">
     <div class="s" id="s-port" data-d="port"></div>
     <div class="s" id="s-stbd" data-d="starboard"></div>
@@ -49,5 +91,6 @@
   <div id="frame" hidden></div>
 </div>
 <script src="app.js"></script>
+<script type="module" src="anchor.js"></script>
 </body>
 </html>

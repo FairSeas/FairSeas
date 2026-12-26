@@ -65,7 +65,7 @@ anchor watch in the GPS plugin with it. Don't do it while you depend on them.
 | `http://boatpi.local:3080/api/track?min=120` | Where the boat has been, for up to 720 minutes |
 | `http://boatpi.local:3080/api/displays` | Shallow alarm and anchor watch settings from the displays |
 
-The boat page and its addresses have no login and show the boat's position. Keep them on the boat's own network.
+The boat page and its addresses have no login (only an optional PIN for changing the anchor) and show the boat's position. Keep them on the boat's own network.
 
 ## Ports between the devices
 

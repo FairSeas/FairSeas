@@ -18,7 +18,8 @@
   rise; vibration learned per engine per 100 rpm step and gear, frozen after the learning period; sudden jump vs the
   last minute, vs own normal (+6 dB 3 min = watch, +12 dB 30 s = alarm), port vs starboard at the same rpm, crest
   factor. Without rpm (engine box only) the box's running state is used for coolant, exhaust and knocking; the other
-  vibration rules and the twin comparison need rpm (item 279). An alert drops a level only after 60 s below it. Emulator data learns into its own baseline (short period).
+  vibration rules and the twin comparison need rpm (item 279). If the box goes silent while the engine runs, its alerts stay
+  and say "no contact", or a watch alert "no contact" comes (item 280). An alert drops a level only after 60 s below it. Emulator data learns into its own baseline (short period).
   Re-learn: GET /plugins/fairseas-engine-alerts/relearn?engine=port|starboard&emu=0|1 (or delete the baseline files).
 */
 const fs = require('fs')
@@ -51,11 +52,13 @@ module.exports = function (app) {
   }
   const STATE = { forecast: 'alert', watch: 'warn', alarm: 'alarm' }, RANK = { none: 0, forecast: 1, watch: 2, alarm: 3 }
   const HOLD_MS = 60000
+  const LOST_MS = 45000, LOST_END = 3600000   // engine box silent: alert after 45 s, given up after 1 h (item 280)
+  const BOX_SRC = 'fairseas-sensors', BOX_KEY = /^(coolant|exhaust|drive|alt|twincoolant|knock|vibtwin|vib\.)/   // rules fed by the box
   const RUN_KEY = /^(coolant|exhaust|twincoolant|knock|vibtwin|vib\.)/   // rules that only judge a running engine
 
   let opts = {}, unsubs = [], timer = null, dataDir = '', dirty = false, lastSave = 0
   const E = {}, base = { real: {}, emu: {} }, sent = {}, twinHist = []
-  const newEng = () => ({ rpm: [], state: '', stateAt: 0, on: false, gear: 'neutral', startedAt: 0, emu: false,
+  const newEng = () => ({ rpm: [], state: '', stateAt: 0, on: false, boxAt: 0, boxN: 0, gear: 'neutral', startedAt: 0, emu: false,
     temp: { coolant: [], exhaust: [], drive: [], alt: [] }, bilge: [], vib: [], pend: null, pendT: 0, scores: {} })
 
   // ---------------------------------------------------------------- helpers
@@ -77,21 +80,26 @@ module.exports = function (app) {
   const rpmNow = (e) => (fresh(e.rpm, 10000) ? lastV(e.rpm) : 0)
   const hasRpm = (e) => rpmNow(e) > 300
   // running: from rpm, or without an rpm source from the engine box's state (item 279). A fresh 0 rpm means stopped.
-  const running = (e) => fresh(e.rpm, 10000) ? hasRpm(e) : e.state === 'started' && now() - e.stateAt < 30000
+  const running = (e) => fresh(e.rpm, 10000) ? hasRpm(e) : e.state === 'started' && now() - Math.max(e.stateAt, e.boxAt) < LOST_MS + 5000
+  // the box said the engine runs and then went silent. Only its own readings count: the
+  // fairseas-sensors plugin repeats the state for 150 s. Any stop, by the box or a fresh 0 rpm, ends it.
+  const boxLost = (e) => e.state === 'started' && e.boxN >= 3 && !(fresh(e.rpm, 10000) && !hasRpm(e)) &&
+    now() - e.boxAt > LOST_MS && now() - e.boxAt < LOST_END
   const trackRun = (e) => { const r = running(e); if (r && !e.on) e.startedAt = now(); e.on = r }
   const runSecs = (e) => (running(e) && e.startedAt ? (now() - e.startedAt) / 1000 : 0)
   const rnd = (v) => Math.round(v)
   const times = (r) => (r >= 10 ? rnd(r) : Math.round(r * 10) / 10) + '×'
 
   // ---------------------------------------------------------------- input
-  function handle (p, v, emu) {
+  function handle (p, v, emu, box) {
     let m = /^propulsion\.(port|starboard)\.(.+)$/.exec(p)
     if (m) {
       const e = E[m[1]], k = m[2]; e.emu = emu
+      if (box && /Temperature$|^vibration\.rms$/.test(k)) { e.boxAt = now(); if (e.state === 'started') e.boxN++ }
       if (k === 'revolutions' && typeof v === 'number') {
         const r = v * 60
         e.rpm.push([now(), r]); prune(e.rpm, 120000); trackRun(e)
-      } else if (k === 'state') { e.state = v; e.stateAt = now(); trackRun(e) }
+      } else if (k === 'state') { e.state = v; e.stateAt = now(); if (v !== 'started') e.boxN = 0; trackRun(e) }
       else if (k === 'transmission.gear') e.gear = String(v).toLowerCase()
       else if (k === 'coolantTemperature') tpush(e, 'coolant', v)
       else if (k === 'exhaustTemperature') tpush(e, 'exhaust', v)
@@ -103,7 +111,7 @@ module.exports = function (app) {
       return
     }
     m = /^electrical\.alternators\.(port|starboard)\.temperature$/.exec(p)
-    if (m) { tpush(E[m[1]], 'alt', v); return }
+    if (m) { if (box) E[m[1]].boxAt = now(); tpush(E[m[1]], 'alt', v); return }
     m = /^environment\.bilge\.(port|starboard)\.level$/.exec(p)
     if (m && typeof v === 'number') { E[m[1]].bilge.push([now(), v * 100]); prune(E[m[1]].bilge, 1200000) }
   }
@@ -118,7 +126,13 @@ module.exports = function (app) {
       const w = out[k] || { level: 'none', id: k.split('.')[0], key: k.split('.').slice(1).join('.') }
       const c = cur[k] || { level: 'none' }
       // alerts about a running engine end at once when it stops (no "Stop PORT engine" for a stopped engine)
-      const stopped = RUN_KEY.test(w.key || '') && E[w.id] && !running(E[w.id])
+      const lost = !!(E[w.id] && E[w.id].lost)
+      // no contact with the engine box: an alert that shows stays, and says so. It must not look as if all were well.
+      if (lost && BOX_KEY.test(w.key || '') && c.level !== 'none' && RANK[w.level] <= RANK[c.level]) {
+        if (!c.held) { c.held = true; c.fields = Object.assign({}, c.fields, { title: c.fields.title.slice(0, 40) + ' · no contact', detail: 'no contact with engine box' }) }
+        c.downAt = 0; send(k, c); continue
+      }
+      const stopped = (RUN_KEY.test(w.key || '') && E[w.id] && !running(E[w.id])) || w.key === 'contact'
       if (RANK[w.level] >= RANK[c.level] || stopped) cur[k] = { level: w.level, fields: w.fields || c.fields, downAt: 0, id: w.id, key: w.key }
       else {
         // 60 s hold on the way down: keep the alarm's own words, only the number follows (2 Dec 2026 test finding)
@@ -126,11 +140,21 @@ module.exports = function (app) {
         if (w.fields && w.fields.big) c.fields = Object.assign({}, c.fields, { big: w.fields.big })
         if (now() - c.downAt >= HOLD_MS) cur[k] = { level: w.level, fields: w.fields, downAt: 0, id: w.id, key: w.key }
       }
-      const s = cur[k]
-      const sig = s.level + '|' + (s.fields ? s.fields.title + s.fields.big + s.fields.detail : '')
-      if (sent[k] !== sig) { sent[k] = sig; notify(s) }
-      if (s.level === 'none') delete cur[k]
+      send(k, cur[k])
     }
+  }
+  function send (k, s) {
+    const sig = s.level + '|' + (s.fields ? s.fields.title + s.fields.big + s.fields.detail : '')
+    if (sent[k] !== sig) { sent[k] = sig; notify(s) }
+    if (s.level === 'none') delete cur[k]
+  }
+  // the engine box went silent while the engine ran: an alert of its own, unless a held one already says it
+  function contactRule (out, id) {
+    const e = E[id]
+    e.lost = boxLost(e)
+    if (!e.lost || Object.values(cur).some((c) => c.id === id && BOX_KEY.test(c.key) && RANK[c.level] >= RANK.watch)) return
+    want(out, id, 'contact', 'watch', { kind: 'contact', title: `${SIDE[id]} engine box: no contact`, cause: 'No contact with engine box',
+      big: '--', detail: 'engine alerts are blind', act1: 'Watch the engine gauges', act2: 'Check box power and Wi-Fi' })
   }
   function notify (s) {
     const p = `notifications.propulsion.${s.id}.${s.key}`
@@ -273,7 +297,7 @@ module.exports = function (app) {
       for (const id of IDS) if (E[id].pend && now() - E[id].pendT > 700) vibReading(id)
       const out = {}
       for (const id of IDS) trackRun(E[id])
-      for (const id of IDS) { tempRules(out, id); vibRules(out, id) }
+      for (const id of IDS) { tempRules(out, id); vibRules(out, id); contactRule(out, id) }
       twinTemp(out); twinVib(out)
       settle(out)
       if (dirty && now() - lastSave > 300000) saveBase()
@@ -300,7 +324,7 @@ module.exports = function (app) {
         const src = String(u.$source || (u.source && u.source.label) || '')
         if (src.startsWith(plugin.id)) continue   // our own scores
         const emu = src.includes('fairseas-emulator')
-        for (const v of u.values || []) handle(v.path, v.value, emu)
+        for (const v of u.values || []) handle(v.path, v.value, emu, src.startsWith(BOX_SRC))
       }
     })
     timer = setInterval(evaluate, 2000)

@@ -54,6 +54,9 @@ Volvo D1-30 with a 130S saildrive. For another engine, check its manual and chan
 - **Without rpm:** the engine box doesn't measure rpm, but it reports whether the engine runs. That is enough for the coolant,
   exhaust and knocking alerts. Vibration compared with normal, sudden jumps and the comparison of two engines need rpm from
   another source in Signal K.
+- **Lost contact with the engine box:** if the box sends nothing for 45 seconds while the engine runs, an alert that is showing
+  stays on and says "no contact". Without one, an amber "no contact" alert appears. It ends when the box is back, or after an
+  hour. With the engine stopped there is no alert, so you can switch the box off.
 
 ## Weather station
 
