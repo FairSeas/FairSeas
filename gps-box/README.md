@@ -123,8 +123,9 @@ but never a message to every device, so sending straight to the Signal K compute
 | **Automatic** | Straight to the address while that computer answers, otherwise to every device |
 
 - **Automatic needs an answer from the other end.** Once a second the box sends `$PFSGP,<number>` to UDP port 10112, and
-  expects `$PFSGA,<same number>` back on port 10113, each with an NMEA checksum. The anchor alarm service published here doesn't answer yet,
-  so with it choose **Only the Pi**, or Automatic keeps sending to every device.
+  expects `$PFSGA,<same number>` back on port 10113, each with an NMEA checksum. The
+  [anchor alarm service](../pi/anchor-alarm/README.md) answers. Without it, choose **Only the Pi**, or Automatic keeps sending to
+  every device.
 - Give the Signal K computer a fixed address in the router first.
 - **Combine messages** puts several readings in one message. Switch it off for equipment that reads only one line at a time.
 

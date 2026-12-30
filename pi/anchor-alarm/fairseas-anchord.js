@@ -5,9 +5,13 @@
   Position   NMEA 0183 straight from the GPS box (UDP 10112), else from the boat's gateway (UDP 1456).
              Every datagram of the GPS box can be passed on to Signal K (gps.forward), because Signal K opens its UDP
              port for itself alone and the two can't share 10112.
+             The box's question "are you there" ($PFSGP) is answered with $PFSGA, so that it can send straight to the Pi.
   Displays   UDP 1458: hears $PFSSY / $PFSAN (the anchor), $PFSAS (Silence) and $PFSAD (Dismiss a boat alarm), asks with $PFSRQ, sends the $PFSAW heartbeat
              and $PFSAX (setup, Silence, boats close by: alarm and notes) every 2 s, and $PFSAB (one per boat) every 6 s.
              Displays with older firmware ignore $PFSAX, $PFSAB and $PFSAS.
+             Everything also goes straight to each display heard (a router may hold broadcasts back), and what one display tells
+             the others ($PFSSY, $PFSUN, $PFSAS, $PFSSP, $PFSRQ) is passed on straight to them. Newer displays say every 10 s that
+             they are there ($PFSHI, answered with $PFSHA). Repeats and late copies are known by their number and ignored.
   Signal K   deltas to its UDP input: navigation.anchor.* and notifications.navigation.anchor. Nothing waits for it.
   Local API  127.0.0.1 only: GET /state, POST /silence, POST /raise-stale, POST /keep-stale, POST /publish, and POST /anchor with
              {action: drop|set|move|raise, ...} (used by the Signal K plugin). An anchor set here is sent to the displays.
@@ -174,16 +178,16 @@ function step () {
 const key = () => [drag, noGps, !!stale].join()
 
 // ---------------------------------------------------------------- displays
-let sync = null, awSeq = 0, askedAt = -1e9, shared = null, pushAt = 0, pushed = -1e9
+let sync = null, awSeq = Math.floor(Date.now() / 1000) % 1e8 * 2, askedAt = -1e9, shared = null, pushAt = 0, pushed = -1e9
 let sySeq = Math.floor(Date.now() / 1000) % 1e9   // a display ignores a number it has just seen from the same sender
-function ask () { askedAt = mono(); toDisplays('PFSRQ,' + ID) }
+function ask () { askedAt = mono(); asker = null; toDisplays(['PFSRQ', ID, ++awSeq].join(',')) }
 // An anchor set here goes to the displays in their own settings message. That one also carries sail plan, reef and shallow
 // alarm: those are repeated exactly as last heard, and nothing is sent before a display has told them.
 function pushAnchor () {
   pushAt = 0; if (!anc || stale) return
   if (!shared) { pushAt = mono() + 10000; ask(); return }
   const mute = Math.max(0, Math.round((shared.muteEnd - mono()) / 1000))
-  const m = ['PFSSY', ID, ++sySeq, shared.f[0], shared.f[1], mute, shared.f[3], shared.f[4], anc.on ? 1 : 0, anc.latS, anc.lonS, anc.radS, anc.rodeS, -1, Math.round(anc.rode * 100)].join(',')
+  const m = ['PFSSY', ID, ++sySeq, shared.f[0], shared.f[1], mute, shared.f[3], shared.f[4], anc.on ? 1 : 0, anc.latS, anc.lonS, anc.radS, anc.rodeS, -1, Math.round(anc.rode * 100), 0, changedAt === null ? LONG : Math.max(0, Math.min(LONG, mono() - changedAt))].join(',')
   pushed = mono(); toDisplays(m); setTimeout(() => toDisplays(m), 200)   // UDP can drop: twice, as the displays do
 }
 const sig = (a) => a.on ? [1, a.latS, a.lonS, a.radS, a.rodeS].join() : '0'
@@ -197,9 +201,87 @@ function addrs () {
   }
   return out
 }
-function toDisplays (b) { if (sync) for (const a of addrs()) sync.send(line(b), CFG.sync.sendPort, a, () => {}) }
-function fromDisplay (text) {
-  const f = fields(text); if (!f || f[1] === ID) return
+function toDisplays (b) {
+  if (!sync) return
+  const all = addrs(); for (const a of all) sync.send(line(b), CFG.sync.sendPort, a, () => {})
+  for (const a of straight()) if (!all.includes(a)) sync.send(line(b), CFG.sync.sendPort, a, () => {})
+}
+// The displays heard: address -> { id, at, hello }. One that says hello is dropped 45 s after its last one, an older one after an hour.
+const near = new Map(), seen = new Map(), told = new Map()
+let asker = null   // the display that asked last (null: this service did)
+function straight (not) {
+  for (const [a, d] of near) if (mono() - d.at > (d.hello ? 45000 : 3600000)) near.delete(a)
+  return [...near.keys()].filter((a) => a !== not)
+}
+function met (id, from, hello) {
+  if (!from || !/^\w{4,7}$/.test(id)) return
+  const was = near.get(from.address); if (!was && near.size >= 12) return
+  near.set(from.address, { id, at: mono(), hello: hello || !!(was && was.hello) })
+  if (!was && !shared) setTimeout(() => { if (!shared) ask() }, 300)   // the first display after a restart: ask it at once
+}
+// A copy of a message already handled, or an older one that was held up on the way? The number counts up per sender. A display with
+// older firmware starts at 0 again after a restart: it then asks ($PFSRQ without a number), and that clears what was seen of it.
+const LATE_MS = 90000
+function late (type, from, seq) {
+  const k = type + from, e = seen.get(k)
+  if (e && mono() - e.at < LATE_MS && seq <= e.seq && e.seq - seq <= 50) return true
+  if (!e && seen.size > 100) seen.clear()
+  seen.set(k, { seq, at: mono() }); return false
+}
+// An answer to a question, not a change? Newer displays say so in the last field; an older one repeats what it said before.
+const said = (f) => f.filter((x, i) => i !== 2 && i < 15 && !(f[0] === 'PFSSY' && i === 5)).join()
+function isAnswer (f) {
+  if (f[0] === 'PFSSY' && f.length >= 16) return f[15] === '1'
+  const was = told.get(f[0] + f[1]); return mono() - askedAt < 2500 && (was === undefined || was === said(f))
+}
+// The anchor a display names is the one it already named before another display changed it: it has missed that change. It gets the
+// anchor as it is now, and the watch goes on. (Before 27 Dec 2026 such a display could raise the anchor for all.)
+function behind (f) {
+  if (ageOf(f) !== null || (f[0] !== 'PFSAN' && !(f[0] === 'PFSSY' && f.length >= 14 && isAnswer(f)))) return false   // newer displays: older()
+  const s = f[0] === 'PFSAN' ? f.slice(2, 7) : f.slice(8, 13), g = s[0] === '1' ? s.join() : '0'
+  if (!anc || stale || !anc.from || anc.from === f[1] || g === sig(anc) || anchorTold.get(f[1]) !== g) return false
+  if (mono() - pushed > 3000) { event(`Display ${f[1]} had missed the last anchor change: told it`); pushAnchor() }
+  return true
+}
+const anchorTold = new Map()
+// Newer displays say how long ago their settings changed. The newest change wins; a display with an older one is told the last.
+const LONG = 2000000000   // ms: longer ago than anything here, or not known
+let changedAt = null      // when the anchor last changed (null: not known, after a restart)
+const ageOf = (f) => { const a = f[0] === 'PFSSY' ? f[16] : f[7]; return /^\d{1,10}$/.test(a || '') ? Number(a) : null }
+function older (f) {
+  const a = ageOf(f), s = f[0] === 'PFSAN' ? f.slice(2, 7) : f.slice(8, 13)
+  if (a === null || !anc || changedAt === null || mono() - a >= changedAt || (s[0] === '1' ? s.join() : '0') === sig(anc)) return false
+  if (mono() - pushed > 3000) { event(`Display ${f[1]} had an older anchor setting: told it the last one`); pushAnchor() }
+  return true
+}
+// Pass a display's message on to the others. An answer to a question goes only to the one that asked: a display that has missed
+// something must not give its old settings to all.
+function relay (f, text, from) {
+  if (!sync || !from) return
+  let to = straight(from.address)
+  if (f[0] === 'PFSSY' || f[0] === 'PFSUN') {
+    if (isAnswer(f)) to = to.filter((a) => a === asker)
+    told.set(f[0] + f[1], said(f))
+  }
+  const all = addrs(), b = text.trim() + '\r\n', go = () => { for (const a of to) if (!all.includes(a) && sync) sync.send(b, CFG.sync.sendPort, a, () => {}) }
+  go(); const e = seen.get(f[0] + f[1]), q = e && e.seq
+  setTimeout(() => { const n = seen.get(f[0] + f[1]); if (n && n.seq === q) go() }, 250)   // once more, unless there is a newer one
+}
+function fromDisplay (text, from) {
+  const f = fields(text); if (!f || f.length < 2 || f[1] === ID) return
+  if (f[0] === 'PFSHI') { met(f[1], from, true); if (sync && from && /^\d{1,10}$/.test(f[2] || '')) sync.send(line(['PFSHA', ID, f[2]].join(',')), CFG.sync.sendPort, from.address, () => {}); return }
+  if (!/^PFS(SY|UN|AS|SP|AD|AN|RQ)$/.test(f[0])) return
+  met(f[1], from, false)
+  if (f[0] === 'PFSRQ') {
+    const older = f.length < 3   // older firmware: no number, so copies within 1.5 s count as one
+    if (late('PFSRQ', f[1], older ? Math.floor(mono() / 1500) : Number(f[2]))) return
+    if (older) for (const t of ['PFSSY', 'PFSUN', 'PFSAS', 'PFSSP', 'PFSAD']) seen.delete(t + f[1])
+    asker = from ? from.address : null; relay(f, text, from)
+  } else if (f[0] !== 'PFSAN') {
+    if (!/^\d{1,10}$/.test(f[2] || '') || late(f[0], f[1], Number(f[2]))) return
+    if (behind(f) || (f[0] === 'PFSSY' && older(f))) return
+    if (f[0] !== 'PFSAD') relay(f, text, from)
+  } else if (behind(f) || older(f)) return
   let st
   if (f[0] === 'PFSAS' && f.length >= 4) {   // Silence on a display counts for all. It comes twice
     if (f[1] + f[2] === lastSilence) return
@@ -221,7 +303,8 @@ function fromDisplay (text) {
   if (st[0] !== '0' && st[0] !== '1') return
   if (on && (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0) || !(radius > 0))) return
   const cm = f[0] === 'PFSSY' && /^\d+$/.test(f[14] || '') ? Number(f[14]) / 100 : null   // newer displays also send the rode in cm
-  const n = { on, lat, lon, radius, rode: cm !== null ? cm : isFinite(rode) ? rode : 0, latS: on ? st[1] : '0', lonS: on ? st[2] : '0', radS: st[3], rodeS: st[4] }
+  anchorTold.set(f[1], on ? st.join() : '0')
+  const n = { from: f[1], on, lat, lon, radius, rode: cm !== null ? cm : isFinite(rode) ? rode : 0, latS: on ? st[1] : '0', lonS: on ? st[2] : '0', radS: st[3], rodeS: st[4] }
   const old = anc, same = old && ['on', 'latS', 'lonS', 'radS', 'rodeS'].every((k) => old[k] === n[k]) && (cm === null || Math.abs(old.rode - cm) < 0.01)
   if (same) return
   if (old && old.by === 'command') {   // an anchor set here isn't undone by a display that missed it
@@ -229,7 +312,7 @@ function fromDisplay (text) {
     const late = reply ? before.includes(s) : on && spot(s) !== spot(sig(old)) && before.some((b) => spot(b) === spot(s))
     if (late) { if (mono() - pushed > 3000) { event(`Display ${f[1]} still had the anchor from before: told the new one`); pushAnchor() } return }
   }
-  anc = n
+  anc = n; changedAt = mono() - (ageOf(f) || 0)
   if (!old || old.on !== on || old.latS !== n.latS || old.lonS !== n.lonS) {   // dropped, moved or raised: start afresh
     watchReset(); firstCheck = false
     event(on ? (old && old.on ? 'Anchor moved' : 'Anchor down') + `, alarm at ${radius} m (from display ${f[1]})` : `Anchor up (from display ${f[1]})`)
@@ -302,6 +385,7 @@ function command (c) {
   } else if (c.action === 'raise') { if (!old) throw new Refused('The anchor is not known yet'); on = false } else if (c.action === 'set') { if (!down) throw new Refused('The anchor is not down') } else throw new Refused('Unknown action')
   const latS = on ? String(Math.round(lat * 1e7)) : '0', lonS = on ? String(Math.round(lon * 1e7)) : '0'
   anc = { on, lat, lon, radius, rode, latS, lonS, radS: String(radius), rodeS: String(Math.round(rode)), by: 'command', old: old ? [...(old.by === 'command' ? old.old || [] : []), sig(old)].slice(-20) : ['0'] }
+  changedAt = mono()
   if (c.action !== 'set') { watchReset(); firstCheck = false }
   event({ drop: 'Anchor down', move: 'Anchor mark moved', raise: 'Anchor up', set: 'Changed' }[c.action] + (on ? `, alarm at ${radius} m, rode ${Math.round(rode * 10) / 10} m` : '') + ` (from ${by})`)
   save(); publish(); pushAnchor(); step()
@@ -355,7 +439,7 @@ function publish () {
 const ports = {}
 function listen (name, port, onMsg, onUp) {
   const s = dgram.createSocket({ type: 'udp4', reuseAddr: true })
-  s.on('message', (b) => { try { onMsg(b) } catch (e) { event(name + ': ' + e.message) } })
+  s.on('message', (b, from) => { try { onMsg(b, from) } catch (e) { event(name + ': ' + e.message) } })
   s.on('error', (e) => { if (ports[name] !== e.message) event(`${name}: UDP ${port} ${e.message}, trying again`); ports[name] = e.message; try { s.close() } catch (x) {} if (name === 'displays') sync = null; setTimeout(() => listen(name, port, onMsg, onUp), 5000) })
   s.bind(port, () => { ports[name] = 'ok'; if (onUp) onUp(s) })
 }
@@ -364,7 +448,7 @@ function listen (name, port, onMsg, onUp) {
 function state () {
   const p = position()
   return { anchor: anc ? { on: anc.on, latitude: anc.on ? anc.lat : null, longitude: anc.on ? anc.lon : null, radius: anc.radius, rode: anc.rode, by: anc.by || 'display' } : null,
-    boat: p && mono() - p.t <= GPS_MAX ? { latitude: p.lat, longitude: p.lon } : null, displaysHeard: !!shared, distance: dist, alarm: drag ? 'drag' : noGps ? 'no gps' : null, sounding: sounding(), boats: { following: following(), lost: boatsLost(), alarm: boatAlarm(), sounding: boatSounds(), dismiss: dismissReq }, silenceLeft: Math.max(0, Math.round((silenceUntil - mono()) / 1000)), stale,
+    boat: p && mono() - p.t <= GPS_MAX ? { latitude: p.lat, longitude: p.lon } : null, displaysHeard: !!shared, displaysStraight: straight().length, distance: dist, alarm: drag ? 'drag' : noGps ? 'no gps' : null, sounding: sounding(), boats: { following: following(), lost: boatsLost(), alarm: boatAlarm(), sounding: boatSounds(), dismiss: dismissReq }, silenceLeft: Math.max(0, Math.round((silenceUntil - mono()) / 1000)), stale,
     gps: p ? { source: p.name, age: Math.round((mono() - p.t) / 100) / 10 } : null, restored, uptime: Math.round(mono() / 1000), ports, saveError, events: lastLog }
 }
 function api () {
@@ -397,10 +481,19 @@ function alive () { if (CFG.watchdog && process.env.NOTIFY_SOCKET && mono() - la
 process.on('uncaughtException', (e) => { console.error('crash: ' + (e.stack || e)); process.exit(1) })
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { save(); process.exit(0) })
 
+// The GPS box asks once a second whether its data gets here ($PFSGP,<n>); the answer ($PFSGA,<n>) lets it send straight to the
+// Pi instead of to every device. Answered only from here, so "the Pi answers" means this service really receives.
+function boxAsks (b, from) {
+  if (b.length > 40 || b.toString('latin1', 0, 7) !== '$PFSGP,') return false
+  const f = fields(b.toString('latin1'))
+  if (f && /^\d{1,10}$/.test(f[1])) out.send(line('PFSGA,' + f[1]), from.port, from.address, () => {})
+  return true
+}
+
 restore()
-listen('gps box', CFG.gps.port, (b) => { if (CFG.gps.forward) out.send(b, CFG.gps.forward.port, CFG.gps.forward.host, () => {}); nmea(b.toString('latin1'), src.box) })
+listen('gps box', CFG.gps.port, (b, from) => { if (boxAsks(b, from)) return; if (CFG.gps.forward) out.send(b, CFG.gps.forward.port, CFG.gps.forward.host, () => {}); nmea(b.toString('latin1'), src.box) })
 if (CFG.backup) listen('boat gps', CFG.backup.port, (b) => nmea(b.toString('latin1'), src.backup))
-listen('displays', CFG.sync.port, (b) => fromDisplay(b.toString('latin1')), (s) => { s.setBroadcast(true); sync = s; heartbeat(); extra(); ask() })
+listen('displays', CFG.sync.port, (b, from) => fromDisplay(b.toString('latin1'), from), (s) => { s.setBroadcast(true); sync = s; heartbeat(); extra(); ask() })
 api()
 let tick = 0
 setInterval(() => {

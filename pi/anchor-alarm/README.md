@@ -102,6 +102,13 @@ with **no anchor down**.
 7. **Test it.** Drop the anchor on a display, set the alarm distance to 10 m and carry the GPS box more than 10 m away. The alarm
    must come within seconds, and clear when you are back.
 
+**Updating the service:** do it with no anchor down. Copy the new `fairseas-anchord.js` over the old one in `~/fairseas-anchor`, then
+`sudo systemctl restart fairseas-anchord`.
+
+**Set the GPS box to send straight to the Pi.** The service tells the [ESP32 GPS box](../../gps-box/README.md#choose-where-to-send) that
+its data arrives. Enter the Pi's address on the box's page and choose **Automatic**. Less gets lost than when it sends to
+every device.
+
 **Going back:** `sudo systemctl disable --now fairseas-anchord`, switch the plugin off, change the port back to 10112 and switch the simple
 watch on again.
 

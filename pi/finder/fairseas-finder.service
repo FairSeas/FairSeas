@@ -1,0 +1,19 @@
+[Unit]
+Description=FairSeas finder (helps the displays and boxes find the Pi again)
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=pi
+StateDirectory=fairseas-finder
+RuntimeDirectory=fairseas-finder
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 -I /home/pi/fairseas-finder/fairseas-finder.py /home/pi/fairseas-finder/config.json
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
