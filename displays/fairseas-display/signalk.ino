@@ -168,7 +168,7 @@ static bool skEnginePath(const char *p) {   // not the learned vibration and the
 // Values that come all the time while they are live (item 389): right after connecting an old position, depth, heading or
 // autopilot state showed as the current one for 5 s, and an old deep reading would end a shallow alarm.
 static bool skLivePath(const char *p) {
-  static const char *const L[] = {"navigation.position", "navigation.speed", "navigation.courseOverGround", "navigation.heading", "navigation.attitude", "navigation.rateOfTurn",
+  static const char *const L[] = {"navigation.position", "navigation.speed", "navigation.courseOverGround", "navigation.heading", "navigation.attitude", "navigation.rateOfTurn", "navigation.compass.",
                                   "navigation.gnss.satellites", "environment.wind.", "environment.depth.below", "steering.autopilot."};
   for (const char *l : L) if (!strncmp(p, l, strlen(l))) return true;
   return false;
@@ -237,6 +237,7 @@ void skValue(const char *p, JsonVariant v) {
     else if (!strcmp(p, "environment.water.temperature")) inst.wtemp.set(x - 273.15f);
     else if (!strcmp(p, "navigation.gnss.satellites")) inst.sats.set(x);
     else if (!strcmp(p, "navigation.rateOfTurn")) inst.rot.set(skDeg(x));   // rad/s -> deg/s (COMPASS)
+    else if (!strcmp(p, "navigation.compass.disturbed")) inst.magBad.set(x);   // magnet or metal near the compass (BOAT icon)
     else return;
   }
   skValues = skValues + 1; skLastData = millis(); if (!skLastData) skLastData = 1;
@@ -297,6 +298,7 @@ const char *SK_SUB =
   "{\"path\":\"navigation.gnss.satellites\",\"policy\":\"instant\",\"minPeriod\":1000},"
   "{\"path\":\"navigation.attitude\",\"policy\":\"instant\",\"minPeriod\":500},"   // COMPASS: heel / pitch (13 Dec 2026)
   "{\"path\":\"navigation.rateOfTurn\",\"policy\":\"instant\",\"minPeriod\":500},"
+  "{\"path\":\"navigation.compass.disturbed\",\"policy\":\"instant\",\"minPeriod\":1000},"
   "{\"path\":\"environment.wind.*\",\"policy\":\"instant\",\"minPeriod\":200},"
   "{\"path\":\"environment.depth.*\",\"policy\":\"instant\",\"minPeriod\":250},"
   "{\"path\":\"design.draft\",\"policy\":\"instant\",\"minPeriod\":5000},"   // for the scope (item 389)

@@ -690,7 +690,7 @@ void drawDepthAlarmPopup() {
   txt(F_ITXT, TXT, 240, 166, "Shallow alarm", 1);
   TapeLook k = tapeLook(0xff8a80, on); k.ink = TXT; if (!on) k.num = 0x8ea3b8;   // off can still be slid up
   String s = !on ? String("Off") : (v >= 9.95f && fabsf(v - lroundf(v)) < 0.05f ? String((int)lroundf(v)) : String(v, 1)) + " " + huName();
-  tapeDraw(T_DEPTH, k, "Depth", s, true, depthN(), 0, depthNMax(), 8, 1, cfg.hu ? 4 : 5);
+  tapeDraw(T_DEPTH, k, "Depth", s, true, depthN(), 0, depthNMax(), TAPE_PX, 1, cfg.hu ? 4 : 5);
   button(B_DCANCEL, "Cancel", false); button(B_DSAVE, "OK", true);
 }
 void drawDepthPage() {
@@ -714,7 +714,7 @@ bool depthSliderZone(int x, int y) { return dAlarmEdit && x >= 40 && x < 440 && 
 void depthSliderTouch() {
   bool ch = false; if (T.down) dAlarmAt = millis();
   if (T_DEPTH.hit(T.sx, T.sy)) {
-    int n = depthN(), m = tapeDrag(n, 0, depthNMax(), 8);
+    int n = depthN(), m = tapeDrag(n, 0, depthNMax(), TAPE_PX);
     if (m != n) { dAlarmVal = m * dStep(); ch = true; }
   }
   tapeRender(ch);
@@ -755,49 +755,59 @@ void ringTick(int cx, int cy, int R, float s, int b) {
   float x0, y0, x1, y1; polarPt(cx, cy, s, R - (major ? 18 : 11), x0, y0); polarPt(cx, cy, s, R - 2, x1, y1);
   tline(x0, y0, x1, y1, major ? 4.5f : 2, major ? th().cardinal : th().ringMinor);
 }
-// N / E / S / W just outside the ring line (the ring is cut out behind the letter), at screen angle s, with the
-// cardinal tick line drawn inside the ring under it (8 Dec 2026: letters 6 px further out so the 90 / 180 / 270 / 360
-// ticks show; glyphs nudged 1 px left / 1 px down so they sit centred on the tick, measured on Saloon-1)
-void ringLetter(int cx, int cy, int R, float s, int b) {
-  const char *L[] = {"N", "E", "S", "W"};
-  bool big = R > 180; float lx, ly; polarPt(cx, cy, s, R + (big ? 10 : 8), lx, ly);
-  disc(lroundf(lx), lroundf(ly), big ? 14 : 12, th().bg);
-  txt(big ? F_IDL : F_IDS, b == 0 ? th().cardinalN : th().cardinal, lroundf(lx) - 1, lroundf(ly) + (big ? 9 : 8), L[b / 90], 1);
-  ringTick(cx, cy, R, s, b);
+// ---------------------------------------------------------------- shared by WIND, COMBO, AUTO, ANCHOR, BOAT and the
+// split alarm screen (items 439 - 449, 29 Dec 2026): one look for the circle, N / E / S / W and the arrows. Order:
+// circle, arrows, letters N / E / S / W, heading box, and last the letter of the big arrow, which sits outside the circle.
+// N / E / S / W centred on the ring line at screen angle s; i: 0 N (white badge), 1 E, 2 S, 3 W
+void cardLetter(float cx, float cy, float R, float s, int i) {
+  const char *L[] = {"N", "E", "S", "W"}; bool big = R > 180; float x, y; polarPt(cx, cy, s, R, x, y); int lx = lroundf(x), ly = lroundf(y);
+  if (i == 0) { disc(lx, ly, 14, th().cardinalN); txt(F_ILAB, th().bg, lx, ly + 7, L[0], 1); return; }
+  disc(lx, ly, big ? 12 : 11, th().bg); txt(big ? F_IDL : F_IDS, th().cardinal, lx, ly + (big ? 8 : 7), L[i], 1);
 }
-// extra inward shift (px) for the 90 / 180 / 270 labels, which now have a tick line outside them: the wide number
-// would touch the tick where it reads sideways (|sin| of the screen angle s), so it moves in by up to 8 px
-float cardLabelIn(float s, int b) { return b % 90 == 0 ? 8 * fabsf(sinf(s * PI / 180)) : 0; }
-// CMP view: north-up compass ring, same marks as the HDG card (30, 60, 120 ... inside, N / E / S / W on the ring)
-void compassRing(int cx, int cy, int R) {
-  uint32_t ring = th().ring;
-  ringW(cx, cy, R, 2, C(ring));
+void cardLetters(int cx, int cy, int R, float hdg) { for (int i = 3; i >= 0; i--) cardLetter(cx, cy, R, i * 90 - hdg, i); }
+// the bar between a letter on the ring and its number (r0 .. r1 px inside the ring)
+void cardBar(int cx, int cy, int R, float s, int r0 = 22) {
+  float x0, y0, x1, y1; polarPt(cx, cy, s, R - r0, x0, y0); polarPt(cx, cy, s, R - 14, x1, y1); tline(x0, y0, x1, y1, 4.5f, th().cardinal);
+}
+// compass card, hdg at the top (0 = north up): bars, ticks and a number every 30 degrees, all the way round. The letters
+// come later, over the arrows (cardLetters). badge: a heading box covers the ring at the top, ticks stay behind it
+void compassCard(int cx, int cy, int R, float hdg, bool badge) {
   bool big = R > 180;
+  ringW(cx, cy, R, 2, C(th().ring));
   for (int b = 0; b < 360; b += 10) {
-    if (b % 90 == 0) ringLetter(cx, cy, R, b, b);
-    else ringTick(cx, cy, R, b, b);
-    if (b % 30 == 0 && b != 0) {   // 30, 60, 90, 120 ... 180 ... 330 (0 left free for N)
-      float lx, ly; polarPt(cx, cy, b, R - (big ? 38 : 32) - cardLabelIn(b, b), lx, ly);
-      txt(big ? F_IDL : F_IDS, th().cardinal, lroundf(lx), lroundf(ly) + (big ? 8 : 7), String(b), 1); }
+    float s = b - hdg, d = fabsf(fmodf(s + 540, 360) - 180); bool card = b % 90 == 0;
+    if (card) cardBar(cx, cy, R, s);
+    else if (!badge || d >= (big ? 9 : 12)) ringTick(cx, cy, R, s, b);
+    if (b % 30) continue;
+    float x, y; polarPt(cx, cy, s, R - (big ? 38 : 32) - (card ? 11 * fabsf(sinf(s * DEG_TO_RAD)) : 0), x, y);   // sideways a wide number would touch its bar
+    txt(big ? F_IDL : F_IDS, th().cardinal, lroundf(x), lroundf(y) + (big ? 8 : 7), String(b), 1);
   }
 }
-// wind arrow on a ring, pointing inward from angle a: slim dart, fixed pixel size (same on every ring)
-void windArrow(int cx, int cy, int R, float a, uint32_t col) {
-  float tx, ty, wx, wy, bx, by, ox, oy;
-  polarPt(cx, cy, a, R - 26, tx, ty); polarPt(cx, cy, a, R + 16, wx, wy); polarPt(cx, cy, a, R + 8, bx, by);
-  polarPt(cx, cy, a, R + 17, ox, oy);
-  float ux = ox - wx, uy = oy - wy, px = -uy * 13, py = ux * 13;   // unit vector outward; half-width 13 px
-  tri(tx, ty, wx + px, wy + py, bx, by, col); tri(tx, ty, bx, by, wx - px, wy - py, col);
+// arrow on a ring, pointing inward from screen angle a. Big (the main one): across the ring, its letter just outside it
+// (arrowLetter, drawn last). Small (the other one): inside, tight to the ring, with its letter on it (nullptr: none).
+// The same size on every ring. ink: colour behind the arrow, for its edge and letter
+const uint32_t INK_BG = 0xffffffff;   // the screen's background
+void ringArrow(float cx, float cy, float R, float a, uint32_t col, bool big, const char *letter = nullptr, uint32_t ink = INK_BG) {
+  if (ink == INK_BG) ink = th().bg;
+  float s = sinf(a * DEG_TO_RAD), c = cosf(a * DEG_TO_RAD);
+  auto shape = [&](float tip, float base, float w, uint32_t k) {
+    float X[3] = {cx + s * tip, cx + s * base + c * w, cx + s * base - c * w}, Y[3] = {cy - c * tip, cy - c * base + s * w, cy - c * base - s * w}; poly(X, Y, 3, k); };
+  if (big) { shape(R - 38, R + 23.5f, 24.5f, ink); shape(R - 34, R + 22, 22, col); return; }
+  shape(R - 28, R + 1, 16, ink); shape(R - 24, R + 1, 14, col);   // no dark edge along the ring
+  if (letter) txt(u8g2_font_helvB08_tf, ink, lroundf(cx + s * (R - 7)), lroundf(cy - c * (R - 7)) + 4, letter, 1);
+}
+void arrowLetter(float cx, float cy, float R, float a, const char *letter, uint32_t ink = INK_BG) {
+  float x, y; polarPt(cx, cy, a, R + 13, x, y); txt(u8g2_font_helvB10_tf, ink == INK_BG ? th().bg : ink, lroundf(x), lroundf(y) + 5, letter, 1);
 }
 // CMP view of the WIND screen (was the separate "WIND compass" screen): north-up compass ring, true wind direction
 // arrow, TWS big, TWS trend
 void drawWindCompassView() {
   float twa, tws; bool tw = trueWind(twa, tws); float twd = twdNow();
   trendLine(twsHist, TR_X0, TR_X1, TR_Y0, TR_Y1, th().trendWind, false, 2);   // under the ring, so the 180 label stays readable
-  compassRing(240, 240, CP_R);
-  if (!isnan(twd)) {   // arrow on the ring pointing inward, from the direction the wind comes from
-    windArrow(240, 240, CP_R, twd, th().trendWind);
-  }
+  compassCard(240, 240, CP_R, 0, false);
+  if (!isnan(twd)) ringArrow(240, 240, CP_R, twd, th().trendWind, true);   // from the direction the wind comes from
+  cardLetters(240, 240, CP_R, 0);
+  if (!isnan(twd)) arrowLetter(240, 240, CP_R, twd, "T");
   bigReading(tw ? windS(tws) : String("--"), tw ? th().num : th().nodata);
   windModeLabel();
   trendLabels();
@@ -809,17 +819,13 @@ void trueWindTap(int x, int y) { if (cfg.uLock || !B_TITLE.hit(x, y)) return; cf
 // AWS as the big centred number inside a boat-relative ring (bow at the top, 0..180 each side, red/green
 // close-hauled sectors); an arrow on the ring shows where the apparent wind comes from (AWA).
 // Boat icon green while apparent wind arrives. Tap the title: kts -> km/h -> mph -> m/s.
-void boatIcon(int cx, int cy, uint32_t col) {   // ~28 px hull seen from above, bow up
-  const float k = ICON_K, h[][2] = {{0, -14}, {5, -7}, {6.5f, 2}, {5.5f, 13}, {-5.5f, 13}, {-6.5f, 2}, {-5, -7}};
-  for (int i = 0; i < 7; i++) { int j = (i + 1) % 7; tline(cx + h[i][0] * k, cy + h[i][1] * k, cx + h[j][0] * k, cy + h[j][1] * k, 3, col); }
-  tri(cx, cy - 14 * k, cx + 5 * k, cy - 7 * k, cx - 5 * k, cy - 7 * k, col);   // solid bow
-}
 void relRing(int cx, int cy, int R, bool bowFree) {   // bowFree: leave out the 0 tick and label (AUTO puts the heading badge there)
   uint32_t ring = th().ring;
   ringW(cx, cy, R, 2, C(ring));
   // close-hauled sectors: flush with (covering) the ring line, as deep as the 30 / 60 marker lines (ringTick: R-18)
-  arcBand(cx, cy, R - 18, R + 1, -60, -20, th().port);
-  arcBand(cx, cy, R - 18, R + 1, 20, 60, th().stbd);
+  // 35 .. 65 deg: close-hauled for a cruising catamaran (monohull / ST60 dial: 20 .. 60; item 446); 0 .. 35 is no-go
+  arcBand(cx, cy, R - 18, R + 1, -65, -35, th().port);
+  arcBand(cx, cy, R - 18, R + 1, 35, 65, th().stbd);
   for (int a = bowFree ? 10 : 0; a < 360; a += 10) ringTick(cx, cy, R, a, a);
   // every 30 degrees, 0..180 each side (smaller font on the smaller ring of the combined screen)
   bool big = R > 180;
@@ -852,36 +858,36 @@ void headingBadge(int bx, int by) {
   cv->fillRoundRect(bx - w / 2, by - 16, w, 32, 16, C(ok ? th().cardinalN : mix(th().bg, th().ringMinor, 0.6f)));
   txt(F_ITXT, ok ? th().bg : th().nodata, bx, by + 9, h, 1);
 }
-void windMarks(int cx, int cy, int R, bool nBadge);
-void windDial(int cx, int cy, int R, bool bowFree) { relRing(cx, cy, R, bowFree); windMarks(cx, cy, R, true); }
-// HDG view: heading-up compass card with the apparent wind on it (AWA arrow, TWA tick); the angles are relative
-// to the bow, which is up on a heading-up card, so they sit at the same place as on the wind ring
-void hdgWindDial(int cx, int cy, int R) {
-  compassCard(cx, cy, R, inst.hdg.ok() ? inst.hdg.v : 0, true);
-  int keep = cfg.windTrue; cfg.windTrue = 0; windMarks(cx, cy, R, false); cfg.windTrue = keep;
-  // no heading (card drawn north-up) and no apparent angle (e.g. WS85 with its mark to north, item 30, 8 Dec 2026):
-  // the true wind direction arrow, yellow, as on the CMP view
-  if (!inst.hdg.ok() && !inst.awa.ok()) { float twd = twdNow(); if (!isnan(twd)) windArrow(cx, cy, R, twd, th().trendWind); }
+// both winds on a ring: the main one big, the other one small (A apparent, T true); returns the main angle (NAN = none)
+float windArrows(int cx, int cy, int R) {
+  bool t = cfg.windTrue; float twa, tws; bool tw = trueWind(twa, tws), aOk = inst.awa.ok(), mainOk = t ? tw : aOk;
+  float mainA = t ? twa : inst.awa.v;
+  if (mainOk) ringArrow(cx, cy, R, mainA, windMainCol(), true);
+  if (t ? aOk : tw) ringArrow(cx, cy, R, t ? inst.awa.v : twa, t ? th().trend : th().trendWind, false, t ? "A" : "T");   // over the big one's tip
+  return mainOk ? mainA : NAN;
 }
-// other-wind tick, N badge (optional) and the main wind arrow
-void windMarks(int cx, int cy, int R, bool nBadge) {
-  bool tMode = cfg.windTrue;
-  float twa, tws; bool tw = trueWind(twa, tws), aOk = inst.awa.ok();
-  float mainA = tMode ? twa : inst.awa.v, tickA = tMode ? inst.awa.v : twa;
-  bool mainOk = tMode ? tw : aOk, tickOk = tMode ? aOk : tw;
-  uint32_t mainC = windMainCol(), tickC = tMode ? th().trend : th().trendWind;
-  if (tickOk) {   // the other wind: short tick just inside the ring
-    float x0, y0, x1, y1; polarPt(cx, cy, tickA, R - 28, x0, y0); polarPt(cx, cy, tickA, R - 3, x1, y1);
-    tline(x0, y0, x1, y1, 6, tickC);
-  }
-  if (nBadge && inst.hdg.ok()) {   // north: an "N" badge on the ring, turning with the boat's heading
-    float nx, ny; polarPt(cx, cy, -inst.hdg.v, R, nx, ny);
-    cv->fillCircle(lroundf(nx), lroundf(ny), 14, C(th().cardinalN));
-    txt(F_ILAB, th().bg, lroundf(nx), lroundf(ny) + 7, "N", 1);
-  }
-  if (mainOk) {   // arrow on the ring pointing inward, from where the wind comes
-    windArrow(cx, cy, R, mainA, mainC);
-  }
+// badge: heading box at the bow; lockedAt: the wind angle the pilot holds (AUTO), a short white line inside the ring
+void windDial(int cx, int cy, int R, bool badge, float lockedAt = NAN) {
+  relRing(cx, cy, R, badge);
+  float a = windArrows(cx, cy, R);
+  if (!isnan(lockedAt)) { float x0, y0, x1, y1; polarPt(cx, cy, lockedAt, R - 30, x0, y0); polarPt(cx, cy, lockedAt, R - 16, x1, y1); tline(x0, y0, x1, y1, 5, th().num); }
+  if (inst.hdg.ok()) cardLetter(cx, cy, R, -inst.hdg.v, 0);   // north, turning with the boat's heading
+  if (badge) headingBadge(cx, cy - R);
+  if (!isnan(a)) arrowLetter(cx, cy, R, a, cfg.windTrue ? "T" : "A");
+}
+// HDG view: heading-up compass card with the apparent wind on it; the angles are relative to the bow, which is up on a
+// heading-up card, so they sit at the same place as on the wind ring
+void hdgWindDial(int cx, int cy, int R) {
+  float hdg = inst.hdg.ok() ? inst.hdg.v : 0;
+  compassCard(cx, cy, R, hdg, true);
+  int keep = cfg.windTrue; cfg.windTrue = 0; float a = windArrows(cx, cy, R); cfg.windTrue = keep;
+  // no heading (card drawn north-up) and no apparent angle (e.g. WS85 with its mark to north, item 30, 8 Dec 2026):
+  // the true wind direction, as on the CMP view
+  float twd = !inst.hdg.ok() && !inst.awa.ok() ? twdNow() : NAN;
+  if (!isnan(twd)) ringArrow(cx, cy, R, twd, th().trendWind, true);
+  cardLetters(cx, cy, R, hdg);
+  headingBadge(cx, cy - R);
+  if (!isnan(a)) arrowLetter(cx, cy, R, a, "A"); else if (!isnan(twd)) arrowLetter(cx, cy, R, twd, "T");
 }
 void drawWindPage() {
   cv->fillScreen(C(th().bg));
@@ -891,7 +897,6 @@ void drawWindPage() {
   if (hdgOn()) {   // HDG: heading-up compass card with the apparent wind on it, AWS big in the middle, AWS trend
     trendLine(awsHist, TR_X0, TR_X1, TR_Y0, TR_Y1, th().trend, false, 2);
     hdgWindDial(240, 240, CP_R);
-    headingBadge(240, 240 - CP_R);
     bigReading(ok ? windS(inst.aws.v) : String("--"), ok ? th().num : th().nodata);
     windModeLabel();
     trendLabels();
@@ -899,8 +904,7 @@ void drawWindPage() {
     return;
   }
   trendLine(cfg.windTrue ? twsHist : awsHist, TR_X0, TR_X1, TR_Y0, TR_Y1, windMainCol(), false, 2);   // under the ring
-  windDial(240, 240, CP_R, inst.hdg.ok());
-  if (inst.hdg.ok()) headingBadge(240, 240 - CP_R);   // heading at the bow, like AUTO HDG (the 0 stays when there is no heading)
+  windDial(240, 240, CP_R, inst.hdg.ok());   // heading at the bow, like AUTO HDG (the 0 stays when there is no heading)
   bigReading(ok ? windS(windMainSpeed()) : String("--"), ok ? th().num : th().nodata);
   windModeLabel();
   trendLabels();
@@ -954,11 +958,9 @@ void drawCombinedPage() {
   bool ok = windHeader();
   if (hdgOn()) {   // HDG: heading-up compass card with the apparent wind on it, AWS big in the middle
     hdgWindDial(240, CB_CY, CB_R);
-    headingBadge(240, CB_CY - CB_R);
     ringNumber(ok ? windS(inst.aws.v) : String("--"), ok ? th().num : th().nodata);
   } else {
     windDial(240, CB_CY, CB_R, inst.hdg.ok());
-    if (inst.hdg.ok()) headingBadge(240, CB_CY - CB_R);
     ringNumber(ok ? windS(windMainSpeed()) : String("--"), ok ? th().num : th().nodata);   // 110 px, ink-centred in the ring
   }
   windModeLabel();
@@ -1137,25 +1139,7 @@ void pilotSend(const char *cmd) {
   apCmdAt = millis();
   Serial.printf("AUTO: sent %s (seq %lu) to %s\n", cmd, (unsigned long)apSeqSent, nmeaSrc.toString().c_str());
 }
-// HDG mode ring: compass card turning with the boat (heading at the top), N/E/S/W + every 30 degrees,
-// locked-heading marker (white arrow) on the rim
-// eastWest: also write 90 and 270 inside the ring (WIND / Combined HDG view; AUTO keeps them off, by the Tack buttons)
-void compassCard(int cx, int cy, int R, float hdg, bool eastWest) {
-  uint32_t ring = th().ring;
-  ringW(cx, cy, R, 2, C(ring));
-  for (int b = 0; b < 360; b += 10) {
-    float s = b - hdg; float d = fmodf(s + 540, 360) - 180;   // screen angle, -180..180 from the top
-    if (fabsf(d) < 14) continue;                               // keep the bow badge clear
-    bool card = b % 90 == 0, mid = b % 30 == 0;
-    if (card) { if (fabsf(d) >= 18) ringLetter(cx, cy, R, s, b); }   // N / E / S / W on the ring
-    else ringTick(cx, cy, R, s, b);
-    if (mid && fabsf(d) >= 18 && (!card || (eastWest && b != 0))) {   // with eastWest: 90, 180, 270 labelled too
-      bool big = R > 180;   // bigger labels on the full-size WIND screen ring, like relRing
-      float lx, ly; polarPt(cx, cy, s, R - (big ? 38 : 32) - cardLabelIn(s, b), lx, ly);
-      txt(big ? F_IDL : F_IDS, th().cardinal, lroundf(lx), lroundf(ly) + (big ? 8 : 7), String(b), 1);
-    }
-  }
-}
+// HDG mode ring: compassCard turning with the boat (heading at the top); held heading: a small white arrow inside the ring
 void drawAutoPage() {
   cv->fillScreen(C(th().bg));
   bool wind = apWindView();
@@ -1164,22 +1148,25 @@ void drawAutoPage() {
   wheelIcon(ICON_X, ICON_Y, locked ? th().ok : th().off);
   int hold = autoHoldShowing() ? autoHoldTarget(T.sx, T.sy) : 0;
   float hp = hold ? min(1.0f, (millis() - T.t0) / 900.0f) : 0;   // hold progress (the hold fires at 900 ms)
+  // tack beside the ring, drawn first: with the wind far aft the big arrow lies over a corner (no tack possible then)
+  // buttons are faded unless the pilot is engaged (they only work in AUTO)
+  uint32_t pc = act ? th().port : mix(th().bg, th().port, 0.35f), sc = act ? th().stbd : mix(th().bg, th().stbd, 0.35f);
+  uint32_t pf = mix(th().bg, th().port, act ? 0.22f : 0.10f), sf = mix(th().bg, th().stbd, act ? 0.22f : 0.10f);
+  bool tpOk = !tackBlock(-1), tsOk = !tackBlock(1);   // only the tack through the wind is lit
+  uint32_t tpc = tpOk ? th().port : mix(th().bg, th().port, 0.35f), tsc = tsOk ? th().stbd : mix(th().bg, th().stbd, 0.35f);
+  if (hold == 2 && tpOk) cv->fillRoundRect(B_TACKP.x, B_TACKP.y, lroundf(B_TACKP.w * hp), B_TACKP.h, 12, C(mix(th().bg, th().port, 0.4f)));
+  if (hold == 3 && tsOk) cv->fillRoundRect(B_TACKS.x + B_TACKS.w - lroundf(B_TACKS.w * hp), B_TACKS.y, lroundf(B_TACKS.w * hp), B_TACKS.h, 12, C(mix(th().bg, th().stbd, 0.4f)));
+  apButton(B_TACKP, tpc, th().bg, tpc, "Tack", F_ITXT, -1, "hold 1 s");
+  apButton(B_TACKS, tsc, th().bg, tsc, "Tack", F_ITXT, 1, "hold 1 s");
   if (wind) {   // the wind vane steers by APPARENT wind, so the main arrow is always AWA here (whatever the WIND screen shows)
-    int keep = cfg.windTrue; cfg.windTrue = 0; windDial(240, CB_CY, CB_R, true); cfg.windTrue = keep;
+    int keep = cfg.windTrue; cfg.windTrue = 0; windDial(240, CB_CY, CB_R, true, locked ? inst.apLock.v : NAN); cfg.windTrue = keep;
   }
   else {
-    compassCard(240, CB_CY, CB_R, hOk ? inst.hdg.v : 0, false);
-    if (locked && hOk) {   // locked heading: white triangle just inside the ring, pointing out (visible below the badge when on course)
-      float a = inst.apLock.v - inst.hdg.v, tx, ty, lx, ly, rx, ry;
-      polarPt(240, CB_CY, a, CB_R - 20, tx, ty); polarPt(240, CB_CY, a - 6, CB_R - 40, lx, ly); polarPt(240, CB_CY, a + 6, CB_R - 40, rx, ry);
-      tri(tx, ty, lx, ly, rx, ry, th().num);
-    }
+    float hdg = hOk ? inst.hdg.v : 0;
+    compassCard(240, CB_CY, CB_R, hdg, true); cardLetters(240, CB_CY, CB_R, hdg);
+    if (locked && hOk) ringArrow(240, CB_CY, CB_R, inst.apLock.v - inst.hdg.v, th().num, false);   // on course only its tip shows below the heading
+    headingBadge(240, CB_CY - CB_R);   // actual heading at the bow
   }
-  if (wind && locked) {   // wind vane: locked apparent wind angle, short white tick inside the ring
-    float x0, y0, x1, y1; polarPt(240, CB_CY, inst.apLock.v, CB_R - 30, x0, y0); polarPt(240, CB_CY, inst.apLock.v, CB_R - 16, x1, y1);
-    tline(x0, y0, x1, y1, 5, th().num);
-  }
-  headingBadge(240, CB_CY - CB_R);   // actual heading at the bow (where the 0 was)
   // engage / standby hold: a wide ring around the big number, well clear of the finger on the wheel
   if (hold == 1) {
     cv->drawCircle(240, CB_CY, 104, C(th().ringMinor));
@@ -1205,16 +1192,7 @@ void drawAutoPage() {
     int dx = cx + w / 2 + gap + r, dy = lroundf(base - H + r);
     ringW(dx, dy, r, t, C(bc));
   }
-  // tack beside the ring, adjust row along the bottom
-  // buttons are faded unless the pilot is engaged (they only work in AUTO)
-  uint32_t pc = act ? th().port : mix(th().bg, th().port, 0.35f), sc = act ? th().stbd : mix(th().bg, th().stbd, 0.35f);
-  uint32_t pf = mix(th().bg, th().port, act ? 0.22f : 0.10f), sf = mix(th().bg, th().stbd, act ? 0.22f : 0.10f);
-  bool tpOk = !tackBlock(-1), tsOk = !tackBlock(1);   // only the tack through the wind is lit
-  uint32_t tpc = tpOk ? th().port : mix(th().bg, th().port, 0.35f), tsc = tsOk ? th().stbd : mix(th().bg, th().stbd, 0.35f);
-  if (hold == 2 && tpOk) cv->fillRoundRect(B_TACKP.x, B_TACKP.y, lroundf(B_TACKP.w * hp), B_TACKP.h, 12, C(mix(th().bg, th().port, 0.4f)));
-  if (hold == 3 && tsOk) cv->fillRoundRect(B_TACKS.x + B_TACKS.w - lroundf(B_TACKS.w * hp), B_TACKS.y, lroundf(B_TACKS.w * hp), B_TACKS.h, 12, C(mix(th().bg, th().stbd, 0.4f)));
-  apButton(B_TACKP, tpc, th().bg, tpc, "Tack", F_ITXT, -1, "hold 1 s");
-  apButton(B_TACKS, tsc, th().bg, tsc, "Tack", F_ITXT, 1, "hold 1 s");
+  // adjust row along the bottom
   const char *L[] = {"-10", "-1", "+1", "+10"};
   for (int i = 0; i < 4; i++) apButton(apBtn(i), 0, i < 2 ? pf : sf, i < 2 ? pc : sc, L[i], F_ICOR, 0);
   if (instNoData()) noDataPill();   // y 240 like every screen

@@ -106,6 +106,12 @@ The blue light blinks briefly once a second with a position, slowly without one,
 | Heel and pitch | `navigation.attitude` | Plugin |
 | Position accuracy | `navigation.gnss.horizontalAccuracy`, `.verticalAccuracy` | Plugin |
 | Magnetic variation | `navigation.magneticVariation` | Plugin |
+| Compass disturbed: 1 or 0 | `navigation.compass.disturbed` | Plugin, only after calibration |
+| Magnetic field, measured and expected | `navigation.compass.magneticField`, `.expectedField` | Plugin, only after calibration |
+
+**Compass disturbed:** the plugin compares the magnetic field at the box with the earth's field at your position. More than
+25% off for 3 seconds means that something magnetic is near, or that the box needs a new calibration. The display's
+[Boat screen](../displays/GUIDE.md#boat) then warns.
 
 The plugin also keeps a simple anchor watch for the FairSeas displays. See the [display guide](../displays/GUIDE.md#anchor-watch).
 Switch it off in the plugin's settings (**Anchor watch in this plugin**) if you use the

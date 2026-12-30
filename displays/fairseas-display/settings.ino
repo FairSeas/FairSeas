@@ -353,8 +353,8 @@ const TapeBox T_BRIGHT{SET_L, D_BRIGHT + 5, SET_R - SET_L, 72};   // the sideway
 const char *const COLOR_NAME[3] = {"Normal", "Day", "Night"};
 int pctToDuty(int p) { return max(3, (int)lroundf(255 * powf(p / 100.0f, 1.8f))); }   // roughly even steps to the eye
 void setBacklight(int pct) { ledcWrite(PIN_BL, pctToDuty(constrain(pct, 5, 100))); }
-void brightTape(const TapeBox &b, const TapeLook &k) { tapeDraw(b, k, "Brightness", String(cfg.bright) + "%", true, cfg.bright, 5, 100, 4, 2, 10); }   // 4 px per %: nearly the whole range in one slide
-bool brightSlide() { int n = tapeDrag(cfg.bright, 5, 100, 4); if (n == cfg.bright) return false; cfg.bright = n; setBacklight(n); return true; }
+void brightTape(const TapeBox &b, const TapeLook &k) { tapeDraw(b, k, "Brightness", String(cfg.bright) + "%", true, cfg.bright, 5, 100, BRIGHT_PX, 1, 5); }   // a mark for each %, a long one each 5 %
+bool brightSlide() { int n = tapeDrag(cfg.bright, 5, 100, BRIGHT_PX); if (n == cfg.bright) return false; cfg.bright = n; setBacklight(n); return true; }
 String startName() { return cfg.startPage >= 0 && cfg.startPage < NSCREENS ? String(PAGE_NAME[cfg.startPage]) : String("SETTINGS"); }
 void drawTabDisplay() {
   rowLabel(D_NAME, I_PENCIL, "Name", "");

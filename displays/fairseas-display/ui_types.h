@@ -26,6 +26,7 @@ struct Inst {
   NV sats;                                                          // satellites used in the GPS fix (GGA / navigation.gnss.satellites)
   NV apLock, apAuto;                                               // autopilot: locked heading (while engaged), mode 1 auto / 0 standby
   NV hdgM, roll, pitch, rot;                                       // COMPASS (13 Dec 2026): magnetic heading, heel (+ stbd), pitch (+ bow up), rate of turn deg/s (+ stbd)
+  NV magBad;                                                       // 1 = something magnetic near the compass, 0 = fine (navigation.compass.disturbed, fairseas-gnss plugin)
   uint32_t lastAny = 0, count = 0, bad = 0;                        // last sentence time, sentences, bad checksums
 };
 
@@ -72,3 +73,5 @@ struct Ico {
 // the sideways slider (item 378): colours, and where it is
 struct TapeLook { uint32_t bg, edge, ink, num, major, minor; };
 struct TapeBox { int x, y, w, h; bool hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
+// finger travel per step of the sideways sliders, in pixels (29 Dec 2026, was 8 and 4): more = slower and easier to hit a number
+const int TAPE_PX = 12, BRIGHT_PX = 10;

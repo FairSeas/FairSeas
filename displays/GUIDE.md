@@ -90,18 +90,29 @@ Tap the letters inside the ring on Wind or Combo to change the view.
 Blue is apparent wind, yellow is true wind. If the boat doesn't send true wind, the display works it out from apparent
 wind and speed through the water.
 
-<img src="screens/wind-aws-day.png" width="300" alt="Wind screen in the AWS view, day colors: the wind angle from the bow, red and green sectors, the blue apparent wind arrow at 30 degrees to starboard, the true wind tick at about 45 degrees and the N badge">
+<img src="screens/wind-aws-turn.gif" width="400" alt="Wind screen in the AWS view while the boat tacks: the arrows A and T move from the green sector, past the heading, to the red sector, and the N badge moves round the ring"> <img src="screens/wind-hdg-turn.gif" width="400" alt="Wind screen in the HDG view while the boat tacks back: the numbers and N, E, S and W turn round the ring, and the arrows A and T move past the heading">
+
+*The boat tacks through the wind, in the AWS view and in the HDG view. Simulated, at four times the real speed.*
+
+**The arrows** (from 2026.12.29d) point in from where the wind comes. The letter says which wind it is:
+
+| Arrow | Wind | Large in |
+|---|---|---|
+| **A**, blue | Apparent | AWS and HDG |
+| **T**, yellow (orange in Day colors) | True | TWS and CMP |
+
+The other wind is the small arrow on the ring. CMP has only the large T.
+
+**N, E, S and W** sit on the ring. N is always a badge, so you find north at a glance.
+
+<img src="screens/wind-aws-day.png" width="300" alt="Wind screen in the AWS view, day colors: the wind angle from the bow, red and green sectors, the large blue arrow A at 30 degrees to starboard, the small arrow T at about 40 degrees and the N badge">
 
 In the AWS and TWS views (on Wind and Combo):
 
 - **The ring is the wind angle from the bow**: 0 at the top, 180 at the bottom, 30, 60 ... on each side.
-- **Close-hauled sectors from 20° to 60°**: red to port, green to starboard.
-- **The arrow** on the ring points in from where the wind comes: apparent wind in AWS, true wind in TWS. The other wind
-  is a short tick just inside the ring, yellow for true wind (orange in Day colors) and blue for apparent wind.
-- **The black N badge** on the ring shows where north is. It turns with the boat's heading, and is left out while there is
-  no heading.
-
-The picture shows simulated wind: 19 kts apparent at 30° to starboard, true wind at about 45°.
+- **Close-hauled sectors from 35° to 65°**: red to port, green to starboard. That suits a cruising catamaran; most
+  single-hulled boats point higher. Up to 2026.12.27 they went from 20° to 60°.
+- **The N badge** shows where north is. It turns with the boat's heading, and is left out while there is no heading.
 
 ## Logs
 
@@ -217,6 +228,18 @@ on Wind, Combo, Auto and Anchor; the magnetic heading is shown small under the t
 heading plus variation. While no variation is known, the screen shows magnetic and says "Magnetic" under the title.
 Nothing to tap. The [GPS box](../gps-box) supplies the readings.
 
+<img src="screens/boat-disturbed.png" width="300" alt="Boat screen with the word Disturbed under the title and an orange compass icon">
+
+**The compass icon** (from 2026.12.29d) shows whether you can trust the heading:
+
+| Icon | Meaning |
+|---|---|
+| Green | The heading is good |
+| Orange, with "Disturbed" | Something magnetic is near the GPS box, or it needs a new [calibration](../gps-box/README.md#calibrate-the-compass). The heading may be wrong |
+| Grey | No heading |
+
+The warning needs the [fairseas-gnss plugin](../signalk-plugins/README.md) from 29 December 2026 or later.
+
 ### Auto
 
 > **Simulated autopilot only.** The buttons work with the [boat emulator](../pi/emulator/README.md). They don't steer a real autopilot; the
@@ -235,6 +258,9 @@ Nothing to tap. The [GPS box](../gps-box) supplies the readings.
 | 2 | Hold the wheel 1 second | Engage, or go to standby |
 | 3 | Hold Tack 1 second | Tack. Only upwind, and only the way that goes through the wind |
 | 4 | Tap -10, -1, +1 or +10 | Change the course or wind angle. Only while engaged |
+
+While the pilot steers, a white mark on the ring shows what it holds: a short line for a wind angle, a small triangle for a
+heading. It is black in Day colors.
 
 ### Engines
 
@@ -331,8 +357,8 @@ Tap **the rode (3)** or **the depth (4)** for meters or feet. **Zoom view** in t
 | Blue boat and line | The boat and its track |
 | Thin, dim line | The track of the whole stay |
 | Purple circle and anchor | Suggested new spot for the anchor mark |
-| Yellow arrow | True wind |
-| Teal arrow | Estimated current, shown when the current holds the boat |
+| Yellow arrow, **T** | True wind |
+| Small blue-green arrow, **C** | Estimated current, shown when the current holds the boat |
 | Scope | Rode divided by (depth + bow height), rounded down |
 | `+ 1.5 bow` under the depth | The bow height, which the scope counts too. In feet or meters |
 | Other boats | Boats close by on AIS, when the Pi follows them: green at their place, yellow on the move, red coming closer, grey when no longer heard |
@@ -499,7 +525,8 @@ Settings is always the last screen. The six tabs on the left stay in place, so e
 ### Sliders
 
 From 2026.12.25f, the zone, rode, shallow alarm and brightness use the same slider. The number stands in the middle and the scale
-moves under your finger, like a tape: **slide left for more, right for less**. Lift and slide again to go further.
+moves under your finger, like a tape: **slide left for more, right for less**. Lift and slide again to go further. From 2026.12.29b the scale moves more slowly, so it is
+easier to stop at the number you want.
 
 ### Screens tab
 
@@ -572,7 +599,8 @@ cable. The display's log then asks for it too. Pictures, remote control and upda
 | Silence for the reef alarm, the anchor alarm and the boat alarm | Silence for other alarms |
 | Units, position format, and whether a tap changes them | |
 
-They must be on the same Wi-Fi network.
+They must be on the same Wi-Fi network. From 2026.12.27, the displays also send these messages through the
+[anchor alarm on the Pi](../pi/anchor-alarm/README.md) when it runs, because some routers hold back messages meant for every device.
 
 ## Messages and missing data
 

@@ -84,12 +84,31 @@ static void ccGauge(int gx, int gy, bool heel, float deg, bool ok, const char *l
 }
 
 // the page in parts, so only the parts that changed are drawn again (item 176)
+bool ccDisturbed() { return ccHdgOk() && inst.magBad.ok(15000) && inst.magBad.v > 0.5f; }   // the box measures far more or less field than the earth's: the heading may be wrong
+uint32_t ccWarnCol() { return cfg.theme == 1 ? 0xb8740a : cfg.theme == 2 ? th().num : 0xffb347; }   // amber; Night: bright red
 void ccTitle() {
   txt(F_ITXT, th().title, 16, 34, "BOAT");   // renamed from COMPASS (item 124)
-  if (ccHdgOk()) txt(F_TICK, th().tick, 16, 58, isnan(skVar) ? String("Magnetic") : "Mag " + String((int)lroundf(fmodf(inst.hdgM.v + 720, 360)) % 360) + "\xC2\xB0");
+  if (ccDisturbed()) txt(F_TICK, ccWarnCol(), 16, 58, "Disturbed");
+  else if (ccHdgOk()) txt(F_TICK, th().tick, 16, 58, isnan(skVar) ? String("Magnetic") : "Mag " + String((int)lroundf(fmodf(inst.hdgM.v + 720, 360)) % 360) + "\xC2\xB0");
 }
-void ccIcon() { boatIcon(ICON_X, ICON_Y, ccHdgOk() ? th().ok : th().off); }
-// the card: ring, ticks, N / E / S / W outside the ring, 30 / 60 ... inside; clear at the top for the heading number
+void ccIcon() {   // a compass: green = heading good, amber = magnet or metal near, gray = no compass data
+  uint32_t c = !ccHdgOk() ? th().off : ccDisturbed() ? ccWarnCol() : th().ok; const float cx = ICON_X, cy = ICON_Y, a = 35 * DEG_TO_RAD, dx = sinf(a), dy = -cosf(a);
+  arcBand(cx, cy, 18, 21.5f, 0, 360, c);
+  for (int e = 1; e >= -1; e -= 2) {   // the needle: the north half full, the south half dimmer
+    float X[3] = {cx + e * dx * 14, cx - dy * 5, cx + dy * 5}, Y[3] = {cy + e * dy * 14, cy + dx * 5, cy - dx * 5};
+    poly(X, Y, 3, e > 0 ? c : mix(th().bg, c, 0.5f));
+  }
+}
+void ccLetters() {
+  // N, E, S, W (item 408), drawn after the ring, always on it: the boat points at the heading, without a marker
+  // (item 411). Beside the ends of the ring there is room for them below the cut; for that they have parts of their own in zparts.ino
+  bool hOk = ccHdgOk(); float h = hOk && !isnan(ccH) ? fmodf(ccH + ccVar() + 720, 360) : 0;
+  for (int i = 3; i >= 0; i--) {
+    float s = i * 90 - h, lx, ly; polarPt(CC_X, CC_Y, s, CC_R, lx, ly);
+    if (ly <= CC_CUT + 12) cardLetter(CC_X, CC_Y, CC_R, s, i);   // centred on the ring, like the wind screens (item 449)
+  }
+}
+// the card: ring, ticks, N / E / S / W on the ring, 30 / 60 ... inside; clear at the top for the heading number
 void ccCard() {
   bool hOk = ccHdgOk(); float h = hOk && !isnan(ccH) ? fmodf(ccH + ccVar() + 720, 360) : 0;   // the card turns with the true heading
   ring2(CC_X, CC_Y, CC_R, th().ring);
@@ -97,18 +116,16 @@ void ccCard() {
     float s = b - h, d = w180(s), px, py; polarPt(CC_X, CC_Y, s, CC_R, px, py);
     if (py > CC_CUT) continue;                                   // the cut-off part of the ring
     bool card = b % 90 == 0;
-    if (card) { if (fabsf(d) >= 18 && py < CC_CUT - 14) ringLetter(CC_X, CC_Y, CC_R, s, b); else ringTick(CC_X, CC_Y, CC_R, s, b); }
-    else ringTick(CC_X, CC_Y, CC_R, s, b);
+    if (card) cardBar(CC_X, CC_Y, CC_R, s, 18); else ringTick(CC_X, CC_Y, CC_R, s, b);   // a bar inside each letter, clear of the heading number
     if (b % 30 == 0 && !card && fabsf(d) >= 40) {
       float lx, ly; polarPt(CC_X, CC_Y, s, CC_R - 38, lx, ly);
       if (ly < CC_CUT - 12) txt(F_IDL, th().cardinal, lroundf(lx), lroundf(ly) + 8, String(b), 1);
     }
   }
   boxFill(0, CC_CUT + 1, 480, 120, th().bg);                   // ring cut off below the boat
-  // lubber mark over the ring: the heading on the card
-  tri(CC_X, CC_Y - CC_R - 2, CC_X - 10, CC_Y - CC_R - 18, CC_X + 10, CC_Y - CC_R - 18, th().trend);
+  ccLetters();
   ccBoat(CC_X, CC_Y - 8, 1.0f, hOk ? th().trend : th().off, hOk ? mix(th().trend, th().num, 0.6f) : th().off);   // 8 px up: equal gaps to the heading and yaw numbers (item 127)
-  ccNum(CC_X, CC_Y - 84, hOk ? String((int)lroundf(fmodf(inst.hdgM.v + ccVar() + 720, 360)) % 360) : String("--"), hOk, hOk ? th().num : th().nodata);   // 3 px lower, digits on the lubber mark (item 125)
+  ccNum(CC_X, CC_Y - 84, hOk ? String((int)lroundf(fmodf(inst.hdgM.v + ccVar() + 720, 360)) % 360) : String("--"), hOk, hOk ? th().num : th().nodata);   // 3 px lower, digits centred over the bow (item 125)
 }
 void ccYaw() {   // yaw under the stern
   bool rOk = inst.rot.ok(5000); float yaw = rOk ? inst.rot.v : 0;

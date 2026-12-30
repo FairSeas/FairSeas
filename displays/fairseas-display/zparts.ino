@@ -12,16 +12,19 @@ ScrPart PT_SPEED[] = {
   {12, 130, 456, 212, speedNumber, []() { return tkey() ^ skey(speedTxt(sogShown())) ^ cfg.su; }},
   {0, 344, 480, 122, speedTrend, []() { return fkey(fkey(tkey() + histHead * 31 + histCount, histAt(sogHist, 0)), cfg.su * 2 + trendOn()); }},
   {0, 462, 480, 18, pageDots, tkey}};
+uint32_t ccLettersKey() { return fkey(tkey(), ccH + ccVar()); }
 ScrPart PT_BOAT[] = {
   {66, 16, 348, 222, ccCard, []() { return fkey(fkey(tkey(), ccH + ccVar()), lroundf(inst.hdgM.v + ccVar())); }},
-  {0, 0, 180, 64, ccTitle, []() { return fkey(tkey(), lroundf(inst.hdgM.v) + (isnan(skVar) ? 1000 : 0)); }}, {410, 0, 70, 70, ccIcon, tkey},
+  // letters outside the card's own part: below both ends of the ring (item 408)
+  {66, 238, 74, 25, ccLetters, ccLettersKey}, {340, 238, 74, 25, ccLetters, ccLettersKey},
+  {0, 0, 180, 64, ccTitle, []() { return fkey(tkey(), lroundf(inst.hdgM.v) + (isnan(skVar) ? 1000 : 0) + (ccDisturbed() ? 2000 : 0)); }}, {410, 0, 70, 70, ccIcon, []() { return fkey(tkey(), ccDisturbed()); }},
   {140, 250, 200, 80, ccYaw, []() { return fkey(tkey(), lroundf(fabsf(inst.rot.v))); }},
   {0, 252, 216, 180, ccHeel, []() { return fkey(tkey(), ccRoll); }}, {264, 252, 216, 180, ccPitchG, []() { return fkey(tkey(), ccPitch); }},
   {0, 462, 480, 18, pageDots, tkey}};
 
 // something over the page, or values missing: the smooth code draws the whole picture instead
 bool partsCovered() {
-  if (reefPop || alertsLaneActive() || (alertsBlocking() && (!benchOn || shotAlerts)) || (emuSimActive() && !benchOn) || millis() < toastUntil || instNoData()) return true;
+  if (reefPop || brPopShown() || alertsLaneActive() || (alertsBlocking() && (!benchOn || shotAlerts)) || (emuSimActive() && !benchOn) || millis() < toastUntil || instNoData()) return true;
   return page == P_SPEED ? !inst.sog.ok() : !(ccHdgOk() && inst.roll.ok() && inst.pitch.ok() && inst.rot.ok(5000));
 }
 // the panel strips a changed part touches (the picture may be turned, see buildRotStrip)

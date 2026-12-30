@@ -560,7 +560,7 @@ bool alertsLaneHold(int x, int y) {
 void alCtxWind(int cx) {
   txt(F_PRES, MUT, cx, 56, "WIND", 1);
   ringW(cx, 225, 88, 2, C(0x2a343b));
-  if (inst.awa.ok()) windArrow(cx, 225, 70, inst.awa.v, TXT);
+  if (inst.awa.ok()) { ringArrow(cx, 225, 88, inst.awa.v, BLU, true, nullptr, BG); arrowLetter(cx, 225, 88, inst.awa.v, "A", BG); }
   txt(F_BIG, TXT, cx, 240, inst.aws.ok() ? String((int)lroundf(inst.aws.v)) : String("--"), 1);
   txt(F_SUB, MUT, cx, 268, "kts apparent", 1);
   txt(F_SUB, SUBT, cx, 360, String("Sail plan set: ") + SAIL_NAME[cfg.sail], 1);

@@ -1130,6 +1130,8 @@ void connectWiFi() {
   WiFi.setHostname(hostName().c_str());
   WiFi.persistent(false);   // the network is kept in our own settings; don't let Wi-Fi write it to flash (flash writes shift the panel)
   WiFi.mode(WIFI_STA);
+  // more than one access point with the same name: look on all channels and join the strongest, not the first one found (item 410)
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN); WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   if (!cfg.ssid.length()) { Serial.println("No Wi-Fi saved"); return; }
   WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
   for (int i = 0; i < 80 && WiFi.status() != WL_CONNECTED; i++) delay(250);
@@ -1167,7 +1169,7 @@ void drawOta(int pct) {
   panelFlush();   // (was cv->flush(): goes through the turn too, item 57)
 }
 // Which software this is (item 230): the version belongs to the code (raise it with each release), the build date to this copy.
-const char *FW_VERSION = "2026.12.26d";
+const char *FW_VERSION = "2026.12.29d";
 const char *FW_BUILD = __DATE__ " " __TIME__;
 String fwBuilt() { String d = __DATE__, t = __TIME__; String day = d.substring(4, 6); day.trim(); return day + " " + d.substring(0, 3) + " " + d.substring(7) + " " + t.substring(0, 5); }   // "18 Dec 2026 17:28"
 String logPage();
@@ -1347,9 +1349,9 @@ void noteReset() {
 // /info: who this display is (no secrets; no login so the update script and the PC can find displays)
 void handleInfo() {
   String s = "{\"name\":\"" + cfg.dname + "\",\"host\":\"" + hostName() + "\",\"role\":\"" + rolesText() +
-             "\",\"version\":\"" + FW_VERSION + "\",\"build\":\"" + FW_BUILD + "\",\"ip\":\"" + WiFi.localIP().toString() + "\",\"rssi\":" + WiFi.RSSI() +
+             "\",\"version\":\"" + FW_VERSION + "\",\"build\":\"" + FW_BUILD + "\",\"ip\":\"" + WiFi.localIP().toString() + "\",\"rssi\":" + WiFi.RSSI() + ",\"wifi_channel\":" + WiFi.channel() +
              ",\"uptime_s\":" + (millis() / 1000) + ",\"nmea_age_s\":" + nmeaAgeS() +
-             ",\"signalk\":\"" + cfg.skHost + "\",\"signalk_state\":\"" + skStateText() + "\",\"signalk_ip\":\"" + skPeerText() +
+             ",\"pi_link_ms\":" + syncPiLinkMs() + ",\"pi_sent\":" + syncPiSent() + ",\"signalk\":\"" + cfg.skHost + "\",\"signalk_state\":\"" + skStateText() + "\",\"signalk_ip\":\"" + skPeerText() +
              "\",\"signalk_age_s\":" + skAgeS() + ",\"signalk_values\":" + skValueCount() +
              ",\"free_internal\":" + heap_caps_get_free_size(MALLOC_CAP_INTERNAL) + ",\"min_internal\":" + heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) + ",\"big_internal\":" + heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) + ",\"page\":" + (page + 1) +
              ",\"screens\":\"0x" + String(cfg.pageMask, HEX) + "\",\"start\":" + (cfg.startPage + 1) + ",\"sail\":" + cfg.sail + ",\"reef_alarm\":" + cfg.reefOn + ",\"shallow_alarm\":" + cfg.alarmOn + ",\"shallow_m\":" + String(cfg.shallow, 1) + ",\"depth_waterline_m\":" + (isnan(waterDepth()) ? String("null") : String(waterDepth(), 2)) + ",\"rot\":" + cfg.rot + ",\"anchor_watch\":\"" + anWatchMode() +

@@ -530,8 +530,8 @@ void drawAnchorPage() {
   };
   // would a label of width w beside an arrow at screen angle a (on circle ccy / crr, side sd = +-1) touch a drawn ring
   // letter? (items 59 / 60: wind speed and current drift labels move to the other side of their arrow then)
-  auto labelHitsLetter = [&](float a, int ccy, int crr, float sd, int w) {
-    float x0, y0; polarPt(cx, ccy, a + sd * 17, crr - 8, x0, y0);
+  auto labelHitsLetter = [&](float a, float ccy, float crr, float sd, int w) {
+    float x0, y0; polarPt(cx, ccy, a + sd * 3000 / crr, crr - 8, x0, y0);
     for (int c = 0; c < 4; c++) {
       if (!cardShown(c)) continue;
       float px, py; polarPt(cx, ay, nA + c * 90, R2, px, py);
@@ -548,55 +548,38 @@ void drawAnchorPage() {
   float cA = curOn ? fmodf(cSet + 180 - rot + 720, 360) : NAN;   // where the water comes from on the screen
   // wind arrow with the true wind speed beside it, like the current's drift (2 Dec 2026: TWS moved up from the bottom row)
   float twaW, twsW; bool twsOk = trueWind(twaW, twsW); if (!twsOk && inst.aws.ok()) { twsW = inst.aws.v; twsOk = true; }   // at anchor AWS ~ TWS
-  // where an arrow at screen angle a sits (item 69, 9 Dec 2026): on the alarm circle all the way round; only near the
-  // bottom, where its outer end (R + 17 px, 13 px half-width) would reach the bottom-row labels, it slides inward just
-  // enough (was: the whole lower half 18 px inside, so it jumped off the circle at the sides)
-  auto arrowRing = [&](float a, int &ccy, int &crr) {
-    bool low = a > 90 && a < 270;
-    if (!low) { ccy = cy; crr = R; return; }
-    ccy = ay; crr = rr;
-    const float yLim = CB_LBL_Y + 2;   // lowest the arrow may reach (top of the bottom-row labels)
+  // where an arrow at screen angle a sits: on the alarm circle all the way round (item 69). Zoomed, the circle's top is
+  // off the screen: the upper arrows sit where the normal circle is and glide over to the zoomed one between 60 and
+  // 120 deg from the top (was a jump at 90). Big arrow near the bottom: it slides inward just enough to stay clear of
+  // the bottom-row labels
+  auto arrowRing = [&](float a, bool big, float &ccy, float &crr) {
+    float off = fabsf(fmodf(a + 540, 360) - 180), q = constrain((off - 60) / 60, 0.0f, 1.0f); q = q * q * (3 - 2 * q);
+    ccy = cy + (ay - cy) * q; crr = R + (rr - R) * q;
     float c = cosf(a * DEG_TO_RAD), s = fabsf(sinf(a * DEG_TO_RAD));
-    if (c < -0.01f) { float rMax = (yLim - ay - 13 * s) / -c - 17; if (rMax < crr) crr = max(40, (int)lroundf(rMax)); }
+    if (big && c < -0.01f) crr = max(40.0f, min(crr, (CB_LBL_Y + 2 - ccy - 22 * s) / -c - 22));
   };
-  auto windMark = [&]() {
-    if (isnan(wA)) return;
-    int wcy, wrr; arrowRing(wA, wcy, wrr);
-    windArrow(cx, wcy, wrr, wA, th().trendWind);
+  // T (true wind) big, C (current) small, like T and A on WIND: from the same side both letters can be read
+  const uint32_t CUR_C = 0x35c6c0;
+  auto windMark = [&]() { if (isnan(wA)) return; float y, r; arrowRing(wA, true, y, r); ringArrow(cx, y, r, wA, th().trendWind, true); };
+  // from where the water comes, pointing the way it flows
+  auto curMark = [&]() { if (!curOn) return; float y, r; arrowRing(cA, false, y, r); ringArrow(cx, y, r, cA, CUR_C, false, "C"); };
+  // speed beside its arrow, wind and current on opposite sides. 9 Dec 2026 (item 59): if it would touch a ring letter
+  // (N / E / S / W) on that side and the other side is clear, it goes to the other side of the arrow
+  auto speedLabel = [&](float a, bool big, float side, const String &s, uint32_t col) {
+    float y, r, lx, ly; arrowRing(a, big, y, r); int w = textW(F_ILAB, s) + 14;
+    if (labelHitsLetter(a, y, r, side, w) && !labelHitsLetter(a, y, r, -side, w)) side = -side;
+    polarPt(cx, y, a + side * 3000 / r, r - 8, lx, ly);   // 20 deg on the normal circle
+    cv->fillRoundRect(lroundf(lx) - w / 2, lroundf(ly) - 12, w, 24, 12, C(th().bg));
+    txt(F_ILAB, col, lroundf(lx), lroundf(ly) + 7, s, 1);
   };
-  auto windLabel = [&]() {   // drawn after N / E / S / W, so a letter never covers the speed
-    if (isnan(wA) || !twsOk) return;
-    int wcy, wrr; arrowRing(wA, wcy, wrr);
-    float side = (isnan(cA) || fmodf(wA - cA + 540, 360) - 180 >= 0) ? 1 : -1;
-    String s = windS(twsW) + " " + wuName(); float lx, ly;
-    int w = textW(F_ILAB, s) + 14;
-    // 9 Dec 2026 (item 59): if the label would touch a ring letter (N / E / S / W) on that side and the other side is
-    // clear, it goes to the other side of the arrow
-    if (labelHitsLetter(wA, wcy, wrr, side, w) && !labelHitsLetter(wA, wcy, wrr, -side, w)) side = -side;
-    polarPt(cx, wcy, wA + side * 17, wrr - 8, lx, ly);
-    cv->fillRoundRect(lroundf(lx) - w / 2, lroundf(ly) - 14, w, 28, 14, C(th().bg));
-    txt(F_ILAB, th().trendWind, lroundf(lx), lroundf(ly) + 7, s, 1);
+  auto arrowTexts = [&]() {   // drawn after N / E / S / W, so a letter never covers them
+    float side = isnan(cA) || isnan(wA) || fmodf(wA - cA + 540, 360) - 180 >= 0 ? 1 : -1;
+    if (!isnan(wA)) { float y, r; arrowRing(wA, true, y, r); arrowLetter(cx, y, r, wA, "T"); }
+    if (!isnan(wA) && twsOk) speedLabel(wA, true, side, windS(twsW) + " " + wuName(), th().trendWind);
+    // the drift in the wind's unit, like the wind speed (2 Dec 2026)
+    if (curOn) speedLabel(cA, false, -side, String(cDrift * WU_F[cfg.wu], 1) + " " + wuName(), CUR_C);
   };
-  windMark();
-  // current arrow (teal): drawn like the wind arrow, from where the water comes, pointing the way it flows, with the
-  // drift in the speed unit just inside it
-  auto curMark = [&]() {
-    if (!curOn) return;
-    const uint32_t CUR_C = 0x35c6c0;
-    float a = cA;
-    int ccy, crr; arrowRing(a, ccy, crr);
-    windArrow(cx, ccy, crr, a, CUR_C);
-    // the drift beside the arrow, on the side away from the wind arrow (clear of the anchor and the rode)
-    float side = (isnan(wA) || fmodf(a - wA + 540, 360) - 180 >= 0) ? 1 : -1;
-    // in the wind's unit, like the wind speed beside its arrow (2 Dec 2026)
-    String s = String(cDrift * WU_F[cfg.wu], 1) + " " + wuName(); float lx, ly;
-    int w = textW(F_ILAB, s) + 14;
-    if (labelHitsLetter(a, ccy, crr, side, w) && !labelHitsLetter(a, ccy, crr, -side, w)) side = -side;   // item 60
-    polarPt(cx, ccy, a + side * 17, crr - 8, lx, ly);
-    cv->fillRoundRect(lroundf(lx) - w / 2, lroundf(ly) - 14, w, 28, 14, C(th().bg));
-    txt(F_ILAB, CUR_C, lroundf(lx), lroundf(ly) + 7, s, 1);
-  };
-  curMark();
+  windMark(); curMark();
   // alarm radius written on the circle (left, well above the WIND label; right when N is there), breaking the dashes
   { float la = 250, best = -1;   // of the spots on the sides of the circle, the one furthest from what else is on it
     const float cand[] = {250, 110, 230, 130, 270, 90, 210, 150};   // not the top (title, icon) or bottom (the boat)
@@ -688,13 +671,9 @@ void drawAnchorPage() {
   // N / E / S / W on the alarm circle (zoomed, so one may be off the screen): N the white badge of the Combined screen,
   // E / S / W as the ring letters; left out where they'd fall under the title / icon or off the screen
   for (int c = 0; c < 4; c++) {
-    float px, py; polarPt(cx, ay, nA + c * 90, rr, px, py);
-    int x = lroundf(px), y = lroundf(py);
-    if (!cardShown(c)) continue;   // under the title / status icon or off the screen
-    if (c == 0) { cv->fillCircle(x, y, 14, C(th().cardinalN)); txt(F_ILAB, th().bg, x, y + 7, "N", 1); }
-    else { const char *L[] = {"", "E", "S", "W"}; cv->fillCircle(x, y, 13, C(th().bg)); txt(F_IDS, th().cardinal, x, y + 7, L[c], 1); }
+    if (cardShown(c)) cardLetter(cx, ay, rr, nA + c * 90, c);   // not under the title / status icon or off the screen
   }
-  windLabel();
+  arrowTexts();
   // bottom row, three columns (2 Dec 2026): RODE (the length entered in the pop-up, m / ft) | SCOPE (rode / depth,
   // "6:1", rounded down) | DEPTH with the shallow-alarm bell. Titles centred over their columns, below the alarm
   // circle; SCOPE's a little lower, clear of the circle. Tap RODE or DEPTH: m <-> ft. TWS is at the wind arrow.
@@ -769,8 +748,8 @@ void drawAnchorPopup() {
   cv->fillRoundRect(42, AP_Y0 + 2, 396, AP_Y1 - AP_Y0 - 4, 20, C(0x16202f));
   txt(F_ITXT, TXT, 240, 100, anAsk ? "Anchor down" : "Anchor alarm", 1);
   bool nOk = cfg.anchorOn, aOk = nOk && !anDragOn() && !anAlarm; int st = anStep();
-  tapeDraw(T_ZONE, tapeLook(0xff8a80, true), "Zone", radTxt(anPopRad) + " " + huName(), true, zoneN(), radLo() / st, radHi() / st, 8, 1, 5);
-  tapeDraw(T_RODE, tapeLook(BLU, nOk), "Rode", nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), nOk, rodeN(), 5 / st, rodeMax() / st, 8, 1, 5);
+  tapeDraw(T_ZONE, tapeLook(0xff8a80, true), "Zone", radTxt(anPopRad) + " " + huName(), true, zoneN(), radLo() / st, radHi() / st, TAPE_PX, 1, 5);
+  tapeDraw(T_RODE, tapeLook(BLU, nOk), "Rode", nOk && anPopAhead > 0 ? String(anPopAhead) + " " + huName() : String("--"), nOk, rodeN(), 5 / st, rodeMax() / st, TAPE_PX, 1, 5);
   if (anAsk) drawAnchorScope();
   else {
   cv->fillRoundRect(B_ADJ.x, B_ADJ.y, B_ADJ.w, B_ADJ.h, 12, C(aOk ? SPOT_C : BTN_LINE)); cv->fillRoundRect(B_ADJ.x + 2, B_ADJ.y + 2, B_ADJ.w - 4, B_ADJ.h - 4, 10, C(aOk ? 0x241a3d : BTN_BG));
@@ -784,10 +763,10 @@ void anchorSliderTouch() {   // from loop() for touches that start in the pop-up
   int st = anStep(); bool ch = false;
   if (T.down) anPopAt = millis();
   if (T_ZONE.hit(T.sx, T.sy)) {
-    int n = zoneN(), m = tapeDrag(n, radLo() / st, radHi() / st, 8);
+    int n = zoneN(), m = tapeDrag(n, radLo() / st, radHi() / st, TAPE_PX);
     if (m != n) { anPopRad = rodeUnitToM(m * st); ch = true; }
   } else if (T_RODE.hit(T.sx, T.sy) && cfg.anchorOn) {
-    int n = rodeN(), m = tapeDrag(n, 5 / st, rodeMax() / st, 8);
+    int n = rodeN(), m = tapeDrag(n, 5 / st, rodeMax() / st, TAPE_PX);
     if (m != n) {
       anPopAhead = m * st; anPopRodeSet = true; ch = true;
       float r = anchorAlarmAt(rodeUnitToM(anPopAhead)); if (cfg.aFrom && !isnan(r)) anPopRad = r;   // the zone follows

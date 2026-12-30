@@ -39,7 +39,7 @@ module.exports = function (app) {
     try {
       const r = await fetch(boxUrl.replace(/\/$/, '') + '/compass', { signal: AbortSignal.timeout(3000) })
       compass = await r.json(); compassAt = Date.now(); compassErr = ''
-      attitudeOut(compass)
+      attitudeOut(compass); fieldOut(compass)
     } catch (e) { compassErr = 'GPS box not answering' }
   }
   // Heel / pitch to Signal K (13 Dec 2026, item 123, for the displays' COMPASS screen): navigation.attitude from the
@@ -52,6 +52,29 @@ module.exports = function (app) {
     const upd = { $source: 'fairseas-gnss.attitude', values: [{ path: 'navigation.attitude', value }] }
     if (!attMeta) { upd.meta = [{ path: 'navigation.attitude', value: { description: 'Heel (roll, + starboard down) and pitch (+ bow up) from the GPS box gyro / accelerometer' } }]; attMeta = true }
     app.handleMessage('fairseas-attitude', { updates: [upd] })
+  }
+  // Magnetic disturbance (29 Dec 2026, item 436, for the compass icon on the displays' BOAT screen): the box measures how
+  // strong the magnetic field at its compass is. The world magnetic model says how strong it should be here (magvarStep);
+  // more than 25 % off for 3 s = something magnetic is near and the heading may be wrong; good again within 20 % for 3 s.
+  // Published: navigation.compass.disturbed (1 or 0), .magneticField and .expectedField (tesla). No position yet: the
+  // limits are the weakest and strongest field on earth (0.22 to 0.67 gauss).
+  let fieldBad = false, fieldSince = 0, fieldMeta = false
+  function fieldOut (c) {
+    if (!c || typeof c.field !== 'number' || !(c.field > 0) || !c.cal || !c.cal.valid || c.cal.running) return   // not calibrated: no heading either
+    const want = magvar && magvar.gauss, k = fieldBad ? 0.20 : 0.25
+    const off = want ? Math.abs(c.field / want - 1) > k : c.field < 0.22 || c.field > 0.67
+    if (off === fieldBad) fieldSince = 0
+    else { const now = Date.now(); if (!fieldSince) fieldSince = now; if (now - fieldSince >= 3000) { fieldBad = off; fieldSince = 0 } }
+    const values = [{ path: 'navigation.compass.disturbed', value: fieldBad ? 1 : 0 }, { path: 'navigation.compass.magneticField', value: c.field * 1e-4 }]
+    if (want) values.push({ path: 'navigation.compass.expectedField', value: want * 1e-4 })
+    const upd = { $source: 'fairseas-gnss.compass', values }
+    if (!fieldMeta) {
+      fieldMeta = true; upd.meta = [
+        { path: 'navigation.compass.disturbed', value: { description: '1 = something magnetic near the compass of the GPS box, the heading may be wrong; 0 = fine' } },
+        { path: 'navigation.compass.magneticField', value: { units: 'T', description: 'Magnetic field measured by the GPS box' } },
+        { path: 'navigation.compass.expectedField', value: { units: 'T', description: 'Magnetic field of the earth here (world magnetic model)' } }]
+    }
+    app.handleMessage('fairseas-compass', { updates: [upd] })
   }
   function headingSnap () {
     const now = Date.now(), sk = app.getSelfPath('navigation.headingMagnetic'), rot = app.getSelfPath('navigation.rateOfTurn')
@@ -327,7 +350,7 @@ module.exports = function (app) {
       const geomag = require('geomagnetism')
       const pt = geomag.model(new Date(), { allowOutOfBoundsModel: true }).point([p.latitude, p.longitude])
       if (typeof pt.decl !== 'number' || !isFinite(pt.decl)) return
-      magvar = { deg: Math.round(pt.decl * 10) / 10, t: Date.now() }
+      magvar = { deg: Math.round(pt.decl * 10) / 10, gauss: pt.f > 0 ? pt.f * 1e-5 : null, t: Date.now() }
       // $source named explicitly: without it Signal K's priority check sees an unknown source and the GPS's empty value wins
       const upd = { $source: 'fairseas-gnss.magvar', values: [{ path: 'navigation.magneticVariation', value: pt.decl * Math.PI / 180 }] }
       if (!magvarMeta) { upd.meta = [{ path: 'navigation.magneticVariation', value: { units: 'rad', description: 'Magnetic variation from the world magnetic model (WMM) at the GPS position, east positive' } }]; magvarMeta = true }
@@ -349,7 +372,7 @@ module.exports = function (app) {
   plugin.stop = function () {
     stopAnchor()
     if (compassTimer) clearInterval(compassTimer); compassTimer = null; compass = null
-    if (magvarTimer) clearInterval(magvarTimer); magvarTimer = null; if (magvarRetry) clearTimeout(magvarRetry); magvarRetry = null; magvar = null; magvarMeta = false
+    if (magvarTimer) clearInterval(magvarTimer); magvarTimer = null; if (magvarRetry) clearTimeout(magvarRetry); magvarRetry = null; magvar = null; magvarMeta = false; fieldBad = false; fieldSince = 0; fieldMeta = false
     if (server) { server.close(); server = null }
     if (onNmea) app.removeListener('nmea0183', onNmea)
     onNmea = null; gsv = {}; part = {}; gsa = {}; fix = {}; metaSent = false

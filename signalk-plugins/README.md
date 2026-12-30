@@ -4,7 +4,7 @@
 |---|---|
 | `fairseas-sensors` | Engine box readings into Signal K, including which engine each box belongs to |
 | `fairseas-engine-alerts` | [Alerts](#engine-alerts) for temperatures, bilge water and vibration |
-| `fairseas-gnss` | [Satellites page](../gps-box/README.md#satellites-page), heading, heel and pitch from the [GPS box](../gps-box), and the anchor watch |
+| `fairseas-gnss` | [Satellites page](../gps-box/README.md#satellites-page), heading, heel and pitch from the [GPS box](../gps-box), a warning when something disturbs the compass, and the anchor watch |
 | `fairseas-ecowitt` | Wind, rain and air pressure from the [weather station](#weather-station) |
 
 Each folder is a normal Signal K server plugin. They only read, and put what they find into Signal K. Nothing goes to the
