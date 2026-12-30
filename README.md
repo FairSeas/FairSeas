@@ -24,7 +24,7 @@ See every screen in the **[display guide](displays/GUIDE.md)**, or design your o
 |---|---|---|
 | Displays | 4" touch displays (Guition ESP32-4848S040) | [displays](displays), [display guide](displays/GUIDE.md), [anchor watch](displays/anchor-watch/README.md) |
 | Engine box | Engine-room temperature, motion, vibration and temperature probes (ESP32) | [engine-box](engine-box) |
-| GPS box | Second GPS with compass, heel and pitch (ESP8266), with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
+| GPS box | Second GPS with compass, heel and pitch, for an ESP32 or an ESP8266, with satellites and calibration pages. A [low-power option at anchor](gps-box/README.md#low-power-at-anchor) | [gps-box](gps-box) |
 | Weather station | Wind, rain and air pressure from an Ecowitt WS85. Keeps wind on the displays at anchor with the boat's instruments off | [signalk-plugins](signalk-plugins/README.md#weather-station) |
 | Signal K plugins | Bring the boxes and the weather station into Signal K | [signalk-plugins](signalk-plugins) |
 | Anchor alarm on the Pi | A watch that goes on when Signal K stops, with a page and a warning for boats close by. Tested, not yet used on a boat at anchor | [pi/anchor-alarm](pi/anchor-alarm/README.md) |
