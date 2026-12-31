@@ -591,6 +591,7 @@ void alDrawSplit(const Alert &a, int others) {
   else if (a.src == AS_REEF) alCtxWind(cx);
   else if (a.src == AS_ANCHOR) alCtxAnchor(cx);
   else if (a.src == AS_SHALLOW) alCtxDepth(cx);
+  else if (cfg.anchorOn) alCtxAnchor(cx);   // e.g. the Pi's anchor alarm stopped: how the boat lies (30 Dec 2026)
   else txt(F_PRES, MUT, cx, 56, "ALARM", 1);
   cv->fillRect(px, 0, 240, 480, C(blinkOn() ? A_RED_BG : A_RED_BG2));
   int x = px + 22;
@@ -599,8 +600,13 @@ void alDrawSplit(const Alert &a, int others) {
   if (a.emu) hdr += " \xC2\xB7 SIM";
   txt(F_PRES, A_RED_L, x, 50, hdr);
   if (others > 0) txt(F_ILAB, A_RED_L, px + 228, 50, "+" + String(others) + (others > 1 ? " alarms" : " alarm"), 2);
-  String c1, c2; alWrap2(F_TITLE, a.cause[0] ? a.cause : a.title, 200, c1, c2);
-  txt(F_TITLE, 0xffffff, x, 98, c1); if (c2.length()) txt(F_TITLE, 0xffffff, x, 128, c2);
+  // the cause: two lines above a big number; without one there is room for four (30 Dec 2026: "The anchor alarm serv...")
+  String rest = a.cause[0] ? a.cause : a.title; int cy = 98, most = a.big[0] || a.src == AS_REEF ? 2 : 4;
+  for (int i = 0; i < most && rest.length(); i++, cy += 30) {
+    int b = -1;   // last space that still fits; the last line takes all that is left, cut if it must
+    if (i < most - 1 && textW(F_TITLE, rest) > 200) for (int k = 0; k < (int)rest.length(); k++) if (rest[k] == ' ' && textW(F_TITLE, rest.substring(0, k)) <= 200) b = k;
+    txt(F_TITLE, 0xffffff, x, cy, fitText(F_TITLE, b > 0 ? rest.substring(0, b) : rest, 200)); rest = b > 0 ? rest.substring(b + 1) : String("");
+  }
   if (a.src == AS_REEF) {
     cv->fillRoundRect(x, 148, 96, 104, 12, C(0xf7f3e8)); sailIcon(x + 48, 200, 84, reefAdv, false);
     txt(F_SUB, A_RED_P, x + 110, 182, String("genoa ") + GENOA_TXT[reefAdv]);
@@ -611,7 +617,8 @@ void alDrawSplit(const Alert &a, int others) {
   } else {
     if (a.big[0]) { const uint8_t *bf = textW(F_BIG, a.big) <= 200 ? F_BIG : textW(F_VAL, a.big) <= 200 ? F_VAL : F_TITLE; txt(bf, A_RED_P, x, 206, a.big); }
     String d1, d2; alWrap2(F_SUB, a.detail, 200, d1, d2);   // two lines rather than "in ..."
-    txt(F_SUB, A_RED_L, x, d2.length() ? 234 : 238, d1); if (d2.length()) txt(F_SUB, A_RED_L, x, 256, d2);
+    int dy = !a.big[0] ? cy + 10 : d2.length() ? 234 : 238;
+    txt(F_SUB, A_RED_L, x, dy, d1); if (d2.length()) txt(F_SUB, A_RED_L, x, dy + 22, d2);
     // advice lines (act1 / act2, e.g. "Check position / Start engine if needed") no longer drawn: too much text
     // (item 68, 9 Dec 2026); the alerts still carry them
   }

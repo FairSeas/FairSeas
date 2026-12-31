@@ -111,7 +111,15 @@ static void skNote(const char *key, JsonVariant v) {
     a.emu = fs["emu"] | false;
     strlcpy(a.title, fs["title"] | (v["message"] | key), sizeof a.title);
     strlcpy(a.cause, fs["cause"] | (v["message"] | ""), sizeof a.cause); strlcpy(a.big, fs["big"] | "", sizeof a.big);
-    strlcpy(a.detail, fs["detail"] | "", sizeof a.detail); strlcpy(a.act1, fs["act1"] | "", sizeof a.act1); strlcpy(a.act2, fs["act2"] | "", sizeof a.act2);
+    strlcpy(a.detail, fs["detail"] | "", sizeof a.detail);
+    if (fs.isNull()) {   // only a message: its first sentence is the title, the rest the detail (30 Dec 2026)
+      const char *m = v["message"] | "", *dot = strstr(m, ". ");
+      if (dot) {
+        size_t n = dot - m; strlcpy(a.title, m, min(n + 1, sizeof a.title)); strlcpy(a.cause, m, min(n + 1, sizeof a.cause));
+        strlcpy(a.detail, dot + 2, sizeof a.detail);
+      }
+    }
+    strlcpy(a.act1, fs["act1"] | "", sizeof a.act1); strlcpy(a.act2, fs["act2"] | "", sizeof a.act2);
   }
   portENTER_CRITICAL(&skNoteMux);
   int i = 0; while (i < skNoteN && strcmp(skNotes[i].key, key)) i++;

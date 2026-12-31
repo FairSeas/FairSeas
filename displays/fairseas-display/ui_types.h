@@ -48,7 +48,7 @@ struct NearBoat { double la, lo; float hdg, len, gap; uint8_t st; char name[16];
 struct Alert {
   char key[40]; uint8_t lvl = 0, src = 0, kind = 0; int8_t side = 0;   // side -1 port, +1 starboard, 0 none; kind 1 temp 2 vib 3 bilge
   bool emu = false; uint32_t since = 0, seen = 0;                       // seen: last time Signal K sent it (signalk.ino)
-  char title[56], cause[32], big[16], detail[40], act1[28], act2[32];
+  char title[56], cause[64], big[16], detail[40], act1[28], act2[32];
 };
 // NOTIFICATIONS log (zalerts.ino, items 191, 195): every alert as it starts, changes level and ends, silences and confirmations.
 // lvl: 0 info, else the alert level (AL_FORECAST advice, AL_WATCH warning, AL_ALARM, AL_EMERG)

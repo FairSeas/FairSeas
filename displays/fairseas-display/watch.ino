@@ -559,7 +559,7 @@ void drawAnchorPage() {
     if (big && c < -0.01f) crr = max(40.0f, min(crr, (CB_LBL_Y + 2 - ccy - 22 * s) / -c - 22));
   };
   // T (true wind) big, C (current) small, like T and A on WIND: from the same side both letters can be read
-  const uint32_t CUR_C = 0x35c6c0;
+  const uint32_t CUR_C = cfg.theme == 2 ? th().trend : 0x35c6c0;   // Night: red like the rest (30 Dec 2026)
   auto windMark = [&]() { if (isnan(wA)) return; float y, r; arrowRing(wA, true, y, r); ringArrow(cx, y, r, wA, th().trendWind, true); };
   // from where the water comes, pointing the way it flows
   auto curMark = [&]() { if (!curOn) return; float y, r; arrowRing(cA, false, y, r); ringArrow(cx, y, r, cA, CUR_C, false, "C"); };
